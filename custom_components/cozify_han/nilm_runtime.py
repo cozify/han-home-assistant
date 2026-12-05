@@ -21,6 +21,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .nilm import Model, NilmEngine, Store
+from .nilm.categories import guess_category
 from .nilm.history import context_changes, context_state, on_spans, resample, to_float
 from .nilm.meters import Meters, TrendTracker
 
@@ -43,6 +44,7 @@ HAN_DEVICE = re.compile(r"cozify[\s_-]*han", re.IGNORECASE)
 NOT_DRAWN = re.compile(r"_(offered|export|active_export)(_|$)")
 HINT_DOMAINS = {"switch", "fan", "water_heater", "climate"}
 MAX_AUTO_ENTITIES = 400
+LIST_MIN_W = 300            # unknown events smaller than this are counted, not listed for naming
 NAME_SUFFIXES = (" charging power", " power", " effekt", " teho", " current power")
 
 def _now() -> float:
@@ -266,16 +268,19 @@ class NilmRuntime:
                 approx = None
             hints.append({"name": self._names.get(entity, entity), "entity": entity,
                           "phases": int(phases) if phases.isdigit() else None, "power_w": approx, "count": n})
-        rows = self.store.unknown(10)
-        unknown_events = [
+        # The newest unknown events worth naming: small ones (fridges, standby) are many
+        # and drown the rest, so they are only counted.
+        recent = [
             {"id": r["id"], "start": r["start"], "end": r["end"],
              "power_w": round(abs(r["dp1"]) + abs(r["dp2"]) + abs(r["dp3"])),
              "phases": sum(1 for k in ("dp1", "dp2", "dp3")
                            if abs(r[k]) > 0.25 * max(abs(r["dp1"]), abs(r["dp2"]), abs(r["dp3"]), 1)),
              "suggestion": r["label"] if r["label_src"] == "context" else None}
-            for r in rows]
+            for r in self.store.unknown(200)]
+        unknown_events = [e for e in recent if e["power_w"] >= LIST_MIN_W][:10]
         self.stats = {
             "unknown_events": unknown_events,
+            "unknown_small": sum(1 for e in recent if e["power_w"] < LIST_MIN_W),
             "cycles": {s: self.store.count(s) for s in ("new", "auto", "labelled", "masked", "ignored")},
             "followed": kinds,
             "metered": metered,
@@ -362,8 +367,10 @@ class NilmRuntime:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_event")
         if not name:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="enter_name")
-        await self.hass.async_add_executor_job(
-            self.engine.label, cid, name, self.naming.get("category") or "other")
+        category = self.naming.get("category") or "other"
+        if category == "other":
+            category = guess_category(name)
+        await self.hass.async_add_executor_job(self.engine.label, cid, name, category)
         self.naming = {"cycle_id": None, "name": "", "category": "other"}
         await self.async_appliances_changed()
         return name
@@ -593,6 +600,15 @@ class NilmRuntime:
             _LOGGER.info("Appliance learning follows %s devices automatically (%s metered)",
                          len(auto), len(self.meters.meters))
 
+    def purge_stale_hints(self) -> None:
+        """Executor: forget hints from devices no longer followed (excluded since they were learned)."""
+        keep = set(self._kind) | set(self.entry.options.get("appliance_context_entities") or [])
+        names = set(self._names.values()) | set(self.appliances())
+        removed, cleared = self.store.purge_hints(keep, names)
+        if removed or cleared:
+            _LOGGER.info("Forgot %s hint counts and %s suggestions from devices no longer followed",
+                         removed, cleared)
+
     async def async_stop(self) -> None:
         for u in self._unsub:
             u()
@@ -625,6 +641,7 @@ async def async_setup_nilm(hass: HomeAssistant, entry) -> NilmRuntime | None:
     # Building the engine reads the seed library and the local database: keep it off the event loop.
     rt = await hass.async_add_executor_job(NilmRuntime, hass, entry, store, model)
     rt.start()
+    await hass.async_add_executor_job(rt.purge_stale_hints)
     await hass.async_add_executor_job(rt.refresh_stats)
     hass.data.setdefault(DOMAIN, {})[f"nilm_{entry.entry_id}"] = rt
 

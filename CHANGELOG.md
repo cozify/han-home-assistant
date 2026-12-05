@@ -26,7 +26,7 @@ The biggest update since the first release. Readings now arrive as a live stream
 - *Learn from history* finds events in the readings Home Assistant has already recorded, so there is something to name from the first day.
 - Everything stays in your Home Assistant. Nothing is sent anywhere.
 
-**Ready-made dashboard.** A dashboard that finds the meter's entities itself and follows the integration's updates. The normal layout is for everyday use: power, price, the busiest phase against the main fuse, phase gauges, price and power today, consumption per day and the recognised appliances. Switch on *Advanced* for the Technology and Diagnostics tabs. In English, Finnish and Swedish, with glowing cards when `button-card` is installed.
+**Ready-made dashboard.** A dashboard that finds the meter's entities itself and follows the integration's updates. At the very top, the appliances that are running and a warning if the meter or the live stream stops. The normal layout is for everyday use: power, price, the busiest phase against the main fuse, phase gauges, price and power today, consumption per day and the recognised appliances as compact tiles. Switch on *Advanced* for the Technology and Diagnostics tabs: glass panels with status dots, and a *Needs attention* panel that glows red or green. In English, Finnish and Swedish, with glowing cards when `button-card` is installed; built-in cards otherwise.
 
 **In your language.** Setup and options in English, Finnish and Swedish.
 
@@ -39,7 +39,7 @@ The biggest update since the first release. Readings now arrive as a live stream
 
 ### Quality
 
-- 73 automated tests (pytest-homeassistant-custom-component) run on every change on GitHub, together with hassfest and the HACS validation, including a check that every entity from 1.0.14 keeps its unique id, entity id and name.
+- 76 automated tests (pytest-homeassistant-custom-component) run on every change on GitHub, together with hassfest and the HACS validation, including a check that every entity from 1.0.14 keeps its unique id, entity id and name.
 - In daily use on a real installation (firmware 1.0.1.17) since November 2026.
 
 <details>

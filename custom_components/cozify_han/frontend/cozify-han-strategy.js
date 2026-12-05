@@ -61,6 +61,13 @@ const STR = {
     n_conf_online: "Cloud", n_conf_v: "Firmware", n_ip_address: "IP address", n_conf_wifi_ssid: "Wi-Fi",
     n_serial_number: "Serial number", n_mac_address: "MAC", n_conf_fuse: "Main fuse", n_conf_channel: "Update channel",
     n_conf_timezone: "Time zone", n_ts: "Last reading",
+    meter_down: "Meter not answering", stream_down: "Live stream down", small_events: "+{0} small events under 0.3 kW",
+    pick_hint: "Pick an event, write what it was and press Name it. The same name for the same appliance, even if the power differs.",
+    running_w: "Running", off_w: "Off", today_w: "today", needs_attention: "Needs attention", all_ok: "Everything works",
+    cloud_offline: "Not connected to the Cozify cloud", voltage_out: "{0}: voltage {1} V", near_fuse: "{0}: {1} A of the {2} A fuse",
+    stream_err: "Live stream: {0}", meter_err: "The meter does not answer", followed_more: "{0} more devices followed, not yet used",
+    hint_auto: "names automatically", phases_w: "Phases", fuse_w: "fuse", kw_axis: "kW", price_axis: "c/kWh",
+    status_w: "Status", ip_w: "IP address",
     strategy_desc: "Power, price, phases and the appliances it recognises. Switch on Advanced for technology and diagnostics.",
   },
   sv: {
@@ -105,6 +112,13 @@ const STR = {
     n_conf_online: "Moln", n_conf_v: "Programversion", n_ip_address: "IP-adress", n_conf_wifi_ssid: "Wi-Fi",
     n_serial_number: "Serienummer", n_mac_address: "MAC", n_conf_fuse: "Huvudsäkring", n_conf_channel: "Uppdateringskanal",
     n_conf_timezone: "Tidszon", n_ts: "Senaste mätning",
+    meter_down: "Mätaren svarar inte", stream_down: "Liveströmmen nere", small_events: "+{0} små händelser under 0,3 kW",
+    pick_hint: "Välj en händelse, skriv vad det var och tryck Döp. Samma namn för samma apparat, även om effekten skiljer sig.",
+    running_w: "Igång", off_w: "Av", today_w: "i dag", needs_attention: "Behöver åtgärd", all_ok: "Allt fungerar",
+    cloud_offline: "Inte ansluten till Cozifys moln", voltage_out: "{0}: spänning {1} V", near_fuse: "{0}: {1} A av säkringens {2} A",
+    stream_err: "Liveström: {0}", meter_err: "Mätaren svarar inte", followed_more: "{0} enheter till följs, används inte än",
+    hint_auto: "döper automatiskt", phases_w: "Faser", fuse_w: "säkring", kw_axis: "kW", price_axis: "c/kWh",
+    status_w: "Status", ip_w: "IP-adress",
     strategy_desc: "Effekt, pris, faser och apparaterna den känner igen. Slå på Avancerat för teknik och diagnostik.",
   },
   fi: {
@@ -149,6 +163,13 @@ const STR = {
     n_conf_online: "Pilvi", n_conf_v: "Laiteohjelmisto", n_ip_address: "IP-osoite", n_conf_wifi_ssid: "Wi-Fi",
     n_serial_number: "Sarjanumero", n_mac_address: "MAC", n_conf_fuse: "Pääsulake", n_conf_channel: "Päivityskanava",
     n_conf_timezone: "Aikavyöhyke", n_ts: "Viimeisin lukema",
+    meter_down: "Mittari ei vastaa", stream_down: "Livevirta katkennut", small_events: "+{0} pientä tapahtumaa alle 0,3 kW",
+    pick_hint: "Valitse tapahtuma, kirjoita mikä se oli ja paina Nimeä. Sama nimi samalle laitteelle, vaikka teho vaihtelisi.",
+    running_w: "Päällä", off_w: "Pois", today_w: "tänään", needs_attention: "Vaatii huomiota", all_ok: "Kaikki toimii",
+    cloud_offline: "Ei yhteyttä Cozifyn pilveen", voltage_out: "{0}: jännite {1} V", near_fuse: "{0}: {1} A / sulake {2} A",
+    stream_err: "Livevirta: {0}", meter_err: "Mittari ei vastaa", followed_more: "{0} muuta laitetta seurataan, ei vielä käytössä",
+    hint_auto: "nimeää automaattisesti", phases_w: "Vaiheet", fuse_w: "sulake", kw_axis: "kW", price_axis: "c/kWh",
+    status_w: "Tila", ip_w: "IP-osoite",
     strategy_desc: "Teho, hinta, vaiheet ja tunnistetut laitteet. Valitse Edistynyt nähdäksesi tekniikan ja diagnostiikan.",
   },
 };
@@ -274,17 +295,145 @@ function luxAppliance(entity, l) {
   };
 }
 
+
+// --- shared with the Cozify Hub dashboard: chips, compact tiles and glass panels ----------
+const OFF_BG = "var(--ha-card-background, var(--card-background-color))";
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const sized = (card, columns) => ({ ...card, grid_options: { columns, rows: "auto" } });
+
+// A compact glowing tile: three per row on a phone (12-column section grid, 4 each).
+function luxTile({ entity, name, rgbJs, onJs, stJs, tap, update }) {
+  const on = `(entity && (${onJs}))`;
+  return sized({
+    type: "custom:button-card", entity, name, show_state: false, triggers_update: update || [entity],
+    tap_action: tap || { action: "more-info" }, hold_action: { action: "more-info" },
+    custom_fields: { st: `[[[ if (!entity) return '–'; return ${stJs}; ]]]` },
+    styles: {
+      card: [{ padding: "10px 10px 9px" }, { "border-radius": "18px" }, { height: "100%" }, { "min-height": "84px" },
+        { transition: "all 0.35s ease" },
+        { background: `[[[ if (!${on}) return '${OFF_BG}'; const c = ${rgbJs}; return 'linear-gradient(135deg, rgba(' + c + ',0.32) 0%, rgba(' + c + ',0.08) 100%)'; ]]]` },
+        { border: `[[[ if (!${on}) return '1px solid rgba(255,255,255,0.06)'; return '1px solid rgba(' + (${rgbJs}) + ',0.75)'; ]]]` },
+        { "box-shadow": `[[[ if (!${on}) return 'none'; return '0 0 18px rgba(' + (${rgbJs}) + ',0.40)'; ]]]` }],
+      grid: [{ "grid-template-areas": "\"i\" \"n\" \"st\"" }, { "grid-template-columns": "1fr" },
+        { "grid-template-rows": "auto 1fr auto" }, { "row-gap": "4px" }],
+      img_cell: [{ "justify-self": "start" }, { width: "24px" }, { height: "24px" }],
+      icon: [{ width: "22px" },
+        { color: `[[[ return ${on} ? 'rgb(' + (${rgbJs}) + ')' : 'var(--secondary-text-color)'; ]]]` },
+        { filter: `[[[ return ${on} ? 'drop-shadow(0 0 6px rgba(' + (${rgbJs}) + ',0.9))' : 'none'; ]]]` }],
+      name: [{ "justify-self": "start" }, { "align-self": "start" }, { "text-align": "left" }, { "font-size": "12px" },
+        { "font-weight": "600" }, { "line-height": "1.25" }, { "white-space": "normal" }, { overflow: "hidden" },
+        { display: "-webkit-box" }, { "-webkit-line-clamp": "2" }, { "-webkit-box-orient": "vertical" }, { "max-width": "100%" }],
+      custom_fields: {
+        st: [{ "justify-self": "start" }, { "font-size": "15px" }, { "font-weight": "500" }, { "line-height": "1.2" },
+          { "white-space": "nowrap" }, { overflow: "hidden" }, { "text-overflow": "ellipsis" }, { "max-width": "100%" },
+          { color: `[[[ return ${on} ? 'rgb(' + (${rgbJs}) + ')' : 'var(--primary-text-color)'; ]]]` }],
+      },
+    },
+    extra_styles: "ha-card:active { transform: scale(0.97); }",
+  }, 4);
+}
+
+const CHIP = (rgb) => `display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;` +
+  `font-size:13px;font-weight:600;white-space:nowrap;background:linear-gradient(135deg,rgba(${rgb},0.30),rgba(${rgb},0.08));` +
+  `border:1px solid rgba(${rgb},0.7);box-shadow:0 0 12px rgba(${rgb},0.35);color:var(--primary-text-color)`;
+const chipHtml = (rgb, icon, textJs) => `'<span style="${CHIP(rgb)}"><ha-icon icon="${icon}" style="--mdc-icon-size:16px;color:rgb(${rgb})"></ha-icon>' + ${textJs} + '</span>'`;
+
+// A row of chips that disappears when there is nothing to show.
+function chipCard({ update, htmlJs, tap, visibility }) {
+  return {
+    ...(visibility ? { visibility } : {}),
+    type: "custom:button-card", entity: update[0], triggers_update: update, show_name: false, show_icon: false,
+    show_state: false, tap_action: tap || { action: "none" }, hold_action: { action: "none" },
+    custom_fields: { chips: `[[[ ${htmlJs} ]]]` },
+    styles: {
+      card: [{ background: "none" }, { border: "none" }, { "box-shadow": "none" }, { padding: "0" }, { overflow: "visible" },
+        { display: `[[[ const __f = () => { ${htmlJs} }; return __f() ? 'block' : 'none'; ]]]` }],
+      grid: [{ "grid-template-areas": "\"chips\"" }],
+      custom_fields: { chips: [{ "justify-self": "start" }] },
+    },
+    grid_options: { columns: "full", rows: "auto" },
+  };
+}
+
+// A glass panel whose border and glow follow a colour; the body is HTML built in a template.
+function luxPanel({ entity, update, htmlJs, rgbJs }) {
+  return {
+    type: "custom:button-card", entity, triggers_update: update, show_name: false, show_icon: false, show_state: false,
+    tap_action: { action: "none" }, hold_action: { action: "none" },
+    custom_fields: { body: `[[[ ${PANEL_JS} ${htmlJs} ]]]` },
+    styles: {
+      card: [{ padding: "14px 16px" }, { "border-radius": "20px" },
+        { background: `[[[ ${PANEL_JS} const c = ${rgbJs}; return 'linear-gradient(135deg, rgba(' + c + ',0.16) 0%, rgba(' + c + ',0.03) 100%)'; ]]]` },
+        { border: `[[[ ${PANEL_JS} return '1px solid rgba(' + (${rgbJs}) + ',0.55)'; ]]]` },
+        { "box-shadow": `[[[ ${PANEL_JS} return '0 0 18px rgba(' + (${rgbJs}) + ',0.25)'; ]]]` }],
+      grid: [{ "grid-template-areas": "\"body\"" }],
+      custom_fields: { body: [{ "justify-self": "stretch" }, { "text-align": "left" }, { "font-size": "14px" }, { "line-height": "1.45" },
+        { "white-space": "normal" }, { "overflow-wrap": "break-word" }, { "min-width": "0" }] },
+    },
+    grid_options: { columns: "full", rows: "auto" },
+  };
+}
+// Helpers available inside the panels' templates
+const PANEL_JS = `const dot = (rgb) => '<span style="display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;' +
+    'background:rgb(' + rgb + ');box-shadow:0 0 6px rgba(' + rgb + ',0.9);margin-top:6px"></span>';
+  const line = (rgb, label, value) => '<div style="display:flex;gap:10px;align-items:flex-start;padding:4px 0;' +
+    'border-bottom:1px solid rgba(255,255,255,0.06)">' + dot(rgb) +
+    '<div style="flex:1;min-width:0;overflow-wrap:anywhere;color:var(--secondary-text-color)">' + label + '</div>' +
+    '<div style="text-align:right;flex:none;max-width:60%;overflow-wrap:anywhere">' + value + '</div></div>';
+  const muted = (t) => '<span style="color:var(--secondary-text-color);font-size:12px">' + t + '</span>';
+  const st = (id) => (id && states[id] ? states[id].state : null);
+  const at = (id, a) => (id && states[id] ? states[id].attributes[a] : undefined);
+  const num = (v, d) => { const n = parseFloat(v); return Number.isNaN(n) ? null : n; };
+  const when = (iso) => { if (!iso) return '–'; const d = new Date(iso); const p = (n) => String(n).padStart(2, '0');
+    return d.getDate() + '.' + (d.getMonth() + 1) + '. ' + p(d.getHours()) + ':' + p(d.getMinutes()); };
+  const GREEN = '102,187,106', RED = '239,83,80', AMBER = '255,179,0', GREY = '144,164,174', BLUE = '100,181,246';`;
+
 // --- views -------------------------------------------------------------------
 const heading = (text, icon) => ({ type: "heading", heading: text, icon });
 const grid2 = (cards) => ({ type: "grid", columns: 2, square: false, cards });
 const grid3 = (cards) => ({ type: "grid", columns: 3, square: false, cards });
 const full = (card) => ({ ...card, grid_options: { columns: "full", rows: "auto" } });
 
-function overview(m, e, l, lux, apex, fuse, hass) {
+// The very top: a flame and the name of every appliance that is running (no watts), and one red
+// chip when the meter or the live stream has stopped. Both disappear when there is nothing to say.
+// The legend dot shows the series colour, not the thresholds: use the colour of the price now.
+function priceColor(hass, pr) {
+  const v = parseFloat((hass.states[pr] || {}).state);
+  return Number.isNaN(v) || v < 10 ? "#66bb6a" : v < 20 ? "#ffa726" : "#ef5350";
+}
+
+function statusChips(m, e, l, hass, advanced) {
+  const cards = [];
+  const apps = m.appliances.map((id) => ({ id, n: esc(shortName(hass, id)) }));
+  if (apps.length) {
+    cards.push(chipCard({ update: apps.map((a) => a.id),
+      visibility: [{ condition: "or", conditions: apps.map((a) => ({ condition: "state", entity: a.id, state: "on" })) }], htmlJs: `
+      const A = ${JSON.stringify(apps)};
+      const on = A.filter((a) => (states[a.id] || {}).state === 'on').map((a) => a.n);
+      return on.length ? '<div style="display:flex;flex-wrap:wrap;gap:8px">' + on.map((n) => ${chipHtml("255,112,67", "mdi:fire", "n")}).join('') + '</div>' : '';` }));
+  }
+  const watch = [e.pi_0, e.data_source].filter(Boolean);
+  if (watch.length) {
+    cards.push(chipCard({ update: watch, visibility: [{ condition: "or", conditions: [
+        ...(e.pi_0 ? [{ condition: "state", entity: e.pi_0, state: ["unavailable", "unknown"] }] : []),
+        ...(e.data_source ? [{ condition: "state", entity: e.data_source, state: "polling" }] : [])] }],
+      tap: advanced ? { action: "navigate", navigation_path: "[[[ return '/' + window.location.pathname.split('/')[1] + '/diagnostik'; ]]]" }
+        : { action: "none" }, htmlJs: `
+      const p = ${JSON.stringify(e.pi_0 || null)}, d = ${JSON.stringify(e.data_source || null)};
+      const ps = p && states[p] ? states[p].state : 'unavailable';
+      if (ps === 'unavailable' || ps === 'unknown') return ${chipHtml("239,83,80", "mdi:lan-disconnect", `'${T(l, "meter_down")}${advanced ? " ›" : ""}'`)};
+      if (d && states[d] && states[d].attributes.stream_status === 'error')
+        return ${chipHtml("255,179,0", "mdi:access-point-network-off", `'${T(l, "stream_down")}${advanced ? " ›" : ""}'`)};
+      return '';` }));
+  }
+  return cards;
+}
+
+function overview(m, e, l, lux, apex, fuse, hass, advanced) {
   const pr = e.price_current;
   const phases = [e.i_0, e.i_1, e.i_2].filter(Boolean);
   const comma = l === "en" ? "." : ",";
-  const top = [];     // the key figures, across the whole width
+  const top = lux ? statusChips(m, e, l, hass, advanced) : [];  // across the whole width
   const cards = [];
   if (lux) {
     const hero = [];
@@ -332,15 +481,15 @@ function overview(m, e, l, lux, apex, fuse, hass) {
       header: { show: true, title: T(l, "price_power"), show_states: false },
       now: { show: true, color: "#ffd54f", label: "" },
       apex_config: { legend: { show: true }, chart: { height: 230 } },
-      yaxis: [{ id: "p", min: 0, decimals: 1, apex_config: { tickAmount: 4 } },
-        { id: "c", min: 0, opposite: true, decimals: 0, apex_config: { tickAmount: 4 } }],
+      yaxis: [{ id: "p", min: 0, decimals: 1, apex_config: { tickAmount: 4, title: { text: T(l, "kw_axis") } } },
+        { id: "c", min: 0, opposite: true, decimals: 0, apex_config: { tickAmount: 4, title: { text: T(l, "price_axis") } } }],
       series: [
-        { entity: pr, name: T(l, "price_now"), unit: "c/kWh", yaxis_id: "c", show: { legend_value: false }, type: "line", curve: "stepline", color: "#4fc3f7",
+        { entity: e.pi_0, name: T(l, "power_now"), unit: "kW", yaxis_id: "p", show: { legend_value: false }, type: "area", curve: "smooth", color: "#ffb300",
+          opacity: 0.25, stroke_width: 1.8, transform: "return x / 1000;", group_by: { func: "avg", duration: "5min" } },
+        { entity: pr, name: T(l, "price_now"), unit: "c/kWh", yaxis_id: "c", show: { legend_value: false }, type: "line", curve: "stepline", color: priceColor(hass, pr),
           stroke_width: 2, extend_to: false,
           data_generator: "return (entity.attributes.prices || []).map(p => [p[0], Number(p[1])]);",
           color_threshold: [{ value: 0, color: "#66bb6a" }, { value: 10, color: "#ffa726" }, { value: 20, color: "#ef5350" }] },
-        { entity: e.pi_0, name: T(l, "power_now"), unit: "kW", yaxis_id: "p", show: { legend_value: false }, type: "area", curve: "smooth", color: "#ffb300",
-          opacity: 0.25, stroke_width: 1.8, transform: "return x / 1000;", group_by: { func: "avg", duration: "5min" } },
       ] }));
   } else if (e.pi_0) {
     charts.push(full({ type: "history-graph", title: T(l, "power_24h"), hours_to_show: 24,
@@ -365,7 +514,55 @@ function shortName(hass, id) {
   return dn && n.startsWith(dn) ? n.slice(dn.length).trim() || n : n;
 }
 
+function luxAppliancesView(m, e, l, hass) {
+  const sections = [];
+  const comma = l === "en" ? "." : ",";
+  const named = m.appliances.length
+    ? m.appliances.map((id) => luxTile({
+      entity: id, name: shortName(hass, id),
+      rgbJs: "(['heating', 'sauna'].includes(entity.attributes.category) ? '255,112,67' : '255,179,0')",
+      onJs: "entity.state === 'on'",
+      stJs: `entity.state === 'on' ? '${T(l, "running_w")}' : (Number(entity.attributes.energy_today_kwh) > 0.05 ? ` +
+        `Number(entity.attributes.energy_today_kwh).toFixed(1).replace('.', '${comma}') + ' kWh ${T(l, "today_w")}' : '${T(l, "off_w")}')` }))
+    : [{ type: "markdown", content: T(l, "none_named") }];
+  sections.push({ type: "grid", cards: [heading(T(l, "running"), "mdi:home-lightning-bolt"), ...named] });
+
+  const naming = [];
+  if (e.nilm_pick && e.nilm_unknown) {
+    const s = e.nilm_status;
+    naming.push(heading(T(l, "name_events"), "mdi:tag-text"));
+    naming.push(luxPanel({ entity: e.nilm_unknown, update: [e.nilm_unknown, e.nilm_pick, s].filter(Boolean),
+      rgbJs: `((at('${e.nilm_unknown}', 'events') || []).length ? AMBER : GREEN)`, htmlJs: `
+      const ev = at('${e.nilm_unknown}', 'events') || [];
+      const small = ${s ? `at('${s}', 'unknown_small') || 0` : "0"};
+      const picked = at('${e.nilm_pick}', 'cycle_id');
+      if (!ev.length) return '${T(l, "no_unknown")}' + (small ? '<br>' + muted('${T(l, "small_events")}'.replace('{0}', small)) : '');
+      let out = '';
+      for (const x of ev) {
+        const d = new Date(x.start * 1000); const p = (n) => String(n).padStart(2, '0');
+        const kw = (x.power_w / 1000).toFixed(1).replace('.', '${comma}');
+        const hl = x.id === picked ? 'font-weight:700;color:rgb(' + AMBER + ')' : '';
+        out += '<div style="display:flex;gap:10px;align-items:flex-start;padding:3px 0;' + hl + '">' + dot(x.id === picked ? AMBER : GREY) +
+          '<div style="flex:1">' + d.getDate() + '.' + (d.getMonth() + 1) + '. ' + p(d.getHours()) + ':' + p(d.getMinutes()) +
+          ' · <b>' + kw + ' kW</b> · ' + x.phases + '-${T(l, "phase_short")}' +
+          (x.suggestion ? '<br>' + muted('${T(l, "suggestion")}: ' + x.suggestion) : '') + '</div>' +
+          '<div style="color:var(--secondary-text-color);font-size:12px">#' + x.id + '</div></div>';
+      }
+      if (small) out += '<div style="padding-top:4px">' + muted('${T(l, "small_events")}'.replace('{0}', small)) + '</div>';
+      return out + '<div style="padding-top:6px">' + muted('${T(l, "pick_hint")}') + '</div>';` }));
+    naming.push({ type: "entities", show_header_toggle: false, entities: [
+      { entity: e.nilm_pick, name: T(l, "pick") }, { entity: e.nilm_name, name: T(l, "name") }] });
+    const press = (id) => ({ action: "perform-action", perform_action: "button.press", target: { entity_id: id } });
+    naming.push(grid2([
+      luxButton({ name: T(l, "do_name"), icon: "mdi:tag-check", rgb: "77,182,172", tap_action: press(e.nilm_label) }),
+      luxButton({ name: T(l, "do_ignore"), icon: "mdi:eye-off", rgb: "144,164,174", tap_action: press(e.nilm_ignore) })]));
+  }
+  if (naming.length) sections.push({ type: "grid", cards: naming });
+  return { title: T(l, "appliances"), path: "apparater", type: "sections", max_columns: 2, sections };
+}
+
 function appliancesView(m, e, l, lux, hass) {
+  if (lux && m.learning) return luxAppliancesView(m, e, l, hass);
   const sections = [];
   if (!m.learning) {
     sections.push({ type: "grid", cards: [heading(T(l, "learning_off"), "mdi:brain"),
@@ -408,7 +605,148 @@ function appliancesView(m, e, l, lux, hass) {
   return { title: T(l, "appliances"), path: "apparater", type: "sections", max_columns: 2, sections };
 }
 
+// --- Technology and Diagnostics as glass panels with status dots (as on the Cozify Hub dashboard) ---
+function techButtons(m, e, l) {
+  const s = e.nilm_status;
+  const buttons = [];
+  if (m.host) buttons.push(luxButton({ name: T(l, "webui"), icon: "mdi:open-in-new", rgb: "100,181,246",
+    tap_action: { action: "url", url_path: `http://${m.host}/ui` } }));
+  if (m.learning) buttons.push(luxButton({
+    name: T(l, "learn_history"), icon: "mdi:history", rgb: "255,179,0", entity: s,
+    tap_action: { action: "perform-action", perform_action: `${DOMAIN}.learn_from_history`, data: { days: 7 },
+      confirmation: { text: T(l, "learn_confirm") } },
+    nameJs: s ? `(entity && entity.attributes.history_running) ? '${T(l, "learning_running")} ' + entity.attributes.history_running.days_done + '/' + entity.attributes.history_running.days + ' ${T(l, "days")}' : '${T(l, "learn_history")}'` : null,
+    busyJs: s ? "entity && entity.attributes.history_running" : null }));
+  return buttons;
+}
+
+function luxTechView(m, e, l) {
+  const comma = l === "en" ? "." : ",";
+  const left = [heading(T(l, "integration"), "mdi:puzzle")];
+  const buttons = techButtons(m, e, l);
+  if (buttons.length) left.push(grid2(buttons));
+  const d = e.data_source;
+  if (m.sse && d) {
+    const ST = Object.fromEntries(["connected", "unsupported", "error", "starting", "stopped"].map((k) => [k, T(l, "st_" + k)]));
+    left.push(heading(T(l, "live"), "mdi:access-point-network"));
+    left.push(luxPanel({ entity: d, update: [d], rgbJs: `({connected: GREEN, error: RED}[at('${d}', 'stream_status')] || AMBER)`, htmlJs: `
+      const ST = ${JSON.stringify(ST)};
+      const ss = at('${d}', 'stream_status');
+      const src = st('${d}');
+      let out = line(src === 'sse' ? GREEN : AMBER, '${T(l, "source")}', src === 'sse' ? '${T(l, "sse")}' : '${T(l, "polling")}');
+      out += line(ss === 'connected' ? GREEN : ss === 'error' ? RED : AMBER, '${T(l, "stream_status")}', ST[ss] || ss || '–');
+      out += line(GREY, '${T(l, "messages")}', at('${d}', 'stream_messages') ?? '–');
+      out += line((at('${d}', 'reconnects') || 0) > 5 ? AMBER : GREY, '${T(l, "reconnects")}', at('${d}', 'reconnects') ?? 0);
+      out += line(GREY, '${T(l, "last_message")}', when(at('${d}', 'last_stream_message')));
+      const err = at('${d}', 'last_error'); if (err) out += line(RED, '${T(l, "last_error")}', err);
+      return out;` }));
+    left.push({ type: "history-graph", title: T(l, "sse_or_polling"), hours_to_show: 24, entities: [{ entity: d, name: T(l, "source") }] });
+  }
+  const right = [];
+  const s = e.nilm_status;
+  if (m.learning && s) {
+    right.push(heading(T(l, "learning"), "mdi:brain"));
+    right.push(luxPanel({ entity: s, update: [s], rgbJs: `(at('${s}', 'history_running') ? AMBER : BLUE)`, htmlJs: `
+      const c = at('${s}', 'cycles') || {}, f = at('${s}', 'followed') || {}, h = at('${s}', 'last_history'), r = at('${s}', 'history_running');
+      let out = line(c.new ? AMBER : GREEN, '${T(l, "unknown_cycles")}', c.new || 0);
+      out += line(GREEN, '${T(l, "auto")}', c.auto || 0);
+      out += line(GREEN, '${T(l, "labelled")}', c.labelled || 0);
+      if (c.masked) out += line(GREY, '${T(l, "masked")}', c.masked);
+      out += line(GREY, '${T(l, "followed")}', st('${s}') + '<br>' + muted((f.power || 0) + ' ${T(l, "power_w")} · ' + (f.temperature || 0) + ' ${T(l, "temperature")} · ' + ((f.switch || 0) + (f.climate || 0)) + ' ${T(l, "switches")}'));
+      const sub = at('${s}', 'subtracted_w') || 0; if (sub) out += line(BLUE, '${T(l, "subtracted")}', sub + ' W');
+      const named = at('${s}', 'named_appliances') || []; if (named.length) out += line(GREEN, '${T(l, "named")}', named.join(', '));
+      if (r) out += line(AMBER, '<b>${T(l, "history_running")}</b>', '${T(l, "day_of")}'.replace('{0}', r.days_done).replace('{1}', r.days) + '<br>' + muted(r.cycles_found + ' ${T(l, "cycles_so_far")}'));
+      else if (h) out += line(GREY, '${T(l, "history_last")}', when(h.ran_at) + '<br>' + muted(h.cycles_found + ' ${T(l, "cycles")} · ' + h.unknown + ' ${T(l, "unknown_l")}'));
+      return out;` }));
+    right.push(heading(T(l, "metered"), "mdi:power-plug-outline"));
+    right.push(luxPanel({ entity: s, update: [s], rgbJs: "BLUE", htmlJs: `
+      const M = at('${s}', 'metered') || [];
+      const used = M.filter((d) => !d.mirror && (d.subtracted || d.observations > 0));
+      let out = '';
+      for (const d of used) {
+        const sh = d.shares ? muted(' · L1/L2/L3 ' + d.shares.join('/') + ' %') : '';
+        out += line(d.subtracted ? GREEN : AMBER, d.name + '<br>' + (d.subtracted ? muted('${T(l, "subtracting")}') + sh : muted('${T(l, "learning_n")} ' + Math.min(d.observations, 6) + '/6')), d.watts + ' W');
+      }
+      if (!used.length) out += muted('${T(l, "no_metered")}');
+      const rest = M.length - used.length;
+      if (rest > 0) out += '<div style="padding-top:6px">' + muted('${T(l, "followed_more")}'.replace('{0}', rest)) + '</div>';
+      return out;` }));
+    right.push(heading(T(l, "hints"), "mdi:lightbulb-on-outline"));
+    right.push(luxPanel({ entity: s, update: [s], rgbJs: "AMBER", htmlJs: `
+      const H = at('${s}', 'hints') || [];
+      if (!H.length) return muted('${T(l, "no_hints")}');
+      let out = '';
+      for (const x of H) out += line(x.count >= 5 ? GREEN : AMBER, x.name + '<br>' + muted(x.phases + '-${T(l, "phase_short")} ≈' + ((x.power_w || 0) / 1000).toFixed(1).replace('.', '${comma}') + ' kW'), x.count);
+      return out + '<div style="padding-top:6px">' + muted('${T(l, "hint_rule")}') + '</div>';` }));
+  }
+  const sections = [{ type: "grid", cards: left }];
+  if (right.length) sections.push({ type: "grid", cards: right });
+  return { title: T(l, "tech"), path: "teknik", type: "sections", max_columns: 2, sections };
+}
+
+function luxDiagnosticsView(m, e, l, fuse) {
+  const comma = l === "en" ? "." : ",";
+  const ids = (keys) => keys.map((k) => e[k]).filter(Boolean);
+  const E = Object.fromEntries(Object.entries(e));
+  const watch = ids(["conf_online", "pi_0", "data_source", "u_0", "u_1", "u_2", "max_i_0", "max_i_1", "max_i_2"]);
+  const issues = `
+    const E = ${JSON.stringify(E)}; const out = [];
+    const ps = st(E.pi_0); if (!ps || ps === 'unavailable' || ps === 'unknown') out.push('${T(l, "meter_err")}');
+    const cloud = st(E.conf_online); if (cloud && !['online', 'on', 'true', 'connected'].includes(String(cloud).toLowerCase())) out.push('${T(l, "cloud_offline")}');
+    if (E.data_source && at(E.data_source, 'stream_status') === 'error') out.push('${T(l, "stream_err")}'.replace('{0}', at(E.data_source, 'last_error') || '${T(l, "st_error")}'));
+    ['u_0', 'u_1', 'u_2'].forEach((k, i) => { const v = num(st(E[k])); if (v !== null && (v < 207 || v > 253)) out.push('${T(l, "voltage_out")}'.replace('{0}', 'L' + (i + 1)).replace('{1}', v.toFixed(0))); });
+    ['max_i_0', 'max_i_1', 'max_i_2'].forEach((k, i) => { const v = num(st(E[k])); if (v !== null && v >= ${fuse} * 0.9) out.push('${T(l, "near_fuse")}'.replace('{0}', 'L' + (i + 1)).replace('{1}', v.toFixed(1).replace('.', '${comma}')).replace('{2}', ${fuse})); });`;
+  const left = [heading(T(l, "needs_attention"), "mdi:alert-circle-outline"),
+    luxPanel({ entity: watch[0], update: watch, rgbJs: `(() => { ${issues} return out.length ? RED : GREEN; })()`, htmlJs: `${issues}
+      return out.length ? out.map((t) => line(RED, t, '')).join('') : line(GREEN, '${T(l, "all_ok")}', '');` })];
+  const conn = ["conf_online", "conf_v", "ip_address", "conf_wifi_ssid"].filter((k) => e[k]);
+  if (conn.length) {
+    left.push(heading(T(l, "connection"), "mdi:lan-connect"));
+    left.push(luxPanel({ entity: e[conn[0]], update: ids(conn), rgbJs: "BLUE", htmlJs: `
+      const C = ${JSON.stringify(conn.map((k) => [k, e[k], T(l, "n_" + k)]))};
+      return C.map(([k, id, label]) => { const v = st(id); const ok = k !== 'conf_online' || ['online', 'on', 'true', 'connected'].includes(String(v).toLowerCase());
+        return line(ok ? (k === 'conf_online' ? GREEN : GREY) : RED, label, v ?? '–'); }).join('');` }));
+  }
+  if (e.conf_online) left.push({ type: "history-graph", title: T(l, "cloud_7d"), hours_to_show: 168,
+    entities: [{ entity: e.conf_online, name: T(l, "n_conf_online") }] });
+  const ph = ids(["u_0", "u_1", "u_2", "i_0", "i_1", "i_2", "max_i_0", "max_i_1", "max_i_2"]);
+  const right = [heading(T(l, "phases_w"), "mdi:sine-wave"),
+    luxPanel({ entity: ph[0], update: ph, rgbJs: "BLUE", htmlJs: `
+      const E = ${JSON.stringify(E)};
+      const f = (k, d) => { const v = num(st(E[k])); return v === null ? '–' : v.toFixed(d).replace('.', '${comma}'); };
+      let out = '';
+      for (const i of [0, 1, 2]) {
+        const u = num(st(E['u_' + i])), mx = num(st(E['max_i_' + i]));
+        const rgb = (u !== null && (u < 207 || u > 253)) || (mx !== null && mx >= ${fuse} * 0.9) ? RED : (mx !== null && mx >= ${fuse} * 0.64 ? AMBER : GREEN);
+        out += line(rgb, '<b>L' + (i + 1) + '</b>', f('u_' + i, 1) + ' V · ' + f('i_' + i, 1) + ' A<br>' + muted('${T(l, "max")} ' + f('max_i_' + i, 1) + ' A'));
+      }
+      return out + '<div style="padding-top:6px">' + muted('${T(l, "fuse_w")} ${fuse} A') + '</div>';` })];
+  const en = ["ic", "ec", "peak_pi"].filter((k) => e[k]);
+  if (en.length) {
+    right.push(heading(T(l, "energy"), "mdi:lightning-bolt"));
+    right.push(luxPanel({ entity: e[en[0]], update: ids(en), rgbJs: "AMBER", htmlJs: `
+      const N = ${JSON.stringify(en.map((k) => [e[k], T(l, { ic: "import_total", ec: "export_total", peak_pi: "peak_import" }[k])]))};
+      const fmt = (s) => { if (!s) return '–'; const u = s.attributes.unit_of_measurement || ''; let v = parseFloat(s.state);
+        if (Number.isNaN(v)) return s.state; let unit = u;
+        if (u === 'W' && v >= 1000) { v = v / 1000; unit = 'kW'; }
+        return v.toLocaleString('${l === "en" ? "en-GB" : l === "fi" ? "fi-FI" : "sv-SE"}', { maximumFractionDigits: unit === 'kWh' ? 0 : 2 }) + ' ' + unit; };
+      return N.map(([id, label]) => line(GREY, label, fmt(states[id]))).join('');` }));
+  }
+  const devKeys = ["serial_number", "mac_address", "conf_fuse", "conf_channel", "conf_timezone", "ts"].filter((k) => e[k]);
+  if (devKeys.length) {
+    right.push(heading(T(l, "device_info"), "mdi:information-outline"));
+    right.push(luxPanel({ entity: e[devKeys[0]], update: ids(devKeys), rgbJs: "GREY", htmlJs: `
+      const D = ${JSON.stringify(devKeys.map((k) => [k, e[k], T(l, "n_" + k)]))};
+      return D.map(([k, id, label]) => { const s = states[id]; let v = s ? s.state : '–';
+        if (k === 'ts') v = when(v); else if (s && s.attributes.unit_of_measurement) v += ' ' + s.attributes.unit_of_measurement;
+        return line(GREY, label, v); }).join('');` }));
+  }
+  return { title: T(l, "diagnostics"), path: "diagnostik", type: "sections", max_columns: 2,
+    sections: [{ type: "grid", cards: left }, { type: "grid", cards: right }] };
+}
+
 function techView(m, e, l, lux) {
+  if (lux) return luxTechView(m, e, l);
   const left = [heading(T(l, "integration"), "mdi:puzzle")];
   const s = e.nilm_status;
   const buttons = [];
@@ -479,7 +817,8 @@ function techView(m, e, l, lux) {
   return { title: T(l, "tech"), path: "teknik", type: "sections", max_columns: 2, sections };
 }
 
-function diagnosticsView(m, e, l, hass) {
+function diagnosticsView(m, e, l, hass, lux, fuse) {
+  if (lux) return luxDiagnosticsView(m, e, l, fuse);
   const rows = (keys) => keys.filter((k) => e[k]).map((k) => ({ entity: e[k], name: T(l, `n_${k}`) }));
   const list = (keys) => ({ type: "entities", show_header_toggle: false, state_color: true, entities: rows(keys) });
   const left = [heading(T(l, "connection"), "mdi:lan-connect"),
@@ -521,11 +860,14 @@ class CozifyHanDashboardStrategy extends HTMLElement {
     }
     const m = meters.find((x) => x.entry_id === config.entry_id) || meters[0];
     const e = m.entities || {};
-    const lux = config.luxury !== false && await defined("button-card", 1500);
-    const apex = lux && await defined("apexcharts-card", 500);
+    // wait for both custom cards at once (they load in parallel), at most 1.5 s
+    const [hasButton, hasApex] = config.luxury === false ? [false, false]
+      : await Promise.all([defined("button-card", 1500), defined("apexcharts-card", 1500)]);
+    const lux = hasButton;
+    const apex = lux && hasApex;
     const fuse = parseFloat((hass.states[e.conf_fuse] || {}).state) || 25;
-    const views = [overview(m, e, l, lux, apex, fuse, hass), appliancesView(m, e, l, lux, hass)];
-    if (config.advanced) views.push(techView(m, e, l, lux), diagnosticsView(m, e, l, hass));
+    const views = [overview(m, e, l, lux, apex, fuse, hass, !!config.advanced), appliancesView(m, e, l, lux, hass)];
+    if (config.advanced) views.push(techView(m, e, l, lux), diagnosticsView(m, e, l, hass, lux, fuse));
     return { title: meters.length > 1 ? m.title : "Cozify HAN", views };
   }
 

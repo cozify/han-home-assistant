@@ -135,3 +135,43 @@ async def test_strategy_is_served_once_with_the_version(hass):
     add_js.assert_called_once()
     url = add_js.call_args.args[1]
     assert url.startswith("/cozify_han/cozify-han-strategy.js?v=")
+
+
+async def test_small_events_are_counted_not_listed(hass, mock_han, tmp_path):
+    """1.10.0: events under 0.3 kW are counted; the list for naming has the ones worth naming."""
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    rt = await _feed(hass, entry, [(30, (200, 100, 100)), (90, (200, 100, 300)), (30, (200, 100, 100))])  # 0.2 kW
+    await _feed(hass, entry, KETTLE)                                                                       # 0.64 kW
+    await hass.async_add_executor_job(rt.refresh_stats)
+    assert [round(e["power_w"], -1) for e in rt.stats["unknown_events"]] == [640]
+    assert rt.stats["unknown_small"] == 1
+
+
+async def test_category_is_guessed_from_the_name(hass, mock_han, tmp_path):
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    rt = await _feed(hass, entry, KETTLE)
+    option = hass.states.get(PICK).attributes["options"][1]
+    await hass.services.async_call("select", "select_option", {"entity_id": PICK, "option": option}, blocking=True)
+    await hass.services.async_call("text", "set_value", {"entity_id": NAME, "value": "Vattenkokare"}, blocking=True)
+    await _press(hass, LABEL)
+    await hass.async_block_till_done()
+    assert rt.appliances() == {"Vattenkokare": "kitchen"}
+
+
+def test_purge_forgets_hints_of_devices_no_longer_followed(tmp_path):
+    from custom_components.cozify_han.nilm import Store
+    from custom_components.cozify_han.nilm.signatures import Cycle
+
+    store = Store(str(tmp_path / "a.db"))
+    store.add_assoc("1:20", {"sensor.cpu_temperature", "sensor.sauna_temperature"})
+    c = Cycle(start=1000.0, end=1600.0, dp=[0.0, 0.0, 2000.0], rise_s=2.0)
+    old = store.add_cycle(c, label="HomeAssistant", label_src="context")
+    good = store.add_cycle(c, label="Bastun", label_src="context")
+    removed, cleared = store.purge_hints({"sensor.sauna_temperature"}, {"Bastun"})
+    assert (removed, cleared) == (1, 1)
+    assert [e for _, e, _ in store.top_assoc()] == ["sensor.sauna_temperature"]
+    labels = {r["id"]: r["label"] for r in store.db.execute("SELECT id, label FROM cycles")}
+    assert labels == {old: None, good: "Bastun"}
+    store.close()

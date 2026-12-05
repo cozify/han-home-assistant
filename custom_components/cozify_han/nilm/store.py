@@ -274,6 +274,21 @@ class Store:
         self.db.commit()
 
     @_locked
+    def purge_hints(self, keep: set[str], names: set[str]) -> tuple[int, int]:
+        """Drop hint counts of entities not in keep, and suggestions not in names."""
+        rows = [r["entity"] for r in self.db.execute("SELECT DISTINCT entity FROM assoc")]
+        gone = [e for e in rows if e not in keep]
+        removed = 0
+        for e in gone:
+            removed += self.db.execute("DELETE FROM assoc WHERE entity=?", (e,)).rowcount
+        sugg = [r for r in self.db.execute(
+            "SELECT id, label FROM cycles WHERE status='new' AND label_src='context'") if r["label"] not in names]
+        for r in sugg:
+            self.db.execute("UPDATE cycles SET label=NULL, label_src=NULL WHERE id=?", (r["id"],))
+        self.db.commit()
+        return removed, len(sugg)
+
+    @_locked
     def top_assoc(self, limit: int = 10) -> list[tuple[str, str, int]]:
         return [(r["bucket"], r["entity"], r["n"]) for r in self.db.execute(
             "SELECT bucket, entity, n FROM assoc ORDER BY n DESC LIMIT ?", (limit,))]
