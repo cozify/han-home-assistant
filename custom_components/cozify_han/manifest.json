@@ -7,6 +7,9 @@
     "recorder",
     "websocket_api"
   ],
+  "categories": [
+    "energy.meters_monitoring"
+  ],
   "codeowners": [
     "@cozify"
   ],
