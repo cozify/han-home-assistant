@@ -1,0 +1,77 @@
+# Release notes
+
+Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
+
+## 1.1.0 – 2026-12-05
+
+The biggest update since the first release. Readings now arrive as a live stream the moment the Cozify HAN sends them, Home Assistant finds the HAN on the network by itself, and a new sensor shows the electricity price the HAN is using. The integration asks much less of the device. New, experimental and off by default: the integration can learn to recognise your appliances from the meter readings alone, entirely locally. A ready-made dashboard shows all of this in a few clicks.
+
+**Do I need to do anything?** No. Update and restart Home Assistant: your sensors, their names, their history and the Energy dashboard stay as they are. To try appliance learning, open the integration's **Configure** and switch on *Appliance learning*. To get the dashboard, go to **Settings → Dashboards → Add dashboard → Cozify HAN**.
+
+### What's new
+
+**Live readings (Server-Sent Events).** The HAN pushes each meter reading (about every 10 seconds) over one open connection (`GET /sse`) instead of Home Assistant asking for it again and again. Readings arrive as soon as the meter sends them. If the stream stops or the firmware does not have it, the integration falls back to polling within one update interval, and goes back to the stream as soon as it answers again. A new diagnostic sensor, *Data Source*, shows which one is in use. The stream can be switched off under **Configure**.
+
+**Finds the HAN by itself.** The HAN appears under *Discovered* in **Settings → Devices & services** (mDNS and DHCP) and is added with one tap, without typing an IP address. If the HAN gets a new address, the integration follows it.
+
+**Electricity price sensor.** `sensor.cozify_han_current_electricity_price` shows the price the HAN is currently using, the spot price when spot pricing is on, with all known 15-minute price slots as an attribute (for charts and automations).
+
+**Lighter on the device.** Device status and settings are read every 5 minutes instead of on every update, so each poll is one request instead of four.
+
+**Appliance learning (experimental, off by default).** The integration watches the power steps on each phase and learns what turns on and off in the house: sauna, washing machine, dishwasher, heat pump, EV charging and so on.
+
+- A built-in starter library, built from published Finnish and research sources, makes the first guesses; your own names are learned per power level and take over.
+- Unknown events can be named from a dashboard. Every named appliance gets its own on/off entity (for example `binary_sensor.cozify_han_sauna`) with today's energy.
+- It uses what Home Assistant already knows: plugs and EV chargers that measure their own power are subtracted from the HAN readings once their phases are learned, and switches, heat pumps and temperatures (a sauna warming up) become hints that learn to name events.
+- *Learn from history* finds events in the readings Home Assistant has already recorded, so there is something to name from the first day.
+- Everything stays in your Home Assistant. Nothing is sent anywhere.
+
+**Ready-made dashboard.** A dashboard that finds the meter's entities itself and follows the integration's updates. The normal layout is for everyday use: power, price, the busiest phase against the main fuse, phase gauges, price and power today, consumption per day and the recognised appliances. Switch on *Advanced* for the Technology and Diagnostics tabs. In English, Finnish and Swedish, with glowing cards when `button-card` is installed.
+
+**In your language.** Setup and options in English, Finnish and Swedish.
+
+### Upgrading from 1.0.14
+
+- Same integration domain (`cozify_han`), device, entity unique ids and names: nothing is renamed and no history is lost. The deprecated power sensors announced in 1.0.14 are still there.
+- New entities: *Current Electricity Price* and *Data Source* (diagnostic). The appliance entities only appear when appliance learning is switched on.
+- Firmware without `/sse` keeps being polled as before; the integration checks for the stream again every 15 minutes.
+- Existing entries get the HAN's serial number as their unique id at the first start, so discovery recognises them and does not offer them again.
+
+### Quality
+
+- 73 automated tests (pytest-homeassistant-custom-component) run on every change on GitHub, together with hassfest and the HACS validation, including a check that every entity from 1.0.14 keeps its unique id, entity id and name.
+- In daily use on a real installation (firmware 1.0.1.17) since November 2026.
+
+<details>
+<summary>Technical details</summary>
+
+**Communication with the HAN** (all local HTTP, no cloud):
+
+- `GET /sse` with `Accept: text/event-stream`: `HAN_METER_MESSAGE` (readings), `HAN_STATE_MESSAGE` and `HAN_CONFIG_MESSAGE`. Reconnects with backoff from 5 s to 5 min; the backoff restarts after a session that delivered data. A stream that stays open but stops sending is closed after 30 s (three missed messages). A 404 is checked again every 15 minutes.
+- `GET /meter` on every poll (default every 5 s) while the stream is not delivering; postponed while it is.
+- `GET /han`, `/configuration` and `/meter/id` at most every 5 minutes; `/prices` at most once a minute. If a refresh fails, the last good data is kept.
+- Discovery: mDNS `_http._tcp.local.` with instance name `cozify-han-*`, and DHCP host name `cozify-han-*`. The serial number from `/han` (MAC address as fallback) is the config entry's unique id.
+
+**New entities**
+
+- `Current Electricity Price` (minor currency unit per kWh, from the HAN's currency). Attributes: `prices` (`[[start_ms, price], ...]`, not recorded), `currency`, `spot_pricing`.
+- `Data Source` (diagnostic): `sse` or `polling`; attributes `stream_status`, `stream_messages`, `last_stream_message`, `last_error`, `reconnects`.
+- With appliance learning on: `Unknown Appliance Events`, `Last Appliance Event`, `Active Appliances`, `Appliance Learning Status` (diagnostic), one `binary_sensor` (device class `running`) per named appliance, and for naming from a dashboard `select` *Event To Name*, `text` *Appliance Name*, `select` *Appliance Category*, `button` *Name Event* and *Ignore Event*.
+
+**Options** (**Configure**): `update_interval` (s), `prefer_sse` (default on), `appliance_learning` (default off), `appliance_mask_entities`, `appliance_context_entities`, `appliance_auto_hints` (default on), `appliance_exclude_areas`, `appliance_exclude_entities`. Only an options change reloads the integration.
+
+**Services**: `cozify_han.label_cycle`, `cozify_han.ignore_cycle`, `cozify_han.learn_from_history` (`days` 1–30).
+
+**Events**: `cozify_han_unknown_appliance` (with a `suggestion` when a hint matched) and `cozify_han_appliance_detected`.
+
+**Appliance learning, in short**: per-phase step detection (80 W threshold) pairs on and off steps into cycles; cycles are matched to signatures (power and its split over the phases, rise time, duration, reactive power). Personal signatures are kept per name and power level. Followed devices: sensors of device class `power` and `temperature`, and `switch`, `fan`, `water_heater` and `climate` entities (at most 400), excluding estimate and sum platforms, other integrations showing a Cozify HAN, and the computer's own sensors. A power sensor that matches the HAN itself is recognised and never subtracted. Phase shares of metered devices are learned by regression of minute averages (at least six observations). Data is stored in `.storage/cozify_han_appliances.db` (SQLite). An optional trained model (`cozify_han_appliance_model.json` in the config folder) can be made with `tools/export_cycles.py` and `tools/train.py`. Limits: loads below about 80 W cannot be told apart; thermostat-controlled loads give many short cycles. See `docs/APPLIANCE_LEARNING.md`.
+
+**Dashboard**: a dashboard strategy (`custom:cozify-han`) served by the integration from `/cozify_han/cozify-han-strategy.js`; Home Assistant 2026.5 and later list it under *Community dashboards*. Options: `advanced`, `luxury`, `language` (`sv`, `fi`, `en`), `entry_id`. It finds the entities with the websocket command `cozify_han/dashboard`, so renamed entities keep working.
+
+**Starter library sources**: Sähköteho-opas 2019, Helen consumption figures, Kelly & Knottenbelt 2015 (arXiv:2010.16050), nilm_metadata (Apache 2.0). See `docs/SEED_SOURCES.md`.
+
+</details>
+
+## 1.0.14 – 2026-04-25
+
+Power sensors split into import and export (see the note in the README). Earlier versions: see the [releases](https://github.com/cozify/han-home-assistant/releases).

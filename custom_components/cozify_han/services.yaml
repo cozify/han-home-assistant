@@ -1,0 +1,68 @@
+label_cycle:
+  name: Label an appliance event
+  description: Tell the appliance learning what an unknown event was. The integration learns the signature and recognises it next time.
+  fields:
+    cycle_id:
+      name: Event id
+      description: Id from the unknown appliance event or the Unknown events sensor.
+      required: true
+      example: 42
+      selector:
+        number:
+          min: 1
+          max: 100000000
+          mode: box
+    name:
+      name: Appliance name
+      description: Your name for the appliance, for example "Dehumidifier".
+      required: true
+      example: Dehumidifier
+      selector:
+        text:
+    category:
+      name: Category
+      description: Optional group, for example kitchen, laundry, heating.
+      required: false
+      default: other
+      selector:
+        text:
+ignore_cycle:
+  name: Ignore an appliance event
+  description: Hide an unknown event so it is not asked about again.
+  fields:
+    cycle_id:
+      name: Event id
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 100000000
+          mode: box
+learn_from_history:
+  name: Learn from history
+  description: >-
+    Look through the HAN readings Home Assistant has recorded and find past appliance
+    events, so you can name them right away instead of waiting for new ones. Runs in
+    the background and sends no notifications. Events already found are not added twice.
+  fields:
+    days:
+      name: Days
+      description: How many days back to look. Home Assistant usually keeps detailed history for about 10 days.
+      required: false
+      default: 7
+      selector:
+        number:
+          min: 1
+          max: 30
+          unit_of_measurement: days
+    phase_entities:
+      name: Power sensors L1-L3
+      description: >-
+        Optional. Three power sensors (L1, L2, L3 in that order) to read instead of this
+        integration's own, for example the official Cozify HAN integration's if it has longer history.
+      required: false
+      selector:
+        entity:
+          multiple: true
+          domain: sensor
+          device_class: power

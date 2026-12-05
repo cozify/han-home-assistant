@@ -1,0 +1,89 @@
+"""One entity per appliance the user has named (appliance learning, opt-in).
+
+binary_sensor.cozify_han_<name> is on while the appliance runs. Loads that
+pulse (a sauna or a heater switching every minute) stay on between pulses for
+HOLD_S. Attributes: power of the latest cycle, its start and end, energy today.
+"""
+from __future__ import annotations
+
+from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
+from homeassistant.util import dt as dt_util
+from homeassistant.util import slugify
+
+from .const import DOMAIN
+from .sensor import CozifyBaseEntity
+
+ICONS = {
+    "heating": "mdi:fire",
+    "sauna": "mdi:fire",
+    "kitchen": "mdi:stove",
+    "laundry": "mdi:washing-machine",
+    "cooling": "mdi:fridge",
+    "water": "mdi:water-boiler",
+    "ev": "mdi:car-electric",
+}
+
+
+async def async_setup_entry(hass, entry, async_add_entities):
+    data = hass.data.get(DOMAIN, {})
+    rt = data.get(f"nilm_{entry.entry_id}")
+    shared = data.get(f"coordinator_{entry.entry_id}")
+    if rt is None or shared is None:
+        return
+    coordinator, device_info = shared
+    added: set[str] = set()
+
+    def add_new() -> None:
+        new = [n for n in rt.appliances() if n not in added]
+        if not new:
+            return
+        added.update(new)
+        async_add_entities(CozifyApplianceSensor(coordinator, entry, rt, name, device_info) for name in new)
+
+    rt.on_new_appliance = add_new
+    add_new()
+
+
+class CozifyApplianceSensor(CozifyBaseEntity, BinarySensorEntity):
+    """A named appliance: on while it runs."""
+
+    _attr_device_class = BinarySensorDeviceClass.RUNNING
+
+    def __init__(self, coordinator, entry, runtime, name: str, device_info_data):
+        super().__init__(coordinator, entry, device_info_data)
+        self._rt = runtime
+        self._name = name
+        slug = slugify(name)
+        self._attr_name = name
+        self._attr_unique_id = f"{entry.entry_id}_appliance_{slug}"
+        self.entity_id = f"binary_sensor.{DOMAIN}_{slug}"
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self._rt.listeners.append(self)
+
+    async def async_will_remove_from_hass(self) -> None:
+        if self in self._rt.listeners:
+            self._rt.listeners.remove(self)
+        await super().async_will_remove_from_hass()
+
+    @property
+    def icon(self) -> str:
+        category = (self._rt.appliances().get(self._name) or "").lower()
+        return ICONS.get(category, "mdi:power-plug")
+
+    @property
+    def is_on(self) -> bool:
+        return self._rt.running(self._name)
+
+    @property
+    def extra_state_attributes(self):
+        last = self._rt.seen.get(self._name) or {}
+        ts = lambda v: dt_util.utc_from_timestamp(v).isoformat() if v else None  # noqa: E731
+        return {
+            "category": self._rt.appliances().get(self._name),
+            "last_power_w": last.get("power_w"),
+            "last_start": ts(last.get("start")),
+            "last_end": ts(last.get("end")),
+            "energy_today_kwh": self._rt.energy_today.get(self._name, 0.0),
+        }
