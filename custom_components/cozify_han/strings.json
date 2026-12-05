@@ -1,20 +1,89 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
         "title": "Cozify HAN",
-        "description": "Syötä Cozify HAN -laitteesi IP-osoite. Laite löytyy yleensä osoitteesta 192.168.x.x.",
+        "description": "Enter the IP address of your Cozify HAN. Usually you do not need to: Home Assistant finds the HAN on your network by itself.",
         "data": {
-          "host": "IP-osoite"
+          "host": "IP address"
         }
+      },
+      "discovery_confirm": {
+        "title": "Cozify HAN",
+        "description": "Found {name} at {host}. Add it?"
       }
     },
     "error": {
-      "cannot_connect": "Yhteyden muodostaminen epäonnistui. Tarkista IP-osoite ja varmista, että laite on verkossa."
+      "cannot_connect": "Could not connect. Check the IP address and that the HAN is on the network."
     },
     "abort": {
-      "already_configured": "Tämä laite on jo määritetty."
+      "already_configured": "This HAN is already set up.",
+      "cannot_connect": "Found a Cozify HAN, but could not connect to it."
     }
   },
-  "title": "Cozify HAN"
+  "options": {
+    "step": {
+      "init": {
+        "title": "Cozify HAN",
+        "data": {
+          "update_interval": "Update interval (s)",
+          "prefer_sse": "Live stream (SSE) when the HAN supports it, polling as fallback (experimental)",
+          "appliance_learning": "Appliance learning (experimental)",
+          "appliance_mask_entities": "Known loads to mask (e.g. EV charger status)",
+          "appliance_context_entities": "Devices that give hints (switches, plugs, sensors)",
+          "appliance_auto_hints": "Use devices around the house automatically (switches, plugs, chargers, heat pumps, temperatures)",
+          "appliance_exclude_areas": "Areas NOT on this meter (other buildings)",
+          "appliance_exclude_entities": "Devices to leave out"
+        },
+        "data_description": {
+          "prefer_sse": "Uses the HAN's server-sent events (GET /sse) for the readings. If the firmware has no /sse or the stream stops, the integration polls as before.",
+          "appliance_auto_hints": "Power sensors are subtracted from the HAN readings once it is clear which phases they use, and name cycles directly. Switches, heat pumps and temperature trends become hints, and name cycles automatically once they have matched the same kind of cycle often enough. Everything stays local.",
+          "appliance_exclude_areas": "For example another house or summer cottage in the same Home Assistant: its devices are not measured by this HAN.",
+          "appliance_exclude_entities": "For example a second whole-house meter, which would hide everything."
+        }
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "nilm_pick": {
+        "name": "Event to name"
+      },
+      "nilm_category": {
+        "name": "Appliance category",
+        "state": {
+          "other": "Other",
+          "heating": "Heating",
+          "sauna": "Sauna",
+          "kitchen": "Kitchen",
+          "laundry": "Laundry",
+          "cooling": "Fridge or freezer",
+          "water": "Water heater",
+          "ev": "Electric car"
+        }
+      }
+    },
+    "text": {
+      "nilm_name": {
+        "name": "Appliance name"
+      }
+    },
+    "button": {
+      "nilm_label": {
+        "name": "Name event"
+      },
+      "nilm_ignore": {
+        "name": "Ignore event"
+      }
+    }
+  },
+  "exceptions": {
+    "pick_event": {
+      "message": "Pick the event to name first."
+    },
+    "enter_name": {
+      "message": "Write a name for the appliance first."
+    }
+  }
 }

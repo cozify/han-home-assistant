@@ -1,0 +1,89 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Cozify HAN",
+        "description": "Ange IP-adressen till din Cozify HAN. Oftast behövs det inte: Home Assistant hittar mätaren i nätverket själv.",
+        "data": {
+          "host": "IP-adress"
+        }
+      },
+      "discovery_confirm": {
+        "title": "Cozify HAN",
+        "description": "Hittade {name} på {host}. Vill du lägga till den?"
+      }
+    },
+    "error": {
+      "cannot_connect": "Kunde inte ansluta. Kontrollera IP-adressen och att mätaren är i nätverket."
+    },
+    "abort": {
+      "already_configured": "Den här mätaren är redan tillagd.",
+      "cannot_connect": "Hittade en Cozify HAN men kunde inte ansluta till den."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Cozify HAN",
+        "data": {
+          "update_interval": "Uppdateringsintervall (s)",
+          "prefer_sse": "Liveström (SSE) när mätaren stöder det, annars polling (experimentellt)",
+          "appliance_learning": "Appinlärning (experimentell)",
+          "appliance_mask_entities": "Kända laster att maska (t.ex. laddarens status)",
+          "appliance_context_entities": "Enheter som ger ledtrådar (brytare, uttag, sensorer)",
+          "appliance_auto_hints": "Använd husets enheter automatiskt (brytare, uttag, laddare, värmepumpar, temperaturer)",
+          "appliance_exclude_areas": "Områden som INTE mäts av den här mätaren (andra byggnader)",
+          "appliance_exclude_entities": "Enheter att utesluta"
+        },
+        "data_description": {
+          "prefer_sse": "Läser mätvärdena från mätarens Server-Sent Events (GET /sse). Om firmwaren saknar /sse eller strömmen stannar pollar integrationen som förut.",
+          "appliance_auto_hints": "Effektsensorer dras av från HAN-värdena när det är klart vilka faser de använder, och namnger cykler direkt. Brytare, värmepumpar och temperaturtrender blir ledtrådar och namnger cykler själva när de har sammanfallit med samma slags cykel tillräckligt ofta. Allt stannar lokalt.",
+          "appliance_exclude_areas": "Till exempel ett annat hus eller sommarstuga i samma Home Assistant: dess enheter mäts inte av den här HAN-mätaren.",
+          "appliance_exclude_entities": "Till exempel en andra mätare för hela huset, som annars skulle dölja allt."
+        }
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "nilm_pick": {
+        "name": "Händelse att döpa"
+      },
+      "nilm_category": {
+        "name": "Apparatens kategori",
+        "state": {
+          "other": "Övrigt",
+          "heating": "Uppvärmning",
+          "sauna": "Bastu",
+          "kitchen": "Kök",
+          "laundry": "Tvätt",
+          "cooling": "Kyl eller frys",
+          "water": "Varmvattenberedare",
+          "ev": "Elbil"
+        }
+      }
+    },
+    "text": {
+      "nilm_name": {
+        "name": "Apparatens namn"
+      }
+    },
+    "button": {
+      "nilm_label": {
+        "name": "Döp händelsen"
+      },
+      "nilm_ignore": {
+        "name": "Ignorera händelsen"
+      }
+    }
+  },
+  "exceptions": {
+    "pick_event": {
+      "message": "Välj först vilken händelse du vill döpa."
+    },
+    "enter_name": {
+      "message": "Skriv först ett namn på apparaten."
+    }
+  }
+}

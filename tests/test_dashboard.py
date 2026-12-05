@@ -1,0 +1,137 @@
+"""The ready-made dashboard (1.8.0): naming entities and the websocket entity lookup."""
+import pytest
+from homeassistant.exceptions import HomeAssistantError
+
+from custom_components.cozify_han.const import DOMAIN
+from custom_components.cozify_han.naming import event_option
+
+from .test_appliance_learning import _feed, _setup
+
+PICK = "select.cozify_han_event_to_name"
+NAME = "text.cozify_han_appliance_name"
+CATEGORY = "select.cozify_han_appliance_category"
+LABEL = "button.cozify_han_name_event"
+IGNORE = "button.cozify_han_ignore_event"
+UNKNOWN = "sensor.cozify_han_unknown_appliance_events"
+KETTLE = [(30, (200, 100, 100)), (90, (200, 100, 740)), (30, (200, 100, 100))]
+
+
+async def _press(hass, entity_id):
+    await hass.services.async_call("button", "press", {"entity_id": entity_id}, blocking=True)
+
+
+async def test_name_an_event_from_the_dashboard(hass, mock_han, tmp_path):
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    assert hass.states.get(PICK).attributes["options"] == ["–"]
+    assert hass.states.get(PICK).state == "–"
+    assert hass.states.get(CATEGORY).state == "other"
+
+    # Nothing picked yet: the button explains what to do instead of failing silently.
+    with pytest.raises(HomeAssistantError) as err:
+        await _press(hass, LABEL)
+    assert err.value.translation_key == "pick_event"
+
+    rt = await _feed(hass, entry, KETTLE)
+    options = hass.states.get(PICK).attributes["options"][1:]
+    assert len(options) == 1 and options[0].startswith("#")
+    await hass.services.async_call("select", "select_option", {"entity_id": PICK, "option": options[0]}, blocking=True)
+    assert hass.states.get(PICK).state == options[0]
+
+    with pytest.raises(HomeAssistantError) as err:
+        await _press(hass, LABEL)
+    assert err.value.translation_key == "enter_name"
+
+    await hass.services.async_call("text", "set_value", {"entity_id": NAME, "value": " Vattenkokare "}, blocking=True)
+    await hass.services.async_call("select", "select_option", {"entity_id": CATEGORY, "option": "kitchen"}, blocking=True)
+    assert hass.states.get(NAME).state == "Vattenkokare"
+    await _press(hass, LABEL)
+    await hass.async_block_till_done()
+
+    assert rt.appliances() == {"Vattenkokare": "kitchen"}
+    assert hass.states.get("binary_sensor.cozify_han_vattenkokare") is not None
+    assert hass.states.get(UNKNOWN).state == "0"
+    assert hass.states.get(PICK).attributes["options"] == ["–"]
+    assert hass.states.get(NAME).state == ""                      # ready for the next one
+
+
+async def test_ignore_an_event_from_the_dashboard(hass, mock_han, tmp_path):
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    rt = await _feed(hass, entry, KETTLE)
+    option = hass.states.get(PICK).attributes["options"][1]
+    await hass.services.async_call("select", "select_option", {"entity_id": PICK, "option": option}, blocking=True)
+    await _press(hass, IGNORE)
+    await hass.async_block_till_done()
+    assert rt.store.count("ignored") == 1
+    assert hass.states.get(UNKNOWN).state == "0"
+    assert rt.appliances() == {}
+
+
+async def test_suggestion_fills_in_the_name(hass, mock_han, tmp_path):
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt.stats = {**rt.stats, "unknown_events": [
+        {"id": 7, "start": 1735682400, "end": 1735682600, "power_w": 2100, "phases": 1, "suggestion": "Torktumlare"}]}
+    rt.async_pick(7)
+    await hass.async_block_till_done()
+    assert hass.states.get(NAME).state == "Torktumlare"
+    assert hass.states.get(PICK).state == event_option(rt.stats["unknown_events"][0])
+    assert hass.states.get(PICK).attributes["suggestion"] == "Torktumlare"
+
+
+async def test_no_naming_entities_without_learning(hass, mock_han):
+    mock_han()
+    await _setup(hass, {})
+    assert hass.states.get(PICK) is None and hass.states.get(LABEL) is None
+
+
+async def test_websocket_lists_the_entities_by_role(hass, mock_han, tmp_path, hass_ws_client):
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True, "prefer_sse": False}, tmp_path)
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/dashboard"})
+    msg = await client.receive_json()
+    assert msg["success"]
+    meter = msg["result"]["meters"][0]
+    assert meter["entry_id"] == entry.entry_id and meter["learning"] is True and meter["sse"] is False
+    assert meter["loaded"] is True
+    ents = meter["entities"]
+    assert hass.states.get(ents["pi_0"]) is not None            # power import total
+    assert ents["nilm_pick"] == PICK and ents["nilm_label"] == LABEL
+    assert ents["nilm_status"] == "sensor.cozify_han_appliance_learning_status"
+    assert "data_source" not in ents                               # only with the live stream
+    assert meter["appliances"] == []
+
+
+def test_strategy_file_is_shipped():
+    from pathlib import Path
+
+    from custom_components.cozify_han import dashboard
+
+    js = Path(dashboard.__file__).parent / "frontend" / dashboard.JS_FILE
+    text = js.read_text()
+    assert 'const TYPE = "cozify-han";' in text
+    assert "`ll-strategy-dashboard-${TYPE}`" in text
+    assert "window.customStrategies" in text
+    for lang in ("sv:", "fi:", "en:"):
+        assert lang in text
+
+
+async def test_strategy_is_served_once_with_the_version(hass):
+    from unittest.mock import AsyncMock, MagicMock, patch
+
+    from custom_components.cozify_han import dashboard
+
+    hass.config.components.add("frontend")
+    hass.http = MagicMock(async_register_static_paths=AsyncMock())
+    with patch("homeassistant.components.frontend.add_extra_js_url") as add_js:
+        await dashboard.async_setup_dashboard(hass)
+        await dashboard.async_setup_dashboard(hass)       # a second meter adds nothing
+    hass.http.async_register_static_paths.assert_awaited_once()
+    cfg = hass.http.async_register_static_paths.await_args.args[0][0]
+    assert cfg.url_path == "/cozify_han" and cfg.path.endswith("frontend")
+    add_js.assert_called_once()
+    url = add_js.call_args.args[1]
+    assert url.startswith("/cozify_han/cozify-han-strategy.js?v=")

@@ -1,16 +1,89 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
-        "title": "Cozify HAN -asetukset",
-        "description": "Määritä sähkömittarin lukija.",
+        "title": "Cozify HAN",
+        "description": "Syötä Cozify HAN -laitteesi IP-osoite. Yleensä tätä ei tarvita: Home Assistant löytää laitteen verkosta itse.",
         "data": {
-          "host": "Laitteen IP-osoite"
+          "host": "IP-osoite"
         }
+      },
+      "discovery_confirm": {
+        "title": "Cozify HAN",
+        "description": "Löytyi {name} osoitteesta {host}. Lisätäänkö?"
       }
     },
     "error": {
-      "cannot_connect": "Yhteysvirhe: laitteeseen ei saada yhteyttä."
+      "cannot_connect": "Yhteyden muodostaminen epäonnistui. Tarkista IP-osoite ja varmista, että laite on verkossa."
+    },
+    "abort": {
+      "already_configured": "Tämä laite on jo määritetty.",
+      "cannot_connect": "Cozify HAN löytyi, mutta siihen ei saatu yhteyttä."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Cozify HAN",
+        "data": {
+          "update_interval": "Päivitysväli (s)",
+          "prefer_sse": "Reaaliaikainen tietovirta (SSE), kun laite tukee sitä, muuten kysely (kokeellinen)",
+          "appliance_learning": "Laitteiden tunnistus (kokeellinen)",
+          "appliance_mask_entities": "Peitettävät tunnetut kuormat (esim. latauslaitteen tila)",
+          "appliance_context_entities": "Vihjeitä antavat laitteet (kytkimet, pistorasiat, anturit)",
+          "appliance_auto_hints": "Käytä talon laitteita automaattisesti (kytkimet, pistorasiat, latauslaitteet, lämpöpumput, lämpötilat)",
+          "appliance_exclude_areas": "Alueet, jotka EIVÄT ole tämän mittarin takana (muut rakennukset)",
+          "appliance_exclude_entities": "Pois jätettävät laitteet"
+        },
+        "data_description": {
+          "prefer_sse": "Lukee mittaukset laitteen Server-Sent Events -virrasta (GET /sse). Jos laiteohjelmistossa ei ole /sse-päätettä tai virta katkeaa, integraatio jatkaa kyselyllä kuten ennenkin.",
+          "appliance_auto_hints": "Tehoanturit vähennetään HAN-lukemista, kun niiden vaiheet ovat selvillä, ja ne nimeävät tapahtumat suoraan. Kytkimet, lämpöpumput ja lämpötilan muutokset toimivat vihjeinä ja nimeävät tapahtumat itse, kun ne ovat osuneet samanlaiseen tapahtumaan tarpeeksi usein. Kaikki pysyy paikallisena.",
+          "appliance_exclude_areas": "Esimerkiksi toinen talo tai kesämökki samassa Home Assistantissa: sen laitteet eivät näy tässä HAN-mittarissa.",
+          "appliance_exclude_entities": "Esimerkiksi toinen koko talon mittari, joka peittäisi kaiken."
+        }
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "nilm_pick": {
+        "name": "Nimettävä tapahtuma"
+      },
+      "nilm_category": {
+        "name": "Laitteen luokka",
+        "state": {
+          "other": "Muu",
+          "heating": "Lämmitys",
+          "sauna": "Sauna",
+          "kitchen": "Keittiö",
+          "laundry": "Pyykki",
+          "cooling": "Jääkaappi tai pakastin",
+          "water": "Lämminvesivaraaja",
+          "ev": "Sähköauto"
+        }
+      }
+    },
+    "text": {
+      "nilm_name": {
+        "name": "Laitteen nimi"
+      }
+    },
+    "button": {
+      "nilm_label": {
+        "name": "Nimeä tapahtuma"
+      },
+      "nilm_ignore": {
+        "name": "Ohita tapahtuma"
+      }
+    }
+  },
+  "exceptions": {
+    "pick_event": {
+      "message": "Valitse ensin nimettävä tapahtuma."
+    },
+    "enter_name": {
+      "message": "Kirjoita ensin laitteen nimi."
     }
   }
 }

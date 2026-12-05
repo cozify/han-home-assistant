@@ -1,0 +1,82 @@
+"""A ready-made dashboard: a strategy served by the integration itself.
+
+The JavaScript strategy (frontend/cozify-han-strategy.js) is loaded on every
+page, so from Home Assistant 2026.5 "Cozify HAN" is offered in the new
+dashboard dialog under Community dashboards. On older versions it can be used
+with `strategy: {type: custom:cozify-han}`.
+
+The strategy asks this websocket command which entities belong to which meter,
+so it works whatever the entities have been renamed to.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import voluptuous as vol
+from homeassistant.components import websocket_api
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
+from homeassistant.loader import async_get_integration
+
+from .const import DEFAULT_PREFER_SSE, DOMAIN
+
+URL_BASE = f"/{DOMAIN}"
+JS_FILE = "cozify-han-strategy.js"
+WS_TYPE = f"{DOMAIN}/dashboard"
+_DONE = f"{DOMAIN}_dashboard_ready"
+
+
+async def async_setup_dashboard(hass: HomeAssistant) -> None:
+    """Serve the strategy and register the websocket command, once."""
+    if hass.data.get(_DONE):
+        return
+    hass.data[_DONE] = True
+    websocket_api.async_register_command(hass, ws_dashboard)
+    if "frontend" not in hass.config.components or getattr(hass, "http", None) is None:
+        return  # no user interface (tests, or a headless install)
+    from homeassistant.components.frontend import add_extra_js_url
+    from homeassistant.components.http import StaticPathConfig
+
+    integration = await async_get_integration(hass, DOMAIN)
+    folder = Path(__file__).parent / "frontend"
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(URL_BASE, str(folder), cache_headers=False)])
+    # The version in the URL makes browsers fetch the new file after an update.
+    add_extra_js_url(hass, f"{URL_BASE}/{JS_FILE}?v={integration.version}")
+
+
+def meters(hass: HomeAssistant) -> list[dict]:
+    """Each Cozify HAN and its entities, keyed by what they are rather than their names."""
+    reg = er.async_get(hass)
+    out = []
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        prefix = f"{entry.entry_id}_"
+        ents: dict[str, str] = {}
+        appliances: list[str] = []
+        for e in er.async_entries_for_config_entry(reg, entry.entry_id):
+            if e.disabled_by is not None or not (e.unique_id or "").startswith(prefix):
+                continue
+            key = e.unique_id[len(prefix):]
+            if key.startswith("appliance_"):
+                appliances.append(e.entity_id)
+            else:
+                ents[key] = e.entity_id
+        options = entry.options
+        out.append({
+            "entry_id": entry.entry_id,
+            "title": entry.title,
+            "host": entry.data.get("host"),
+            "loaded": entry.state is ConfigEntryState.LOADED,
+            "learning": bool(options.get("appliance_learning")),
+            "sse": bool(options.get("prefer_sse", DEFAULT_PREFER_SSE)),
+            "entities": ents,
+            "appliances": sorted(appliances),
+        })
+    return out
+
+
+@callback
+@websocket_api.websocket_command({vol.Required("type"): WS_TYPE})
+def ws_dashboard(hass, connection, msg) -> None:
+    connection.send_result(msg["id"], {"meters": meters(hass)})

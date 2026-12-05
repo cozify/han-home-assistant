@@ -1,0 +1,297 @@
+"""Small local SQLite store. Stays on the Home Assistant machine."""
+from __future__ import annotations
+
+import functools
+import sqlite3
+import threading
+import time
+from pathlib import Path
+
+from .signatures import Cycle
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS cycles (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  start REAL NOT NULL, end REAL,
+  dp1 REAL, dp2 REAL, dp3 REAL, dq1 REAL, dq2 REAL, dq3 REAL, rise REAL,
+  sig_id TEXT, score REAL, label TEXT, label_src TEXT, status TEXT DEFAULT 'new'
+);
+CREATE INDEX IF NOT EXISTS ix_cycles_start ON cycles(start);
+CREATE TABLE IF NOT EXISTS personal (
+  id TEXT PRIMARY KEY, name TEXT, category TEXT, phases INTEGER,
+  power_w REAL, power_var REAL, dur_min REAL, dur_max REAL, n INTEGER
+);
+CREATE TABLE IF NOT EXISTS context (
+  ts REAL, entity TEXT, state TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_context_ts ON context(ts);
+CREATE TABLE IF NOT EXISTS assoc (
+  bucket TEXT, entity TEXT, n INTEGER, PRIMARY KEY (bucket, entity)
+);
+CREATE TABLE IF NOT EXISTS meters (
+  entity TEXT PRIMARY KEY, sxx REAL, sxy1 REAL, sxy2 REAL, sxy3 REAL, n INTEGER
+);
+"""
+
+SCHEMA_VERSION = 2          # 2: one personal signature per power level of a named appliance
+SAME_MODE_TOL = 0.3         # labelled cycles within this relative power share a signature
+
+
+def signature_id(name: str) -> str:
+    return "p_" + "".join(ch for ch in name.lower() if ch.isalnum())[:32]
+
+
+def _locked(fn):
+    @functools.wraps(fn)
+    def wrap(self, *a, **k):
+        with self._lock:
+            return fn(self, *a, **k)
+    return wrap
+
+
+class Store:
+    def __init__(self, path: str | Path):
+        self.path = str(path)
+        self._lock = threading.RLock()
+        if self.path != ":memory:":
+            Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(self.path, check_same_thread=False)
+        self.db.row_factory = sqlite3.Row
+        self.db.executescript(SCHEMA)
+        if self.db.execute("PRAGMA user_version").fetchone()[0] < SCHEMA_VERSION:
+            self.rebuild_personal()
+            self.db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+            self.db.commit()
+
+    @_locked
+    def close(self) -> None:
+        self.db.commit()
+        self.db.close()
+
+    # --- cycles -------------------------------------------------------
+    @_locked
+    def add_cycle(self, c: Cycle, sig_id=None, score=None, label=None, label_src=None, status="new") -> int:
+        cur = self.db.execute(
+            "INSERT INTO cycles(start,end,dp1,dp2,dp3,dq1,dq2,dq3,rise,sig_id,score,label,label_src,status)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (c.start, c.end, *c.dp, *c.dq, c.rise_s, sig_id, score, label, label_src, status))
+        self.db.commit()
+        return cur.lastrowid
+
+    @_locked
+    def has_cycle_near(self, start: float, tol: float = 30.0) -> bool:
+        """True if a cycle starting within `tol` seconds is already stored."""
+        return self.db.execute("SELECT 1 FROM cycles WHERE start BETWEEN ? AND ? LIMIT 1",
+                               (start - tol, start + tol)).fetchone() is not None
+
+    @_locked
+    def get_cycle(self, cid: int) -> tuple[Cycle, sqlite3.Row] | None:
+        r = self.db.execute("SELECT * FROM cycles WHERE id=?", (cid,)).fetchone()
+        if not r:
+            return None
+        return Cycle(r["start"], r["end"], [r["dp1"], r["dp2"], r["dp3"]],
+                     [r["dq1"], r["dq2"], r["dq3"]], r["rise"] or 0.0), r
+
+    @_locked
+    def unknown(self, limit: int = 50) -> list[sqlite3.Row]:
+        return self.db.execute(
+            "SELECT * FROM cycles WHERE status='new' AND end IS NOT NULL ORDER BY start DESC LIMIT ?",
+            (limit,)).fetchall()
+
+    @_locked
+    def set_label(self, cid: int, label: str, src: str = "user") -> None:
+        self.db.execute("UPDATE cycles SET label=?, label_src=?, status='labelled' WHERE id=?", (label, src, cid))
+        self.db.commit()
+
+    @_locked
+    def ignore(self, cid: int) -> None:
+        self.db.execute("UPDATE cycles SET status='ignored' WHERE id=?", (cid,))
+        self.db.commit()
+
+    @_locked
+    def count(self, status: str) -> int:
+        return self.db.execute("SELECT COUNT(*) FROM cycles WHERE status=?", (status,)).fetchone()[0]
+
+    @_locked
+    def last_by_label(self) -> dict[str, dict]:
+        """The latest finished cycle of each named appliance."""
+        out: dict[str, dict] = {}
+        for r in self.db.execute(
+                "SELECT label, start, end, dp1, dp2, dp3 FROM cycles WHERE label IS NOT NULL"
+                " AND status IN ('labelled','auto') AND end IS NOT NULL ORDER BY end"):
+            out[r["label"]] = {"start": r["start"], "end": r["end"],
+                               "power_w": round(abs(r["dp1"]) + abs(r["dp2"]) + abs(r["dp3"]))}
+        return out
+
+    @_locked
+    def energy_by_label(self, since: float) -> dict[str, float]:
+        """Rough energy per label (Wh) from labelled cycles: on-step power x duration."""
+        out: dict[str, float] = {}
+        for r in self.db.execute(
+                "SELECT label, dp1, dp2, dp3, start, end FROM cycles WHERE label IS NOT NULL"
+                " AND end IS NOT NULL AND start>=?", (since,)):
+            w = abs(r["dp1"]) + abs(r["dp2"]) + abs(r["dp3"])
+            out[r["label"]] = out.get(r["label"], 0.0) + w * (r["end"] - r["start"]) / 3600.0
+        return out
+
+    # --- personal signatures -------------------------------------------
+    @_locked
+    def learn(self, sid: str, name: str, category: str, c: Cycle) -> str:
+        """Online update of a personal signature (running mean, min/max duration).
+
+        One appliance can draw different power (a sauna with one, two or three
+        elements on). Each power level gets its own signature with the same name,
+        so they are not averaged into a level the appliance never has.
+        Returns the id of the signature that was updated or created.
+        """
+        d = c.duration or 0.0
+        best, best_rel = None, None
+        for r in self.db.execute("SELECT * FROM personal WHERE name=?", (name,)):
+            if r["phases"] != c.n_phases:
+                continue
+            rel = abs(c.total_w - r["power_w"]) / max(r["power_w"], 1.0)
+            if rel <= SAME_MODE_TOL and (best_rel is None or rel < best_rel):
+                best, best_rel = r, rel
+        if best is None:
+            new_id, k = sid, 2
+            while self.db.execute("SELECT 1 FROM personal WHERE id=?", (new_id,)).fetchone():
+                new_id, k = f"{sid}_{k}", k + 1
+            self.db.execute("INSERT INTO personal VALUES (?,?,?,?,?,?,?,?,?)",
+                            (new_id, name, category, c.n_phases, c.total_w, abs(sum(c.dq)), d, d, 1))
+            self.db.commit()
+            return new_id
+        n = best["n"] + 1
+        self.db.execute(
+            "UPDATE personal SET power_w=?, power_var=?, dur_min=?, dur_max=?, n=? WHERE id=?",
+            (best["power_w"] + (c.total_w - best["power_w"]) / n,
+             best["power_var"] + (abs(sum(c.dq)) - best["power_var"]) / n,
+             min(best["dur_min"], d), max(best["dur_max"], d), n, best["id"]))
+        self.db.commit()
+        return best["id"]
+
+    @_locked
+    def rebuild_personal(self) -> int:
+        """Re-learn all personal signatures from the cycles the user labelled.
+
+        Used once when upgrading from 1.4.0 and earlier, where labels of different
+        power levels with the same name were averaged into one signature.
+        """
+        categories = {r["name"]: r["category"] for r in self.db.execute("SELECT name, category FROM personal")}
+        rows = self.db.execute(
+            "SELECT id, label FROM cycles WHERE label_src='user' AND end IS NOT NULL ORDER BY id").fetchall()
+        self.db.execute("DELETE FROM personal")
+        for r in rows:
+            got = self.get_cycle(r["id"])
+            if got:
+                self.learn(signature_id(r["label"]), r["label"], categories.get(r["label"], "other"), got[0])
+        self.db.commit()
+        return len(rows)
+
+    @_locked
+    def unlabelled_cycles(self) -> list[tuple[int, Cycle]]:
+        """Finished cycles nobody has named yet (a hint device's suggestion does not count)."""
+        out = []
+        for r in self.db.execute(
+                "SELECT id FROM cycles WHERE status='new' AND end IS NOT NULL"
+                " AND (label IS NULL OR label_src='context')").fetchall():
+            got = self.get_cycle(r["id"])
+            if got:
+                out.append((r["id"], got[0]))
+        return out
+
+    @_locked
+    def set_auto_label(self, cid: int, sig_id: str, score: float, label: str, src: str) -> None:
+        self.db.execute("UPDATE cycles SET sig_id=?, score=?, label=?, label_src=?, status='auto' WHERE id=?",
+                        (sig_id, score, label, src, cid))
+        self.db.commit()
+
+    @_locked
+    def personal_signatures(self):
+        from .signatures import Signature
+        out = []
+        for r in self.db.execute("SELECT * FROM personal"):
+            conf = min(0.95, 0.5 + 0.1 * r["n"])
+            out.append(Signature(
+                id=r["id"], name=r["name"], category=r["category"], phases=r["phases"],
+                power_w=r["power_w"], power_tol=max(0.08, 0.3 / (r["n"] ** 0.5)),
+                dur_min_s=r["dur_min"] * 0.5, dur_max_s=max(r["dur_max"] * 1.5, r["dur_min"] + 60),
+                source="personal", confidence=conf, n=r["n"]))
+        return out
+
+    # --- context labels --------------------------------------------------
+    @_locked
+    def add_context(self, ts: float, entity: str, state: str) -> None:
+        self.db.execute("INSERT INTO context VALUES (?,?,?)", (ts, entity, state))
+        self.db.commit()
+
+    @_locked
+    def add_context_many(self, rows: list[tuple[float, str, str]]) -> int:
+        """Add hint changes from history, skipping ones already stored. Returns how many were added."""
+        added = 0
+        for ts, entity, state in rows:
+            if self.db.execute("SELECT 1 FROM context WHERE entity=? AND ts BETWEEN ? AND ? LIMIT 1",
+                               (entity, ts - 1, ts + 1)).fetchone() is None:
+                self.db.execute("INSERT INTO context VALUES (?,?,?)", (ts, entity, state))
+                added += 1
+        self.db.commit()
+        return added
+
+    @_locked
+    def context_near(self, ts: float, window: float = 15.0) -> list[sqlite3.Row]:
+        return self.db.execute("SELECT * FROM context WHERE ts BETWEEN ? AND ?",
+                               (ts - window, ts + window)).fetchall()
+
+    # --- what tends to happen together -----------------------------------
+    @_locked
+    def add_assoc(self, bucket: str, entities: set[str]) -> None:
+        for e in entities:
+            self.db.execute("INSERT INTO assoc VALUES (?,?,1) ON CONFLICT(bucket, entity)"
+                            " DO UPDATE SET n = n + 1", (bucket, e))
+        self.db.commit()
+
+    @_locked
+    def best_assoc(self, bucket: str) -> tuple[str, int, int] | None:
+        """(entity, count, total) for the entity seen most often with this kind of cycle."""
+        rows = self.db.execute("SELECT entity, n FROM assoc WHERE bucket=? ORDER BY n DESC", (bucket,)).fetchall()
+        if not rows:
+            return None
+        return rows[0]["entity"], rows[0]["n"], sum(r["n"] for r in rows)
+
+    @_locked
+    def cycles_near(self, ts: float, window: float) -> list[tuple[int, Cycle, sqlite3.Row]]:
+        out = []
+        for r in self.db.execute("SELECT id FROM cycles WHERE start BETWEEN ? AND ? AND end IS NOT NULL",
+                                 (ts - window, ts + window)).fetchall():
+            got = self.get_cycle(r["id"])
+            if got:
+                out.append((r["id"], got[0], got[1]))
+        return out
+
+    @_locked
+    def set_suggestion(self, cid: int, label: str) -> None:
+        self.db.execute("UPDATE cycles SET label=?, label_src='context' WHERE id=? AND status='new'"
+                        " AND (label IS NULL OR label_src='context')", (label, cid))
+        self.db.commit()
+
+    @_locked
+    def top_assoc(self, limit: int = 10) -> list[tuple[str, str, int]]:
+        return [(r["bucket"], r["entity"], r["n"]) for r in self.db.execute(
+            "SELECT bucket, entity, n FROM assoc ORDER BY n DESC LIMIT ?", (limit,))]
+
+    # --- metered devices ------------------------------------------------------
+    @_locked
+    def save_meter(self, entity: str, sxx: float, sxy: list[float], n: int) -> None:
+        self.db.execute("INSERT OR REPLACE INTO meters VALUES (?,?,?,?,?,?)", (entity, sxx, *sxy, n))
+        self.db.commit()
+
+    @_locked
+    def load_meters(self) -> dict[str, tuple[float, list[float], int]]:
+        return {r["entity"]: (r["sxx"], [r["sxy1"], r["sxy2"], r["sxy3"]], r["n"])
+                for r in self.db.execute("SELECT * FROM meters")}
+
+    @_locked
+    def prune(self, days: int = 120) -> None:
+        cutoff = time.time() - days * 86400
+        self.db.execute("DELETE FROM cycles WHERE start<? AND status!='labelled'", (cutoff,))
+        self.db.execute("DELETE FROM context WHERE ts<?", (cutoff,))
+        self.db.commit()

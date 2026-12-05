@@ -1,5 +1,7 @@
+import asyncio
 import logging
 from datetime import timedelta
+from time import monotonic
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.util import dt as dt_util
 
@@ -23,9 +25,37 @@ from homeassistant.helpers.update_coordinator import (
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import async_timeout
 
-from .const import DOMAIN
+from .const import DEFAULT_PREFER_SSE, DOMAIN
+from .stream import HanStream
+from .config_flow import unique_id_from_info
 
 _LOGGER = logging.getLogger(__name__)
+
+# The HAN price (/prices) only changes at price slot boundaries, so there is
+# no need to poll it as often as the meter readings.
+PRICES_REFRESH_SECONDS = 60
+# Device status (/han), configuration (/configuration) and meter identity
+# (/meter/id) change rarely: read them every 5 minutes, not on every poll.
+SLOW_REFRESH_SECONDS = 300
+
+# Unit shown for the price sensor: the HAN reports prices in minor currency
+# units per kWh (e.g. cents/kWh, öre/kWh).
+MINOR_UNITS = {
+    "EUR": "c",
+    "SEK": "öre",
+    "NOK": "øre",
+    "DKK": "øre",
+    "GBP": "p",
+    "PLN": "gr",
+    "CZK": "h",
+    "HUF": "f",
+    "RON": "bani",
+    "BGN": "st",
+    "CHF": "Rp.",
+    "ISK": "aur",
+}
+DEFAULT_PRICE_UNIT = "c/kWh"
+
 
 async def async_setup_entry(hass, entry, async_add_entities):
     # Set all the sensors
@@ -34,15 +64,107 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
     # 1. Preliminary data fetch
     device_info_init = {}
-    try:
-        async with async_timeout.timeout(5):
-            response = await session.get(f"http://{host}/han", ssl=False)
-            if response.status == 200:
-                device_info_init = await response.json()
-    except Exception as err:
-        _LOGGER.warning("Laitetietojen haku epäonnistui alustuksessa: %s", err)
+    for attempt in range(3):   # the HAN can be busy right after a restart
+        try:
+            async with async_timeout.timeout(5):
+                response = await session.get(f"http://{host}/han", ssl=False)
+                if response.status == 200:
+                    device_info_init = await response.json()
+                    break
+        except Exception as err:
+            if attempt == 2:
+                _LOGGER.warning("Laitetietojen haku epäonnistui alustuksessa: %s", err)
+            else:
+                await asyncio.sleep(2)
 
-    # 2. Cordinator retrieves data from different endpoints
+    # Entries made before 1.4.0 have no unique id: use the serial, so that
+    # discovery recognises this HAN and can follow a changed IP address.
+    if entry.unique_id is None and (uid := unique_id_from_info(device_info_init)):
+        taken = any(e.unique_id == uid for e in hass.config_entries.async_entries(DOMAIN)
+                    if e.entry_id != entry.entry_id)
+        if not taken:
+            hass.config_entries.async_update_entry(entry, unique_id=uid)
+
+    if entry.unique_id is None and not device_info_init:
+        # /han did not answer at startup: set the unique id from the first status we get
+        def _late_unique_id() -> None:
+            status = (coordinator.data or {}).get("status") or {}
+            uid2 = unique_id_from_info(status)
+            if entry.unique_id is None and uid2 and not any(
+                    e.unique_id == uid2 for e in hass.config_entries.async_entries(DOMAIN)
+                    if e.entry_id != entry.entry_id):
+                hass.config_entries.async_update_entry(entry, unique_id=uid2)
+        late_unique_id = _late_unique_id
+    else:
+        late_unique_id = None
+
+    # Latest /prices response, refreshed at most every PRICES_REFRESH_SECONDS
+    price_cache = {"data": {}, "fetched": None}
+
+    async def async_fetch_prices():
+        """Return the /prices response; empty dict if the HAN does not offer it."""
+        last = price_cache["fetched"]
+        if last is not None and monotonic() - last < PRICES_REFRESH_SECONDS:
+            return price_cache["data"]
+        # Also throttles retries when the endpoint is missing or failing
+        price_cache["fetched"] = monotonic()
+        try:
+            r_prices = await session.get(f"http://{host}/prices", ssl=False)
+            if r_prices.status == 200:
+                price_cache["data"] = await r_prices.json(content_type=None)
+            else:
+                price_cache["data"] = {}
+        except Exception as err:
+            _LOGGER.debug("Hintatietojen haku epäonnistui: %s", err)
+            price_cache["data"] = {}
+        return price_cache["data"]
+
+    # Rarely changing endpoints, refreshed at most every SLOW_REFRESH_SECONDS
+    slow_cache = {"data": {}, "fetched": None}
+
+    async def async_fetch_slow(force_ok_required: bool = False) -> dict:
+        """Return config, status and meter_id, read again only every few minutes.
+
+        If a refresh fails and we have earlier values, keep those: only the meter
+        readings decide whether the HAN counts as unavailable.
+        """
+        last = slow_cache["fetched"]
+        if last is not None and monotonic() - last < SLOW_REFRESH_SECONDS:
+            return slow_cache["data"]
+        have_cache = bool(slow_cache["data"])
+        try:
+            r_conf = await session.get(f"http://{host}/configuration", ssl=False)
+            config = await r_conf.json()
+            r_han = await session.get(f"http://{host}/han", ssl=False)
+            status = await r_han.json()
+        except Exception as err:
+            if have_cache and not force_ok_required:
+                _LOGGER.debug("Status/configuration refresh failed, keeping earlier values: %s", err)
+                slow_cache["fetched"] = monotonic()
+                return slow_cache["data"]
+            raise
+        meter_id = {}
+        try:
+            r_meter_id = await session.get(f"http://{host}/meter/id", ssl=False)
+            if r_meter_id.status == 200:
+                meter_id = await r_meter_id.json()
+        except Exception as err:
+            _LOGGER.debug("Mittarin identity-haku epäonnistui: %s", err)
+        slow_cache["data"] = {"config": config, "status": status, "meter_id": meter_id}
+        slow_cache["fetched"] = monotonic()
+        return slow_cache["data"]
+
+    async def async_extras(_current: dict | None = None) -> dict:
+        """Everything except the meter readings (used by polling and by the live stream)."""
+        out = {}
+        try:
+            out.update(await async_fetch_slow())
+        except Exception as err:
+            _LOGGER.debug("Status/configuration not available: %s", err)
+        out["prices"] = await async_fetch_prices()
+        return out
+
+    # 2. Coordinator: the meter readings on every poll, the rest only when due
     async def async_update_data():
         combined_data = {}
         try:
@@ -50,26 +172,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
                 # Mittaukset
                 r_meter = await session.get(f"http://{host}/meter", ssl=False)
                 combined_data["realtime"] = await r_meter.json()
-
-                # Konfiguraatio
-                r_conf = await session.get(f"http://{host}/configuration", ssl=False)
-                combined_data["config"] = await r_conf.json()
-
-                # Status
-                r_han = await session.get(f"http://{host}/han", ssl=False)
-                combined_data["status"] = await r_han.json()
-
-                # Sähkömittarin identity (muuttuu harvoin)
-                try:
-                    r_meter_id = await session.get(f"http://{host}/meter/id", ssl=False)
-                    if r_meter_id.status == 200:
-                        combined_data["meter_id"] = await r_meter_id.json()
-                    else:
-                        combined_data["meter_id"] = {}
-                except Exception as err:
-                    _LOGGER.debug("Mittarin identity-haku epäonnistui: %s", err)
-                    combined_data["meter_id"] = {}
-
+                # Konfiguraatio, status ja mittarin identity (välimuistista)
+                combined_data.update(await async_fetch_slow())
+                # Sähkön hinta (spot-hinta kun spot-hinnoittelu on käytössä)
+                combined_data["prices"] = await async_fetch_prices()
                 return combined_data
         except Exception as err:
             _LOGGER.error("Datan haku epäonnistui: %s", err)
@@ -86,6 +192,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
     )
 
     await coordinator.async_config_entry_first_refresh()
+    if late_unique_id is not None:
+        late_unique_id()
+        if entry.unique_id is None:
+            entry.async_on_unload(coordinator.async_add_listener(late_unique_id))
 
     sensors = [
         # --- ENERGY (kWh) ---
@@ -124,6 +234,9 @@ async def async_setup_entry(hass, entry, async_add_entities):
         CozifyArraySensor(coordinator, entry, "r", 2, "Reactive Power L2", "var", device_info_init),
         CozifyArraySensor(coordinator, entry, "r", 3, "Reactive Power L3", "var", device_info_init),
 
+        # --- PRICE ---
+        CozifyPriceSensor(coordinator, entry, device_info_init),
+
         # --- KONFIGURAATION AND DIAGNOSTICS ---
         CozifyHANConfigSensor(coordinator, entry, "v", "Firmware Version", None, "mdi:git", EntityCategory.DIAGNOSTIC, device_info_init),
         CozifyHANConfigSensor(coordinator, entry, "price", "Fixed Electricity Price", "c/kWh", "mdi:cash", EntityCategory.DIAGNOSTIC, device_info_init),
@@ -151,11 +264,38 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
         # --- JÄRJESTELMÄTIEDOT ---
         CozifyTimestampSensor(coordinator, entry, device_info_init),
-        CozifyDiagnosticSensor(coordinator, entry, "MAC Address", device_info_init.get("mac"), device_info_init),
-        CozifyDiagnosticSensor(coordinator, entry, "Serial Number", device_info_init.get("serial"), device_info_init),
+        CozifyDiagnosticSensor(coordinator, entry, "MAC Address", device_info_init.get("mac"), device_info_init, "mac"),
+        CozifyDiagnosticSensor(coordinator, entry, "Serial Number", device_info_init.get("serial"), device_info_init, "serial"),
         CozifyDiagnosticSensor(coordinator, entry, "IP Address", host, device_info_init),
     ]
+    # --- Live stream (experimental, opt-in): SSE first, polling as fallback ---
+    if entry.options.get("prefer_sse", DEFAULT_PREFER_SSE):
+        stream = HanStream(session, host, coordinator, async_extras)
+        entry.async_create_background_task(hass, stream.run(), f"{DOMAIN}_sse_{entry.entry_id}")
+        entry.async_on_unload(stream.stop)
+        sensors.append(CozifyDataSourceSensor(coordinator, entry, stream, device_info_init))
+
     async_add_entities(sensors)
+
+    # shared with the binary_sensor platform (named appliances)
+    hass.data.setdefault(DOMAIN, {})[f"coordinator_{entry.entry_id}"] = (coordinator, device_info_init)
+
+    # --- Appliance learning (only when enabled in the options) ---
+    rt = hass.data.get(DOMAIN, {}).get(f"nilm_{entry.entry_id}")
+    if rt is not None:
+        nilm_sensors = [
+            NilmUnknownSensor(coordinator, entry, rt, device_info_init),
+            NilmLastSensor(coordinator, entry, rt, device_info_init),
+            NilmActiveSensor(coordinator, entry, rt, device_info_init),
+            NilmStatusSensor(coordinator, entry, rt, device_info_init),
+        ]
+        rt.listeners.extend(nilm_sensors)
+        async_add_entities(nilm_sensors)
+
+        def _feed():
+            hass.async_create_task(rt.async_process(coordinator.data))
+
+        entry.async_on_unload(coordinator.async_add_listener(_feed))
 
 
 class CozifyBaseEntity(CoordinatorEntity):
@@ -193,7 +333,7 @@ class CozifyBaseEntity(CoordinatorEntity):
 
         return {
             "identifiers": {(DOMAIN, mac)},
-            "name": self._device_info_data.get("name", "Cozify HAN"),
+            "name": f"{self._device_info_data.get('name', 'Cozify HAN')}",
             "manufacturer": "Cozify",
             "model": model,
             "sw_version": version,
@@ -246,6 +386,61 @@ class CozifyArraySensor(CozifyBaseEntity, SensorEntity):
             return float(arr[self._idx]) if len(arr) > self._idx else 0.0
         except Exception:
             return 0.0
+
+
+class CozifyPriceSensor(CozifyBaseEntity, SensorEntity):
+    """Currently active electricity price reported by the HAN (/prices).
+
+    With spot pricing enabled on the HAN this is the current spot price,
+    otherwise it is the fixed price. The known price slots are exposed in the
+    "prices" attribute as [[start_timestamp_ms, price], ...].
+    """
+
+    # Large list that changes with every update, keep it out of the recorder
+    _unrecorded_attributes = frozenset({"prices"})
+
+    def __init__(self, coordinator, entry, device_info_data):
+        super().__init__(coordinator, entry, device_info_data)
+        self._attr_name = "Cozify HAN Current Electricity Price"
+        self._attr_unique_id = f"{entry.entry_id}_price_current"
+        self._attr_icon = "mdi:cash-clock"
+        self._attr_state_class = SensorStateClass.MEASUREMENT
+        self._attr_suggested_display_precision = 2
+
+    @property
+    def _prices(self):
+        data = self.coordinator.data or {}
+        prices = data.get("prices")
+        return prices if isinstance(prices, dict) else {}
+
+    @property
+    def native_unit_of_measurement(self):
+        currency = self._prices.get("currency")
+        if not currency:
+            return DEFAULT_PRICE_UNIT
+        return f"{MINOR_UNITS.get(currency, f'{currency}/100')}/kWh"
+
+    @property
+    def native_value(self):
+        # price is null when spot pricing is active but no price is available
+        price = self._prices.get("price")
+        if isinstance(price, bool) or not isinstance(price, (int, float)):
+            return None
+        return float(price)
+
+    @property
+    def extra_state_attributes(self):
+        prices = self._prices
+        if not prices:
+            return None
+        config = (self.coordinator.data or {}).get("config") or {}
+        attrs = {
+            "currency": prices.get("currency"),
+            "prices": prices.get("prices") or [],
+        }
+        if "s" in config:
+            attrs["spot_pricing"] = config.get("s") is True
+        return attrs
 
 
 class CozifyMaxCurrentSensor(CozifyBaseEntity, SensorEntity):
@@ -409,19 +604,171 @@ class CozifyTimestampSensor(CozifyBaseEntity, SensorEntity):
     def native_value(self):
         ts = self.coordinator.data.get("realtime", {}).get("ts") if self.coordinator.data else None
         try:
-            return dt_util.utc_from_timestamp(float(ts)) if ts else None
+            if not ts:
+                return None
+            ts = float(ts)
+            if ts > 1e11:          # the live stream reports milliseconds
+                ts /= 1000.0
+            return dt_util.utc_from_timestamp(ts)
         except Exception:
             return None
 
 
 class CozifyDiagnosticSensor(CozifyBaseEntity, SensorEntity):
-    def __init__(self, coordinator, entry, name, val, device_info_data):
+    def __init__(self, coordinator, entry, name, val, device_info_data, status_key=None):
         super().__init__(coordinator, entry, device_info_data)
         self._attr_name = f"Cozify HAN {name}"
         self._attr_unique_id = f"{entry.entry_id}_{name.lower().replace(' ', '_')}"
         self._val = val
+        self._status_key = status_key
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
     def native_value(self):
-        return self._val
+        if self._val:
+            return self._val
+        # read at startup failed: take it from the latest /han status instead
+        if self._status_key:
+            return ((self.coordinator.data or {}).get("status") or {}).get(self._status_key)
+        return None
+
+
+class _NilmBase(CozifyBaseEntity, SensorEntity):
+    """Common base for the appliance learning sensors."""
+
+    _attr_should_poll = False
+    _unrecorded_attributes = frozenset({"events", "appliances", "alternatives"})
+
+    def __init__(self, coordinator, entry, runtime, device_info_data):
+        super().__init__(coordinator, entry, device_info_data)
+        self._rt = runtime
+
+
+class NilmUnknownSensor(_NilmBase):
+    """Number of detected events nobody has named yet."""
+
+    is_status = True   # refreshed with the background statistics
+
+    def __init__(self, coordinator, entry, runtime, device_info_data):
+        super().__init__(coordinator, entry, runtime, device_info_data)
+        self._attr_name = "Cozify HAN Unknown Appliance Events"
+        self._attr_unique_id = f"{entry.entry_id}_nilm_unknown"
+        self._attr_icon = "mdi:help-circle-outline"
+        self._attr_native_unit_of_measurement = "events"
+
+    # Read from the runtime's cache, which is refreshed in the background: this
+    # entity updates with every HAN reading and must not query the database then.
+    @property
+    def native_value(self):
+        return (self._rt.stats.get("cycles") or {}).get("new")
+
+    @property
+    def extra_state_attributes(self):
+        return {"events": self._rt.stats.get("unknown_events", [])}
+
+
+class NilmLastSensor(_NilmBase):
+    """The most recently completed appliance cycle."""
+
+    def __init__(self, coordinator, entry, runtime, device_info_data):
+        super().__init__(coordinator, entry, runtime, device_info_data)
+        self._attr_name = "Cozify HAN Last Appliance Event"
+        self._attr_unique_id = f"{entry.entry_id}_nilm_last"
+        self._attr_icon = "mdi:washing-machine"
+
+    @property
+    def native_value(self):
+        last = self._rt.last
+        if not last:
+            return None
+        return last.get("label") or "unknown"
+
+    @property
+    def extra_state_attributes(self):
+        return dict(self._rt.last or {})
+
+
+class NilmActiveSensor(_NilmBase):
+    """Estimated appliances running right now (from the on-step alone)."""
+
+    def __init__(self, coordinator, entry, runtime, device_info_data):
+        super().__init__(coordinator, entry, runtime, device_info_data)
+        self._attr_name = "Cozify HAN Active Appliances"
+        self._attr_unique_id = f"{entry.entry_id}_nilm_active"
+        self._attr_icon = "mdi:flash"
+        self._attr_native_unit_of_measurement = "appliances"
+
+    def _est(self):
+        return self._rt.engine.active_estimates()
+
+    @property
+    def native_value(self):
+        return len(self._est())
+
+    @property
+    def extra_state_attributes(self):
+        return {"appliances": [
+            {"name": (sig.name if sig and sc >= 0.4 else "unknown"), "power_w": round(abs(ev.total)),
+             "since": ev.ts, "confidence": round(sc, 2)}
+            for ev, sig, sc in self._est()]}
+
+
+class NilmStatusSensor(_NilmBase):
+    """What appliance learning is doing: followed devices, metered devices, hints."""
+
+    is_status = True
+    _unrecorded_attributes = frozenset({"cycles", "followed", "metered", "subtracted_w", "hints",
+                                        "named_appliances", "model_loaded", "last_history",
+                                        "history_running"})
+
+    def __init__(self, coordinator, entry, runtime, device_info_data):
+        super().__init__(coordinator, entry, runtime, device_info_data)
+        self._attr_name = "Cozify HAN Appliance Learning Status"
+        self._attr_unique_id = f"{entry.entry_id}_nilm_status"
+        self._attr_icon = "mdi:brain"
+        self._attr_native_unit_of_measurement = "devices"
+        self._attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def native_value(self):
+        return sum((self._rt.stats.get("followed") or {}).values())
+
+    @property
+    def extra_state_attributes(self):
+        return {k: v for k, v in self._rt.stats.items() if k != "unknown_events"}
+
+
+class CozifyDataSourceSensor(CozifyBaseEntity, SensorEntity):
+    """Where the readings come from right now: the live stream (sse) or polling."""
+
+    _attr_should_poll = False
+
+    def __init__(self, coordinator, entry, stream, device_info_data):
+        super().__init__(coordinator, entry, device_info_data)
+        self._stream = stream
+        self._attr_name = "Cozify HAN Data Source"
+        self._attr_unique_id = f"{entry.entry_id}_data_source"
+        self._attr_icon = "mdi:access-point-network"
+        self._attr_entity_category = EntityCategory.DIAGNOSTIC
+        self._attr_device_class = SensorDeviceClass.ENUM
+        self._attr_options = ["sse", "polling"]
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def native_value(self):
+        return "sse" if self._stream.active else "polling"
+
+    @property
+    def extra_state_attributes(self):
+        last = self._stream.last_message
+        return {
+            "stream_status": self._stream.status,
+            "stream_messages": self._stream.messages,
+            "last_stream_message": dt_util.utc_from_timestamp(last).isoformat() if last else None,
+            "last_error": self._stream.last_error,
+            "reconnects": self._stream.reconnects,
+        }
+
