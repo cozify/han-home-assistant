@@ -38,6 +38,9 @@ LATE_WINDOW_S = 150.0       # a cloud sensor may report a change this long after
 BASE_MINUTES = 10           # the always-on level is the lowest average over this many minutes
 SHOWN_MIN_W = 100.0         # a measured device is shown once it has drawn this much ...
 SHOWN_MIN_WH = 20.0         # ... or used this much energy today
+PULSE_S = 60.0              # a rise and a fall this close together is a pulse
+PULSED_N = 2                # this many pulses: the device is a pulsing load
+PULSE_HOLD_S = 180.0        # a pulsing device stays "running" this long after its last pulse
 MAX_GAP_S = 120.0           # longer gaps between readings are not counted as energy
 
 
@@ -62,6 +65,9 @@ class Meter:
     ref_ts: float = 0.0         # ... since this time (0: since before we started watching)
     seen: bool = False          # a reading has arrived
     role: str = ""              # "charger" (fixed EV charger), "vehicle" (a car's own sensor) or ""
+    last_on: float = 0.0        # when it last drew real power (a pulsing load reads 5 W between pulses)
+    up_ts: float = 0.0          # its last rise ...
+    short: int = 0              # ... and how many times it fell back within a minute of one
     wh: float = 0.0             # energy today
     cost: float = 0.0           # cost today (main currency unit)
 
@@ -69,8 +75,13 @@ class Meter:
     def mirror(self) -> bool:
         return self.mirror_hits >= MIRROR_HITS and self.mirror_hits > 4 * self.mirror_misses
 
+    @property
+    def pulsed(self) -> bool:
+        """Switches faster than it reports: its readings lag the meter, so it is never subtracted."""
+        return self.role == "" and self.short >= PULSED_N
+
     def shares(self) -> list[float] | None:
-        if self.mirror or self.n < SHARE_MIN_OBS or self.sxx <= 0:
+        if self.pulsed or self.mirror or self.n < SHARE_MIN_OBS or self.sxx <= 0:
             return None
         s = [min(1.0, max(0.0, v / self.sxx)) for v in self.sxy]
         total = sum(s)
@@ -112,7 +123,13 @@ class Meters:
         delta = watts - m.watts
         if abs(delta) >= MIN_CHANGE_W:
             m.changes.append((ts, delta))
+            if delta > 0:
+                m.up_ts = ts
+            elif m.up_ts and ts - m.up_ts <= PULSE_S:
+                m.short += 1
         m.watts = watts
+        if watts >= max(RUNNING_W, RUNNING_SHARE * m.peak):
+            m.last_on = ts
         m.peak = max(m.peak, watts)
         if self._born is None:
             self._born = ts
@@ -282,7 +299,8 @@ class Meters:
     def running(self, m: Meter) -> bool:
         """Drawing real power, not only standby (a TV cabinet idling at 50 W is off)."""
         if m.watts < max(RUNNING_W, RUNNING_SHARE * m.peak):
-            return False
+            # between the pulses of one use (a coffee machine heating) it is still running
+            return m.pulsed and m.last_on > 0 and (self._last_ts or 0.0) - m.last_on < PULSE_HOLD_S
         # a small load that has not changed for half an hour is standby, not something running
         steady = (self._last_ts or 0.0) - m.ref_ts
         return not (m.watts < STANDBY_MAX_W and steady > STANDBY_AFTER_S)

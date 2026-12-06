@@ -17,7 +17,7 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_interval
-from homeassistant.util import dt as dt_util
+from homeassistant.util import dt as dt_util, slugify
 
 from .const import DOMAIN
 from .nilm import Library, Model, NilmEngine, Store
@@ -166,6 +166,8 @@ class NilmRuntime:
         self._names: dict[str, str] = {}
         self._kind: dict[str, str] = {}
         self.engine.namer = self._namer
+        self._meter_names: dict[str, str] = store.meter_names()
+        self._ready = False
         self.engine.judge = self._judge
         self.engine.library.skip = household.absent_seeds(entry.options)
         self.engine.hint_name = lambda e: self._names.get(e, e)
@@ -361,6 +363,8 @@ class NilmRuntime:
                 name = _SERIAL.sub("", name).strip() or name
             else:
                 name = friendly
+            if kind == "power":
+                name = self._meter_names.get(e.entity_id, name)      # the name you gave this device
             self._names[e.entity_id] = name
             self._kind[e.entity_id] = kind
             picked.append(e.entity_id)
@@ -789,8 +793,18 @@ class NilmRuntime:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_appliance")
         if not new:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="enter_name")
-        if old in self.metered_appliances() or old in self.thermal:
+        if old in self.thermal:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="measured_name")
+        if old in self.metered_appliances():
+            # A measured device takes your name. Give it the name of an appliance you already
+            # named (the plug in front of the coffee machine) and the two are one from now on.
+            mine = [m for m in self.meters.meters.values() if m.name == old]
+            for m in mine:
+                m.name = new
+                self._names[m.entity_id] = new
+            await self.hass.async_add_executor_job(self.store.name_meters, [m.entity_id for m in mine], new)
+            await self.async_appliances_changed()
+            return
         def work():
             if self.source(old) == "recognised":
                 self.store.confirm_label(old)        # your name for it: it is yours from now on
@@ -840,10 +854,24 @@ class NilmRuntime:
         self.seen = await self.hass.async_add_executor_job(self.store.last_by_label)
         await self.hass.async_add_executor_job(self.refresh_energy)
         await self.hass.async_add_executor_job(self.refresh_stats)
+        self._drop_stale()
         if self.on_new_appliance:
             self.on_new_appliance()
         for ent in self.listeners:
             ent.async_write_ha_state()
+
+    @callback
+    def _drop_stale(self) -> None:
+        """Remove the on/off entity of an appliance that no longer exists (renamed, merged, removed)."""
+        if not self._ready:
+            return          # not everything is known yet right after a start
+        reg = er.async_get(self.hass)
+        have = {slugify(n) for n in self.appliances()}
+        mark = f"{self.entry.entry_id}_appliance_"
+        for e in er.async_entries_for_config_entry(reg, self.entry.entry_id):
+            if e.domain == "binary_sensor" and (e.unique_id or "").startswith(mark) \
+                    and e.unique_id[len(mark):] not in have:
+                reg.async_remove(e.entity_id)
 
     # --- naming from the dashboard -----------------------------------------
     def unknown_event(self, cycle_id) -> dict | None:
@@ -1092,6 +1120,8 @@ class NilmRuntime:
         except Exception as err:  # noqa: BLE001 - past days are a bonus; today still counts live
             _LOGGER.warning("Past days could not be read from history: %s", err)
         await self.hass.async_add_executor_job(self.save_daily)
+        self._ready = True
+        self._drop_stale()
         if self.on_new_appliance:
             self.on_new_appliance()
         for ent in self.listeners:

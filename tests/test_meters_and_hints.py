@@ -327,6 +327,14 @@ async def test_measured_device_is_an_appliance_with_todays_energy(hass, mock_han
     assert hass.states.get("sensor.cozify_han_consumption_today") is not None
     rt.save_daily()
     assert car.entity_id in rt.store.load_daily(__import__("homeassistant.util.dt", fromlist=["x"]).now().date().isoformat())
+    # 1.19.0: a measured device takes your name, and its old on/off entity goes away
+    rt._ready = True
+    await rt.async_rename(name, "Min bil")
+    await hass.async_block_till_done()
+    assert "Min bil" in rt.appliances() and name not in rt.appliances() and rt.source("Min bil") == "measured"
+    assert rt.store.meter_names() == {car.entity_id: "Min bil"}
+    assert hass.states.get(f"binary_sensor.cozify_han_{slug}") is None
+    assert hass.states.get("binary_sensor.cozify_han_min_bil") is not None
 
 
 def test_charger_stands_for_the_car_and_two_chargers_learn_apart():
