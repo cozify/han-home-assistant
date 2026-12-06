@@ -382,7 +382,8 @@ def test_standby_is_not_running_and_a_charger_start_is_not_another_appliance():
     assert not m.running(m.meters["sensor.tv"])
     m2 = Meters()                                            # after a restart: no peak known yet
     m2.add("sensor.tv", "TV-skåpet")
-    m2.set_value("sensor.tv", 0, 54.0)
+    m2.set_value("sensor.tv", 0, 0.0)                        # unavailable at first, then its real level
+    m2.set_value("sensor.tv", 40, 54.0)
     m2.han_sample(4000.0, [100, 100, 100])
     assert not m2.running(m2.meters["sensor.tv"])            # steady and small: standby
     m2.set_value("sensor.tv", 4010.0, 95.0)
