@@ -39,6 +39,14 @@ def test_three_phase_sauna_is_recognised(eng):
     res = run(eng, [(300, (200, 200, 200)), (3600, (2500, 2500, 2500)), (300, (200, 200, 200))])
     assert len(res) == 1
     assert res[0].cycle.n_phases == 3
+    # 1.18.0: a sauna, a charger and a water heater draw the same; power alone does not name it
+    assert res[0].label is None and res[0].status == "new"
+    assert "Bastuaggregat" in [s.name for s, _ in res[0].alternatives]
+
+
+def test_three_phase_sauna_is_recognised_in_a_home_with_a_sauna_only(eng):
+    eng.library.skip = {"ev_charger_3ph", "water_heater_3ph"}      # the household has neither
+    res = run(eng, [(300, (200, 200, 200)), (3600, (2500, 2500, 2500)), (300, (200, 200, 200))])
     assert res[0].label == "Bastuaggregat"
 
 
@@ -81,6 +89,7 @@ def test_context_state_change_gives_a_hint(eng):
 
 
 def test_ev_charger_is_masked_automatically(eng):
+    eng.library.skip = {"sauna_heater", "water_heater_3ph"}        # the household has a car, no sauna
     res = run(eng, [(300, (200, 100, 100)), (7200, (2900, 2900, 2900)), (300, (200, 100, 100))])
     assert res[0].label is not None
     assert eng.store.count("masked") == 1

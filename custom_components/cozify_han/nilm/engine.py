@@ -14,6 +14,8 @@ from .store import Store, signature_id
 _LOGGER = logging.getLogger(__name__)
 
 MODEL_CONFIDENT = 0.6   # the trained model must be at least this sure to override the rules
+CLOSE = 0.1             # starter guesses this close in score are not told apart by power
+BIG_W = 3000.0          # from here on a load is a sauna, a charger or a water heater: the evidence decides
 CONFIDENT = 0.55        # at or above: auto-labelled
 UNRELIABLE_MIN = 30      # a device that changed this often ...
 UNRELIABLE_SHARE = 0.08  # ... with a power event next to fewer than this share of changes is not on this meter
@@ -45,6 +47,7 @@ class NilmEngine:
         self.open: list[Event] = []
         self.model = model
         self.mask_pred = mask_pred          # callable(ts) -> bool, true while a known load runs (EV)
+        self.judge = None                   # callable(signature, cycle) -> None (fine), "new" or "masked"
         self.namer = None                   # callable(cycle) -> name of a metered device, or None
         self.hint_name = lambda e: e        # entity id -> name to show for a hint
         self.trusted_hints: set[str] = set()  # hint devices the user listed in the options
@@ -120,6 +123,14 @@ class NilmEngine:
         ctx = self.store.context_near(cyc.start)
         top = self.library.match(cyc)
         sig, sc = (top[0] if top else (None, 0.0))
+        unsure = False
+        if sig is not None and sig.source == "seed":
+            mine = self.library.same_load(cyc)
+            if mine is not None:                # the user's own appliance at this power: never a starter name
+                sig, sc = mine[0], max(mine[1], CONFIDENT)
+            else:                               # two different kinds fit about as well: power cannot tell
+                unsure = cyc.total_w >= BIG_W and any(
+                    o.category != sig.category and v >= sc - CLOSE for o, v in top[1:])
         label, src, status = None, None, "new"
         if self.model is not None:
             cls, pm = self.model.predict(cyc)
@@ -131,8 +142,12 @@ class NilmEngine:
                 status = "masked" if msig.mask else "auto"
         if label is not None:
             pass
-        elif sig and sc >= CONFIDENT:
-            label, src, status = sig.name, "auto:" + sig.source, "masked" if sig.mask else "auto"
+        elif sig and sc >= CONFIDENT and not unsure:
+            verdict = self.judge(sig, cyc) if self.judge else None
+            if verdict == "masked":             # a measured device explains it (a charger changing power)
+                label, src, status = "masked", "mask", "masked"
+            elif verdict is None:
+                label, src, status = sig.name, "auto:" + sig.source, "masked" if sig.mask else "auto"
         elif ctx:
             label, src, status = self._hint(cyc, {r["entity"] for r in ctx})
         cid = self.store.add_cycle(cyc, sig.id if sig else None, sc, label, src, status)
@@ -222,8 +237,13 @@ class NilmEngine:
         named = 0
         for cid, cyc in self.store.unlabelled_cycles():
             personal = [(s, v) for s, v in self.library.match(cyc) if s.source == "personal"]
+            if not personal or personal[0][1] < CONFIDENT:
+                mine = self.library.same_load(cyc) if cyc.total_w >= BIG_W else None
+                personal = [(mine[0], max(mine[1], CONFIDENT))] if mine else []
             if personal and personal[0][1] >= CONFIDENT:
                 sig, sc = personal[0]
+                if self.judge and self.judge(sig, cyc) is not None:
+                    continue
                 self.store.set_auto_label(cid, sig.id, sc, sig.name, "auto:personal")
                 named += 1
         return named
