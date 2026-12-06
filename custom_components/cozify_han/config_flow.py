@@ -71,6 +71,29 @@ def unique_id_from_info(info: dict[str, Any]) -> str | None:
     return str(mac).lower() if mac else None
 
 
+def _household_fields(opts) -> dict:
+    """How the home is heated and which big appliances it has (the same questions at setup and under Configure)."""
+    from .household import HAVE, HEATING, HEATINGS, KINDS
+    heating = {"suggested_value": opts[HEATING]} if opts.get(HEATING) else {}
+    return {
+        vol.Optional(HEATING, description=heating): selector.SelectSelector(selector.SelectSelectorConfig(
+            options=HEATINGS, translation_key=HEATING, mode=selector.SelectSelectorMode.LIST)),
+        vol.Optional(HAVE, default=list(opts.get(HAVE) or [])): selector.SelectSelector(
+            selector.SelectSelectorConfig(options=KINDS, translation_key=HAVE, multiple=True,
+                                          mode=selector.SelectSelectorMode.LIST)),
+    }
+
+
+def _model_fields(have: list[str], saved: dict) -> dict:
+    text = selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT, autocomplete="off"))
+    return {vol.Optional(f"model_{k}", description={"suggested_value": saved.get(k, "")}): text for k in have}
+
+
+def _models_from(have: list[str], user_input: dict) -> dict:
+    models = {k: (user_input.get(f"model_{k}") or "").strip() for k in have}
+    return {k: v for k, v in models.items() if v}
+
+
 class CozifyHanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Cozify HAN asennusvalikko."""
     VERSION = 1
@@ -99,13 +122,40 @@ class CozifyHanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     await self.async_set_unique_id(uid)
                     self._abort_if_unique_id_configured(updates={CONF_HOST: host})
                 name = (user_input.get("name") or "").strip()
-                return self.async_create_entry(title=name or f"Cozify HAN ({host})", data={CONF_HOST: host})
+                self._title, self._data = name or f"Cozify HAN ({host})", {CONF_HOST: host}
+                return await self.async_step_home()
 
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema({vol.Required(CONF_HOST): str, vol.Optional("name"): str}),
             errors=errors,
         )
+
+    async def async_step_home(self, user_input=None):
+        """The home, asked once when a HAN is added: learn appliances or not, the heating, the big appliances.
+
+        Everything can be left empty (the HAN then works as a meter only) and changed later under Configure.
+        """
+        from .household import HAVE, HEATING, MODELS
+        if user_input is not None:
+            self._options = {}
+            if user_input.get("appliance_learning"):
+                self._options["appliance_learning"] = True
+            if user_input.get(HEATING) or user_input.get(HAVE):
+                self._options.update({HEATING: user_input.get(HEATING), HAVE: user_input.get(HAVE) or [], MODELS: {}})
+            if user_input.get(HAVE):
+                return await self.async_step_household_models()
+            return self.async_create_entry(title=self._title, data=self._data, options=self._options)
+        return self.async_show_form(step_id="home", data_schema=vol.Schema({
+            vol.Optional("appliance_learning", default=False): selector.BooleanSelector(), **_household_fields({})}))
+
+    async def async_step_household_models(self, user_input=None):
+        from .household import HAVE, MODELS
+        have = self._options[HAVE]
+        if user_input is not None:
+            self._options[MODELS] = _models_from(have, user_input)
+            return self.async_create_entry(title=self._title, data=self._data, options=self._options)
+        return self.async_show_form(step_id="household_models", data_schema=vol.Schema(_model_fields(have, {})))
 
     async def async_step_zeroconf(self, discovery_info):
         """Found over mDNS (the HAN announces itself as Cozify-HAN-*)."""
@@ -139,8 +189,8 @@ class CozifyHanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Ask once before adding a discovered HAN."""
         if user_input is not None:
             name = (user_input.get("name") or "").strip()
-            return self.async_create_entry(
-                title=name or f"Cozify HAN ({self._host})", data={CONF_HOST: self._host})
+            self._title, self._data = name or f"Cozify HAN ({self._host})", {CONF_HOST: self._host}
+            return await self.async_step_home()
         return self.async_show_form(
             step_id="discovery_confirm", data_schema=vol.Schema({vol.Optional("name"): str}),
             description_placeholders={"name": self._name, "host": self._host},
@@ -180,19 +230,26 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
 
     async def async_step_household(self, user_input=None):
         """How the home is heated and which big appliances it has, so nothing else is guessed."""
-        from .household import HAVE, HEATING, HEATINGS, KINDS
+        from .household import HAVE, HEATING, MODELS
 
-        opts = self.config_entry.options
         if user_input is not None:
-            return self._save({HEATING: user_input.get(HEATING), HAVE: user_input.get(HAVE) or []})
-        heating = {"suggested_value": opts[HEATING]} if opts.get(HEATING) else {}
-        return self.async_show_form(step_id="household", data_schema=vol.Schema({
-            vol.Optional(HEATING, description=heating): selector.SelectSelector(selector.SelectSelectorConfig(
-                options=HEATINGS, translation_key=HEATING, mode=selector.SelectSelectorMode.LIST)),
-            vol.Optional(HAVE, default=list(opts.get(HAVE) or [])): selector.SelectSelector(
-                selector.SelectSelectorConfig(options=KINDS, translation_key=HAVE, multiple=True,
-                                              mode=selector.SelectSelectorMode.LIST)),
-        }))
+            self._household = {HEATING: user_input.get(HEATING), HAVE: user_input.get(HAVE) or []}
+            if self._household[HAVE]:
+                return await self.async_step_household_models()
+            return self._save({**self._household, MODELS: {}})
+        return self.async_show_form(step_id="household",
+                                    data_schema=vol.Schema(_household_fields(self.config_entry.options)))
+
+    async def async_step_household_models(self, user_input=None):
+        """Brand and model of what the home has (optional): a known model gets an exact starting point,
+        an unknown one can be added to the shared list from what is learned here."""
+        from .household import HAVE, MODELS
+
+        have = self._household[HAVE]
+        if user_input is not None:
+            return self._save({**self._household, MODELS: _models_from(have, user_input)})
+        return self.async_show_form(step_id="household_models", data_schema=vol.Schema(
+            _model_fields(have, self.config_entry.options.get(MODELS) or {})))
 
     def _save(self, user_input):
         # each step changes its own settings and keeps the others

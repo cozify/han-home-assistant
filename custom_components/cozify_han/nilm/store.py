@@ -478,7 +478,9 @@ class Store:
                 dur_max_s=1e9 if thermo else max(r["dur_max"] * 1.5, r["dur_min"] + 60),
                 source="personal", confidence=conf, n=r["n"],
                 split=None if r["s1"] is None else [r["s1"], r["s2"], r["s3"]],
-                rise_s=r["rise"], q_ratio=r["q_ratio"]))
+                rise_s=r["rise"], q_ratio=r["q_ratio"],
+                # a three-phase heater has an element per phase; its thermostat may switch them one at a time
+                elements=bool(thermo) and r["phases"] == 3))
         return out
 
     # --- context labels --------------------------------------------------

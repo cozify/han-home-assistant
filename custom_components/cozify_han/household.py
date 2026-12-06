@@ -13,13 +13,21 @@ HAVE = "household_appliances"
 HEATINGS = ["district", "electric", "heat_pump", "other"]
 KINDS = ["ev", "sauna", "air_heat_pump", "water_heater", "floor_heating", "car_heater",
          "dishwasher", "washer", "dryer"]
-# Which starter signature is which kind of appliance.
-SEED_KIND = {
-    "sauna_heater": "sauna", "water_heater_3ph": "water_heater", "water_heater_1ph": "water_heater",
-    "ev_charger_3ph": "ev", "ev_charger_1ph": "ev", "heatpump_compressor": "air_heat_pump",
-    "block_heater": "car_heater", "cabin_heater": "car_heater", "dishwasher_heat": "dishwasher",
-    "washer_heat": "washer", "dryer": "dryer",
-}
+MODELS = "household_models"         # {kind: "Harvia Kivi PI70"}: brand and model as the user typed them
+
+
+def _seed_kinds() -> dict[str, str]:
+    """Which starter signature is which kind of appliance: read from the data (library/seed.json)."""
+    import json
+    from .nilm.signatures import LIB_DIR
+    try:
+        data = json.loads((LIB_DIR / "seed.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {s["id"]: s["kind"] for s in data.get("signatures", []) if s.get("kind")}
+
+
+SEED_KIND = _seed_kinds()
 
 
 def answered(options) -> bool:
@@ -44,11 +52,15 @@ def room_heating(options) -> bool:
 def kind_of(sig) -> str:
     """ev, sauna, water_heater ... for a starter signature; for a named one its category or its name."""
     if sig.source == "seed":
-        return SEED_KIND.get(sig.id, sig.category)
+        return sig.kind or SEED_KIND.get(sig.id, sig.category)
     guess = guess_category(sig.name)
     return guess if guess in ("sauna", "ev") else sig.category
 
 
 def summary(options) -> dict:
+    from .nilm.signatures import find_model
+    models = {k: v for k, v in (options.get(MODELS) or {}).items() if v}
     return {"heating": options.get(HEATING), "appliances": sorted(options.get(HAVE) or []),
-            "answered": answered(options)}
+            "answered": answered(options), "models": models,
+            # which of them the shipped catalogue knows; the others are candidates for it
+            "known_models": sorted(k for k, v in models.items() if find_model(k, v))}

@@ -61,6 +61,36 @@ class Signature:
     split: list[float] | None = None   # share of the power on each phase (L1, L2, L3)
     rise_s: float | None = None        # how long the power took to rise (a heater: at once; a charger: ramps)
     q_ratio: float | None = None       # reactive power relative to active (a heater: none; a motor: clear)
+    # Knowledge that comes from the data files (library/seed.json, library/models.json), not from code:
+    kind: str = ""                     # which household appliance this is (sauna, ev, dishwasher ...)
+    elements: bool = False             # equal elements, one per phase, switched one at a time by a thermostat
+    hours: dict | None = None          # added to the score by the time of day, e.g. {"night": 0.12}
+    model: str = ""                    # brand and model, when the signature is of a known model
+
+
+def _norm(text: str) -> str:
+    return "".join(ch for ch in (text or "").lower() if ch.isalnum())
+
+
+def load_models() -> list[dict]:
+    try:
+        return json.loads((LIB_DIR / "models.json").read_text(encoding="utf-8")).get("models", [])
+    except (OSError, ValueError):
+        return []
+
+
+def find_model(kind: str, text: str) -> dict | None:
+    """The catalogue entry a typed brand and model means ("harvia kivi pi70", "PI70E"), if any."""
+    typed = _norm(text)
+    if len(typed) < 3:
+        return None
+    for entry in load_models():
+        if entry.get("kind") != kind:
+            continue
+        names = [f"{entry['brand']} {entry['model']}", entry["model"], *entry.get("aliases", [])]
+        if any(_norm(n) and (_norm(n) == typed or _norm(n) in typed) for n in names if len(_norm(n)) >= 4):
+            return entry
+    return None
 
 
 def _gauss(rel_err: float, tol: float) -> float:
@@ -124,6 +154,26 @@ class Library:
             lib.sigs.append(Signature(**{**{k: v for k, v in s.items() if k in fields}, "name": name}))
         return lib
 
+    def add_models(self, wanted: dict[str, str]) -> list[str]:
+        """Narrow starting signatures for the models the household named ({kind: "Harvia Kivi PI70"}).
+
+        Returns the kinds whose model was found in library/models.json.
+        """
+        fields = set(Signature.__dataclass_fields__)
+        found = []
+        for kind, text in (wanted or {}).items():
+            entry = find_model(kind, text)
+            base = next((s for s in self.sigs if entry and s.id == entry.get("base")), None)
+            if entry is None or base is None:
+                continue
+            sig = Signature(**{**base.__dict__, **{k: v for k, v in entry.items() if k in fields},
+                               "id": "model:" + entry["id"], "name": base.name, "source": "seed",
+                               "confidence": max(base.confidence, 0.6),
+                               "model": f"{entry['brand']} {entry['model']}"})
+            self.add(sig)
+            found.append(kind)
+        return found
+
     def same_load(self, cyc: Cycle) -> tuple[Signature, float] | None:
         """The user's own appliance at this power and on these phases, when its shape is not far off.
 
@@ -141,8 +191,10 @@ class Library:
     def add(self, sig: Signature) -> None:
         self.sigs = [s for s in self.sigs if s.id != sig.id] + [sig]
 
-    def match(self, cyc: Cycle, top: int = 3) -> list[tuple[Signature, float]]:
+    def match(self, cyc: Cycle, top: int = 3, hour: int | None = None) -> list[tuple[Signature, float]]:
         r = [(s, score(s, cyc)) for s in self.sigs if not (s.source == "seed" and s.id in self.skip)]
-        r = [(s, v * (1.25 if s.source == "personal" else 1.0)) for s, v in r if v > 0.05]
+        part = None if hour is None else "night" if (hour >= 22 or hour < 6) else "day"
+        r = [(s, v * (1.25 if s.source == "personal" else 1.0) + ((s.hours or {}).get(part, 0.0) if part else 0.0))
+             for s, v in r if v > 0.05]
         r.sort(key=lambda x: -x[1])
         return [(s, min(v, 1.0)) for s, v in r[:top]]

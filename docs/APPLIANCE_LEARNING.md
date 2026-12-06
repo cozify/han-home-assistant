@@ -111,3 +111,38 @@ Starting data, all openly licensed, to bootstrap generic profiles before any com
 ## Naming events from a dashboard (1.8.0)
 
 Pick the event in *Event To Name*, check or write the name in *Appliance Name*, choose a *Category* and press *Name Event* (or *Ignore Event*). The ready-made dashboard shows these on the *Appliances* tab. Give the same name to the same appliance even if the power differs.
+
+
+## Knowledge is data, not code
+
+What the learning knows about appliances in general lives in two data files that ship with the
+integration. Adding knowledge means adding a row there; the code only has general rules that read them.
+Your own appliances (the names you give) stay in your own database and are never part of these files.
+
+**`nilm/library/seed.json`: kinds of appliances.** One row per kind (kettle, sauna heater, dishwasher
+heating step ...) with its power, phases and duration range from published sources, and:
+
+| Field | Meaning |
+|---|---|
+| `kind` | Which household appliance it is (`sauna`, `ev`, `dishwasher` ...). A kind the household says it does not have is never guessed. |
+| `elements` | `true`: equal heating elements, one per phase, that a thermostat may switch one at a time. While the appliance is running, a pulse of one element's power on one or two phases is the same appliance. |
+| `hours` | Added to the score by the time of day the event started, e.g. `{"night": 0.12}` (night is 22-06). A dishwasher on a timer runs at night; an oven does not. |
+
+**`nilm/library/models.json`: known models.** One row per brand and model, with the facts from the
+manufacturer's documentation (`power_w`, `phases`, `element_w`, `elements`), where they come from
+(`src`) and, when someone has measured it, what the meter showed (`measured`). When a user writes that
+model under *Configure → Household → Brand and model*, the model gets its own narrow starting signature
+(8 % tolerance instead of the kind's 35 %).
+
+**Adding a model.**
+
+1. The brand and model a user typed, and whether the catalogue knew it, are in the answer of
+   `export_cycles` (`household.models`, `household.known_models`), together with the runs learned in
+   that home.
+2. Look the model up in the manufacturer's own documentation (manual, data sheet, spare parts list).
+   Every row needs a `src`. Do not add a row from a measurement alone, and do not copy figures from
+   a shop page when the manual says otherwise.
+3. Compare with the measurement when there is one (power, phases, pulses) and write what was seen in
+   `measured`, with the date. If the two disagree, keep the manual's figures and note the difference.
+4. Add the row to `models.json` and a test line in `tests/test_evidence_and_household.py`. No other
+   code changes.
