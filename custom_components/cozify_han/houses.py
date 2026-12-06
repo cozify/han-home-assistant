@@ -87,12 +87,11 @@ def update_issue(hass: HomeAssistant) -> None:
                               translation_placeholders={"rooms": ", ".join(rooms[:12])})
     else:
         ir.async_delete_issue(hass, DOMAIN, "unassigned_areas")
-    # A house that learns appliances but has not said what it has: two questions, asked once.
+    # A HAN whose setup guide has not been run (added before the guide existed, or upgraded): say so once.
     from .household import answered
     for entry in hass.config_entries.async_entries(DOMAIN):
         key = f"household_{entry.entry_id}"
-        if entry.options.get("appliance_learning") and not entry.options.get("test_device") \
-                and not answered(entry.options):
+        if not (entry.options.get("setup_done") or entry.options.get("test_device") or answered(entry.options)):
             ir.async_create_issue(hass, DOMAIN, key, is_fixable=False, severity=ir.IssueSeverity.WARNING,
                                   translation_key="household_unanswered",
                                   translation_placeholders={"house": entry.title})

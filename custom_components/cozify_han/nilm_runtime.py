@@ -24,7 +24,7 @@ from .const import DOMAIN
 from .nilm import Library, Model, NilmEngine, Store
 from .nilm.categories import guess_category
 from .nilm.engine import BIG_W
-from . import household
+from . import describe, household
 from .nilm.history import context_changes, context_state, on_spans, resample, to_float
 from .nilm import series as series_mod
 from .nilm.meters import LATE_WINDOW_S, Meters, TrendTracker, cycle_bucket
@@ -92,6 +92,7 @@ VEHICLE_PLATFORMS = {"polestar", "polestar_api", "tesla_fleet", "teslemetry", "t
                      "renault", "nissan_leaf", "volvo", "volvooncall", "ford", "fordpass", "toyota", "jlrincontrol",
                      "smart", "byd", "mg_saic", "porsche", "zeekr"}
 SAUNA_WORDS = re.compile(r"sauna|bastu|kiuas", re.I)
+METER_SLOW_S = 60.0     # a plug reports within this time; shorter cycles it may miss
 SAME_HITS = 2           # a plug and a named appliance switching together this often: ask if they are one
 SAUNA_WARM_C = 40.0     # a sauna heater that pulses is in a warm sauna (a sensor low on the wall shows 50)
 SAUNA_RISE_C = 1.5      # or in one getting warmer (in the last 15 minutes)
@@ -175,6 +176,7 @@ class NilmRuntime:
         self.engine.judge = self._judge
         self.engine.library.skip = household.absent_seeds(entry.options)
         self.engine.library.add_models(entry.options.get(household.MODELS))     # models the household named
+        describe.apply(self.engine.library, entry.options.get(describe.DESCRIBED))  # what the user described
         self.engine.local_hour = lambda ts: dt_util.as_local(dt_util.utc_from_timestamp(ts)).hour
         self.engine.hint_name = lambda e: self._names.get(e, e)
         self.engine.trusted_hints = set(entry.options.get("appliance_context_entities") or [])
@@ -264,6 +266,14 @@ class NilmRuntime:
             if busy and self._sauna_hot(cyc) is not True:
                 return "masked"
             if self._sauna_hot(cyc) is False:
+                return "new"
+        # The appliance has its own meter (a plug in front of it) and the meter saw nothing: it was
+        # something else at the same power (a toaster on the coffee machine's phase). Only for a
+        # cycle long enough for a slow plug to have reported, and only for events happening now.
+        names = {sig.name, *(a for a, own in self._alias.items() if own == sig.name)}
+        own = [m for m in self.meters.meters.values() if m.name in names and not m.role]
+        if own and cyc.end is not None and cyc.end - cyc.start >= METER_SLOW_S and _now() - cyc.end < 300:
+            if not any(cyc.start - METER_SLOW_S <= m.last_on <= cyc.end + METER_SLOW_S for m in own):
                 return "new"
         return None
 
@@ -1747,6 +1757,7 @@ async def async_setup_nilm(hass: HomeAssistant, entry) -> NilmRuntime | None:
             cur.store.export_cycles, since, call.data["offset"], call.data["limit"])
         return {"total": total, "offset": call.data["offset"], "columns": list(cur.store.EXPORT_COLS),
                 "rows": rows, "household": household.summary(cur.entry.options),
+                "described": describe.summary(cur.entry.options.get(describe.DESCRIBED)),
                 "run_columns": ["name", "start", "end", "pulses", "on_seconds", "wh"],
                 "runs": await hass.async_add_executor_job(cur.usage_runs, since),
                 "measured": sorted(cur.metered_appliances())}

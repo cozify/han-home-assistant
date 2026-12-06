@@ -134,6 +134,8 @@ manufacturer's documentation (`power_w`, `phases`, `element_w`, `elements`), whe
 model under *Configure → Household → Brand and model*, the model gets its own narrow starting signature
 (8 % tolerance instead of the kind's 35 %).
 
+**`nilm/library/words.json`: how a free description is understood.** Words for kinds of appliances, the time of day and durations in Swedish, Finnish and English. A description the user wrote under *Configure → Tell about an appliance* that names a kind becomes a starting signature under the user's own name. Descriptions come back in `export_cycles` (`described`, with `understood_as`): a description that was not understood shows which words are missing here.
+
 **Adding a model.**
 
 1. The brand and model a user typed, and whether the catalogue knew it, are in the answer of
