@@ -29,6 +29,8 @@ TWIN_MIN_W = 300.0          # two devices both above this ...
 TWIN_TOL = 0.15             # ... within 15 % of each other ...
 TWIN_HITS = 3               # ... for this many minutes measure the same load (a car and its charger)
 RUNNING_W = 30.0            # a metered device counts as running above this
+SHOWN_MIN_W = 100.0         # a measured device is shown once it has drawn this much ...
+SHOWN_MIN_WH = 20.0         # ... or used this much energy today
 MAX_GAP_S = 120.0           # longer gaps between readings are not counted as energy
 
 
@@ -189,17 +191,40 @@ class Meters:
 
     def group_of(self, eid: str) -> str:
         """The device that stands for a load measured by several devices (the charger before the car)."""
-        rank = {"charger": 0, "": 1, "vehicle": 2}
         group = [eid, *(o for o in self.meters if o != eid and self.is_twin(eid, o))]
-        return min(group, key=lambda e: (rank.get(self.meters[e].role, 1), e))
+        return min(group, key=lambda e: self._rank(self.meters[e]))
+
+    @staticmethod
+    def _rank(m: Meter):
+        """Charger before plug before car; then the more descriptive name."""
+        return ({"charger": 0, "": 1, "vehicle": 2}.get(m.role, 1), -len(m.name), m.entity_id)
 
     def subtracted(self) -> list[Meter]:
         """Devices with known phase shares, each load once: the charger rather than the car."""
-        rank = {"charger": 0, "": 1, "vehicle": 2}
         out: list[Meter] = []
-        for m in sorted(self.meters.values(), key=lambda x: (rank.get(x.role, 1), x.entity_id)):
+        for m in sorted(self.meters.values(), key=self._rank):
             if m.shares() and not any(self.is_twin(m.entity_id, o.entity_id) for o in out):
                 out.append(m)
+        return out
+
+    def shown(self, unreliable: set[str] = frozenset()) -> list[Meter]:
+        """Devices to show as appliances right away, each load once.
+
+        A charger or a plug sits in the house's own wiring, so it is shown as soon as it has drawn
+        power (unless it is in an excluded area or the meter never answers it). A car's own sensor
+        also shows charging elsewhere, so it is shown only once the meter is seen to follow it.
+        """
+        out: list[Meter] = []
+        for m in sorted(self.meters.values(), key=self._rank):
+            if m.mirror or m.entity_id in unreliable:
+                continue
+            if m.peak < SHOWN_MIN_W and m.wh < SHOWN_MIN_WH:
+                continue
+            if m.role == "vehicle" and not m.shares():
+                continue
+            if any(self.is_twin(m.entity_id, o.entity_id) for o in out):
+                continue
+            out.append(m)
         return out
 
     def present(self, m: Meter) -> bool:

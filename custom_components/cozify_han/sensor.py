@@ -293,6 +293,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         rt.price_at = price.price_at     # cost per appliance
         rt.currency = lambda: price.currency
         rt.total_today = lambda: price.day.energy if price.day.key else None
+        entry.async_create_background_task(hass, rt.async_backfill_today(), "cozify_han_backfill_today")
         await hass.async_add_executor_job(rt.refresh_energy)
         nilm_sensors = [
             NilmUnknownSensor(coordinator, entry, rt, device_info_init),

@@ -273,7 +273,7 @@ def test_twins_are_counted_once_and_energy_is_measured():
         for _ in range(6):
             m.han_sample(t, [300 + w / 3] * 3)
             t += 10
-    assert [x.name for x in m.subtracted()] == ["Polestar"]        # not subtracted twice
+    assert [x.name for x in m.subtracted()] == ["Wallbox Left"]    # not subtracted twice; the more descriptive name
     assert abs(sum(m.meters["sensor.car_charging_power"].shares()) - 1.0) < 1e-6
     left = m.residual([300 + 3000.0] * 3)                          # 9 kW charging at this moment?
     m.set_value("sensor.car_charging_power", t, 9000.0)
@@ -351,9 +351,23 @@ def test_charger_stands_for_the_car_and_two_chargers_learn_apart():
     run(40, lambda i: 0, steps)                              # right alone, two phases
     run(16, steps, lambda i: steps(i + 3))                   # both at once: not learned from
     names = [x.name for x in m.subtracted()]
-    assert names == ["Wallbox Left", "Wallbox Right"]       # the car is not counted a second time
+    assert sorted(names) == ["Wallbox Left", "Wallbox Right"]   # the car is not counted a second time
+    assert sorted(x.name for x in m.shown()) == ["Wallbox Left", "Wallbox Right"]
     left = m.meters["sensor.left"].shares()
     right = m.meters["sensor.right"].shares()
     assert all(abs(v - 1 / 3) < 0.05 for v in left)
     assert right[0] < 0.05 and abs(right[1] - 0.5) < 0.05
     assert not m.present(m.meters["sensor.car"]) and m.present(m.meters["sensor.left"])
+
+
+def test_charger_is_shown_at_once_but_a_car_only_when_followed():
+    """1.13.2: a charger already charging at start-up is an appliance right away."""
+    m = Meters()
+    m.add("sensor.car", "Polestar 4", role="vehicle")
+    m.add("sensor.left", "Wallbox Left", role="charger")
+    m.add("sensor.plug", "TV", role="")
+    m.set_value("sensor.left", 0, 6000.0)
+    m.set_value("sensor.car", 0, 5600.0)
+    m.set_value("sensor.plug", 0, 40.0)
+    assert [x.name for x in m.shown()] == ["Wallbox Left"]          # the car needs proof, the plug more power
+    assert m.shown({"sensor.left"}) == []                           # never answered by the meter: not shown
