@@ -1,0 +1,197 @@
+{
+  "_comment": "How a free description of an appliance is understood, in Swedish, Finnish and English. Data only: add a word here and the next description that uses it is understood. 'kinds' maps words to a starter signature in seed.json; a word must match the start of a word in the text.",
+  "version": 1,
+  "kinds": {
+    "dryer": [
+      "torktumlare",
+      "tumlare",
+      "torktumlar",
+      "kuivausrumpu",
+      "kuivuri",
+      "tumble dryer",
+      "dryer",
+      "tumble drier"
+    ],
+    "washer_heat": [
+      "tvättmaskin",
+      "tvättmaskinen",
+      "pesukone",
+      "pyykinpesukone",
+      "pyykkikone",
+      "washing machine",
+      "washer"
+    ],
+    "dishwasher_heat": [
+      "diskmaskin",
+      "diskmaskinen",
+      "astianpesukone",
+      "tiskikone",
+      "dishwasher"
+    ],
+    "oven": [
+      "ugn",
+      "ugnen",
+      "uuni",
+      "oven"
+    ],
+    "stove_plate": [
+      "spis",
+      "spisen",
+      "häll",
+      "hällen",
+      "induktion",
+      "liesi",
+      "keittotaso",
+      "hob",
+      "stove",
+      "cooktop"
+    ],
+    "kettle": [
+      "vattenkokare",
+      "vedenkeitin",
+      "kettle"
+    ],
+    "microwave": [
+      "mikro",
+      "mikron",
+      "mikrovågsugn",
+      "mikroaaltouuni",
+      "microwave"
+    ],
+    "fridge": [
+      "kylskåp",
+      "kylen",
+      "frys",
+      "frysen",
+      "jääkaappi",
+      "pakastin",
+      "fridge",
+      "freezer",
+      "refrigerator"
+    ],
+    "sauna_heater": [
+      "bastu",
+      "bastun",
+      "bastuaggregat",
+      "kiuas",
+      "sauna"
+    ],
+    "heatpump_compressor": [
+      "luftvärmepump",
+      "värmepump",
+      "ilmalämpöpumppu",
+      "lämpöpumppu",
+      "heat pump",
+      "air conditioner",
+      "ac"
+    ],
+    "water_heater_3ph": [
+      "varmvattenberedare",
+      "beredare",
+      "lämminvesivaraaja",
+      "varaaja",
+      "water heater",
+      "boiler"
+    ],
+    "ev_charger_3ph": [
+      "elbil",
+      "laddbox",
+      "laddare",
+      "sähköauto",
+      "latausasema",
+      "laturi",
+      "ev charger",
+      "wallbox",
+      "electric car"
+    ],
+    "block_heater": [
+      "motorvärmare",
+      "lohkolämmitin",
+      "block heater",
+      "engine heater"
+    ],
+    "cabin_heater": [
+      "kupévärmare",
+      "sisätilalämmitin",
+      "cabin heater"
+    ]
+  },
+  "hours": {
+    "night": [
+      "natt",
+      "natten",
+      "nattetid",
+      "på timer",
+      "timer",
+      "billig",
+      "billiga timmar",
+      "yö",
+      "yöllä",
+      "öisin",
+      "ajastin",
+      "ajastimella",
+      "halpa",
+      "night",
+      "at night",
+      "overnight",
+      "cheap hours"
+    ],
+    "day": [
+      "dagtid",
+      "på dagen",
+      "förmiddag",
+      "eftermiddag",
+      "morgon",
+      "morgonen",
+      "kväll",
+      "kvällen",
+      "päivällä",
+      "aamulla",
+      "aamuisin",
+      "illalla",
+      "iltaisin",
+      "daytime",
+      "morning",
+      "afternoon",
+      "evening"
+    ]
+  },
+  "durations": {
+    "en halvtimme": 1800,
+    "halvtimme": 1800,
+    "en timme": 3600,
+    "ett par timmar": 7200,
+    "puoli tuntia": 1800,
+    "tunnin": 3600,
+    "pari tuntia": 7200,
+    "half an hour": 1800,
+    "an hour": 3600,
+    "a couple of hours": 7200,
+    "två timmar": 7200,
+    "tre timmar": 10800,
+    "kaksi tuntia": 7200,
+    "kolme tuntia": 10800,
+    "two hours": 7200,
+    "three hours": 10800,
+    "en kvart": 900,
+    "vartin": 900,
+    "a quarter of an hour": 900
+  },
+  "units": {
+    "h": 3600,
+    "tim": 3600,
+    "timme": 3600,
+    "timmar": 3600,
+    "tunti": 3600,
+    "tuntia": 3600,
+    "hour": 3600,
+    "hours": 3600,
+    "min": 60,
+    "minut": 60,
+    "minuter": 60,
+    "minuutti": 60,
+    "minuuttia": 60,
+    "minute": 60,
+    "minutes": 60
+  }
+}

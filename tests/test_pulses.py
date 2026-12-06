@@ -76,3 +76,27 @@ def test_a_pulse_after_a_small_drift_and_phases_that_fall_a_reading_apart():
     assert not eng.open                                   # nothing is left "running"
     (row,) = eng.store.db.execute("SELECT * FROM cycles").fetchall()
     assert 20 <= row["end"] - row["start"] <= 30 and round(abs(row["dp1"]) + abs(row["dp2"]), -2) == 2100
+
+
+async def test_a_toaster_on_the_coffee_machines_phase_is_not_the_coffee_machine(hass, mock_han, tmp_path):
+    """Seen live 2026-12-06 18:01: 1397 W on L2 for 140 s was named Jura while its plug showed 0 W."""
+    import time
+    from custom_components.cozify_han.const import DOMAIN
+    from .test_appliance_learning import _setup
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt.engine.label(rt.store.add_cycle(Cycle(1000.0, 1050.0, [0.0, 1490.0, 0.0], [0.0, 0.0, 0.0], 0.0)),
+                    "Jura E8 kaffemaskin", "kitchen")
+    rt.meters.add("sensor.plug_power", "Jura E8 kaffemaskin")
+    plug = rt.meters.meters["sensor.plug_power"]
+    plug.peak = 1450.0
+    now = time.time()
+    sig = next(s for s in rt.engine.library.sigs if s.name == "Jura E8 kaffemaskin")
+    toast = Cycle(now - 150, now - 10, [0.0, 1397.0, 0.0], [0.0, 0.0, 0.0], 0.0)
+    assert rt._judge(sig, toast) == "new"                     # the plug saw nothing: left for the user to name
+    rt.meters.set_value("sensor.plug_power", now - 100, 1440.0)
+    assert rt._judge(sig, toast) is None                      # the plug drew power then: it is the coffee machine
+    pulse = Cycle(now - 20, now - 10, [0.0, 1440.0, 0.0], [0.0, 0.0, 0.0], 0.0)
+    plug.last_on = 0.0
+    assert rt._judge(sig, pulse) is None                      # too short for a slow plug to have reported

@@ -40,6 +40,10 @@
           "household_heating": "Miten koti lämmitetään",
           "household_appliances": "Mitä kodissa on"
         }
+      },
+      "more": {
+        "title": "Mitä muuta voit tehdä",
+        "description": "HAN on valmis. Loppu on valinnaista ja löytyy kohdasta Asetukset → Laitteet ja palvelut → Cozify HAN → Määritä:\n\n- **Kerro laitteesta**: kuvaile omin sanoin, mikä laite on, miten ja milloin sitä käytetään sekä sen merkki ja malli. Oppiminen arvaa sen silloin antamallasi nimellä ensimmäisestä kerrasta alkaen.\n- **Hinta ja tariffit**: marginaalisi, vero, kuukausimaksut ja siirtotariffi (yleis-, päivä/yö- tai kausisiirto) antavat hinnan, jonka todella maksat, tämän päivän ja kuukauden kustannuksen sekä halpojen tuntien anturin automaatioihin.\n- **Talo ja huoneet**: usealla HANilla (koti, mökki), mitä huoneita kukin mittaa. Testipöydällä olevan HANin voi merkitä testilaitteeksi.\n- **Kotitalous**: lämmitystä, isoja laitteita sekä niiden merkkiä ja mallia voi muuttaa milloin tahansa.\n- **Integraatio**: reaaliaikainen virta tai kysely, päivitysväli ja mitkä laitteet auttavat laitteiden oppimista.\n\n**Valmis kojelauta**: lisää se kohdasta Asetukset → Kojelaudat → Lisää kojelauta → Cozify HAN. Siellä nimeät sen, mistä oppiminen kysyy, nimeät laitteita uudelleen tai yhdistät niitä ja otat käyttöön edistynyt näkymä tekniikka- ja diagnostiikkasivuineen kojelaudan omista asetuksista.\n\nUteliaille: palvelut *Learn from history* (lukee tallennetut päivät heti) ja *Export appliance events* (mallin kouluttamiseen Home Assistantin ulkopuolella) löytyvät kohdasta Kehittäjätyökalut → Toiminnot."
       }
     },
     "error": {
@@ -58,7 +62,9 @@
           "general": "Integraatio: päivitysväli, livevirta, laitteiden tunnistus",
           "pricing": "Hinta ja tariffit: marginaali, siirto, vero, maksut",
           "house": "Talo ja huoneet: nimi, mitkä huoneet tämä mittari mittaa",
-          "household": "Kotitalous: lämmitys ja isot laitteet"
+          "household": "Kotitalous: lämmitys ja isot laitteet",
+          "guide": "Aloitusopas: aloita tästä",
+          "describe": "Kerro laitteesta: mikä, miten, milloin, merkki"
         }
       },
       "general": {
@@ -170,6 +176,25 @@
           "model_washer": "Pyykinpesukone",
           "model_dryer": "Kuivausrumpu"
         }
+      },
+      "more": {
+        "title": "Mitä muuta voit tehdä",
+        "description": "HAN on valmis. Loppu on valinnaista ja löytyy kohdasta Asetukset → Laitteet ja palvelut → Cozify HAN → Määritä:\n\n- **Kerro laitteesta**: kuvaile omin sanoin, mikä laite on, miten ja milloin sitä käytetään sekä sen merkki ja malli. Oppiminen arvaa sen silloin antamallasi nimellä ensimmäisestä kerrasta alkaen.\n- **Hinta ja tariffit**: marginaalisi, vero, kuukausimaksut ja siirtotariffi (yleis-, päivä/yö- tai kausisiirto) antavat hinnan, jonka todella maksat, tämän päivän ja kuukauden kustannuksen sekä halpojen tuntien anturin automaatioihin.\n- **Talo ja huoneet**: usealla HANilla (koti, mökki), mitä huoneita kukin mittaa. Testipöydällä olevan HANin voi merkitä testilaitteeksi.\n- **Kotitalous**: lämmitystä, isoja laitteita sekä niiden merkkiä ja mallia voi muuttaa milloin tahansa.\n- **Integraatio**: reaaliaikainen virta tai kysely, päivitysväli ja mitkä laitteet auttavat laitteiden oppimista.\n\n**Valmis kojelauta**: lisää se kohdasta Asetukset → Kojelaudat → Lisää kojelauta → Cozify HAN. Siellä nimeät sen, mistä oppiminen kysyy, nimeät laitteita uudelleen tai yhdistät niitä ja otat käyttöön edistynyt näkymä tekniikka- ja diagnostiikkasivuineen kojelaudan omista asetuksista.\n\nUteliaille: palvelut *Learn from history* (lukee tallennetut päivät heti) ja *Export appliance events* (mallin kouluttamiseen Home Assistantin ulkopuolella) löytyvät kohdasta Kehittäjätyökalut → Toiminnot."
+      },
+      "guide": {
+        "title": "Aloitusopas",
+        "description": "Muutama valinnainen kysymys kodistasi ja viimeinen sivu siitä, mitä muuta integraatio osaa. Kun laitteiden oppiminen on päällä, integraatio tunnistaa mittarin lukemista, mikä kuluttaa sähköä, kokonaan Home Assistantin sisällä.",
+        "data": {
+          "appliance_learning": "Opi, mitkä laitteet kuluttavat sähköä (paikallinen, kokeellinen)"
+        }
+      },
+      "describe": {
+        "title": "Kerro laitteesta",
+        "description": "Kirjoita vapaasti omin sanoin: mikä se on, miten ja milloin sitä käytetään sekä merkki ja malli, jos tiedät ne. Kaikki on valinnaista eikä mitään teknistä tarvita. Esimerkki: \"Kuivausrumpu, Bosch. Käy yleensä tunnin iltapäivällä pyykin jälkeen.\" Integraatio käyttää ymmärtämäänsä arvatakseen paremmin antamallasi nimellä ja säilyttää loput sellaisenaan.\n\nMuuttaaksesi kuvausta kirjoita sama nimi uudelleen. Poistaaksesi kirjoita nimi ja jätä kuvaus tyhjäksi.\n\nJo kuvatut:\n{list}",
+        "data": {
+          "appliance_name": "Nimi",
+          "appliance_text": "Kuvaus"
+        }
       }
     },
     "error": {
@@ -272,8 +297,8 @@
       "description": "Näissä huoneissa on laitteita, mutta ne eivät kuulu millekään Cozify HANille: {rooms}. Avaa oikean mittarin Määritä → Talo ja huoneet ja valitse ne, niin kulutus lasketaan oikeaan taloon."
     },
     "household_unanswered": {
-      "title": "Kerro Cozify HANille, mitä kohteessa {house} on",
-      "description": "Laitteiden oppiminen kohteessa {house} arvaa paremmin, kun se tietää, miten koti lämmitetään ja mitä isoja laitteita siellä on. Avaa integraation Määritä → Kotitalous ja vastaa kahteen kysymykseen. Rastittamatta jätettyä ei koskaan arvata."
+      "title": "Suorita aloitusopas kohteelle {house}",
+      "description": "Cozify HANissa on lyhyt aloitusopas, jota ei ole suoritettu kohteelle {house}: muutama valinnainen kysymys kodistasi (laitteiden oppiminen, lämmitys, isot laitteet, merkki ja malli) ja sivu siitä, mitä muuta integraatio osaa. Avaa Asetukset → Laitteet ja palvelut → Cozify HAN → Määritä → Aloitusopas. Voit jättää kaikki kysymykset tyhjiksi; oppaan valmistuttua tämä viesti poistuu."
     },
     "same_appliance": {
       "title": "Onko {device} sama kuin {appliance}?",

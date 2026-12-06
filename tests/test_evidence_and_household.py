@@ -237,3 +237,29 @@ def test_knowledge_is_data_elements_of_a_running_heater_and_the_time_of_day():
     night = {s.id: v for s, v in lib.match(step, top=20, hour=3)}
     assert night["dishwasher_heat"] > day["dishwasher_heat"] and night["oven"] < day["oven"]
     assert lib.match(step, top=1, hour=3)[0][0].id == "dishwasher_heat"
+
+
+async def test_the_setup_guide_is_offered_until_it_has_been_run(hass, mock_han, tmp_path):
+    """1.20.1: a HAN added before the guide existed says so (Repairs, and a button on the dashboard)."""
+    from homeassistant.helpers import issue_registry as ir
+    from custom_components.cozify_han.dashboard import meters
+    mock_han()
+    entry = await _setup(hass, {}, tmp_path)                 # as after an upgrade: no learning, nothing answered
+    key = f"household_{entry.entry_id}"
+    assert ir.async_get(hass).async_get_issue(DOMAIN, key) is not None and meters(hass)[0]["setup"] is False
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    flow = await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "guide"})
+    assert flow["step_id"] == "guide"
+    flow = await hass.config_entries.options.async_configure(flow["flow_id"], {"appliance_learning": True})
+    assert flow["step_id"] == "household"
+    flow = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {household.HEATING: "electric", household.HAVE: ["sauna"]})
+    assert flow["step_id"] == "household_models"
+    flow = await hass.config_entries.options.async_configure(flow["flow_id"], {})
+    assert flow["type"] is FlowResultType.FORM and flow["step_id"] == "more"
+    done = await hass.config_entries.options.async_configure(flow["flow_id"], {})
+    assert done["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options["setup_done"] is True and entry.options["appliance_learning"] is True
+    assert entry.options[household.HAVE] == ["sauna"]
+    assert ir.async_get(hass).async_get_issue(DOMAIN, key) is None and meters(hass)[0]["setup"] is True
