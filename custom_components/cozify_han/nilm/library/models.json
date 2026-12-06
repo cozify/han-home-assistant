@@ -21,7 +21,174 @@
       "elements": true,
       "facts": "6.9 kW, three 2300 W elements (spare part ZRH-247), internal electronic power regulation.",
       "measured": "6.8-7.1 kW on three phases; first heating 31 min, then pulses of 10-50 s; also pulses of two elements (2.3 kW on two phases). One home, 2026-12-06.",
-      "src": "Harvia, Instructions for Installation and Use PI70/PI90/PI70E/PI90E (Y05-0090)"
+      "src": "Harvia, Instructions for Installation and Use PI70/PI90/PI70E/PI90E (Y05-0090)",
+      "confirmed": "exact"
+    },
+    {
+      "id": "jura_e8",
+      "brand": "Jura",
+      "model": "E8",
+      "aliases": [
+        "Jura E8",
+        "E8 kaffemaskin"
+      ],
+      "kind": "coffee_machine",
+      "base": null,
+      "phases": 1,
+      "power_w": 1450,
+      "power_tol": 0.08,
+      "facts": "230 V, 1450 W, 10 A, stand-by 0 W, thermoblock heating.",
+      "measured": "1.39-1.49 kW on one phase in pulses of 10-50 s; one coffee about 29 Wh (plug as ground truth). One home, 2026-12-06.",
+      "src": "JURA, E8 technical data (jura.com product page and E8 brochure)",
+      "confirmed": "exact"
+    },
+    {
+      "id": "miele_twe720wp",
+      "brand": "Miele",
+      "model": "TWE720 WP",
+      "aliases": [
+        "TWE720",
+        "TWE 720 WP",
+        "TWE720WP"
+      ],
+      "kind": "dryer",
+      "base": "dryer",
+      "phases": 1,
+      "skip_base": true,
+      "facts": "T1 heat-pump dryer (WP): no resistive 2 kW heater. Total rated load 1.10 kW on the data sheets of the sister models TWF760WP, TWC640WP and TWV780WP.",
+      "measured": null,
+      "src": "Miele product data sheets FS_11882300 (TWF760WP), FS_12719120 (TWC640WP), FS_11876930 (TWV780WP)",
+      "confirmed": "family"
+    },
+    {
+      "id": "miele_g6995scvixxl",
+      "brand": "Miele",
+      "model": "G 6995 SCVi XXL",
+      "aliases": [
+        "G6995",
+        "G 6995",
+        "G6995 SCVi XXL"
+      ],
+      "kind": "dishwasher",
+      "base": "dishwasher_heat",
+      "phases": 1,
+      "power_w": 2100,
+      "power_tol": 0.1,
+      "facts": "Total rated load 2.1 kW, 230 V, 10 A, one phase, on the specification sheets of the sister models G 6999 SCVi XXL and G 6827 SCi XXL.",
+      "measured": null,
+      "src": "Miele specification sheets G 6999 SCVi XXL and G 6827 SCi XXL",
+      "confirmed": "family"
+    },
+    {
+      "id": "miele_k28202d",
+      "brand": "Miele",
+      "model": "K 28202 D",
+      "aliases": [
+        "K28202",
+        "K 28202 D edt/cs",
+        "K28202D"
+      ],
+      "kind": "fridge",
+      "base": "fridge",
+      "phases": 1,
+      "facts": "Freestanding refrigerator, 220-240 V, rated current 1200 mA, one phase. The compressor's running power is not given.",
+      "measured": null,
+      "src": "Miele product data sheet FS_10851020 (K 28202 D ws) and specification sheet K 28202 D edt/cs",
+      "confirmed": "exact"
+    },
+    {
+      "id": "miele_wmh121wps",
+      "brand": "Miele",
+      "model": "WMH 121 WPS",
+      "aliases": [
+        "WMH121",
+        "WMH121WPS",
+        "WMH 121 WPS PowerWash 2.0 & TwinDos",
+        "WMH121 WPS"
+      ],
+      "kind": "washer",
+      "base": "washer_heat",
+      "phases": 1,
+      "power_w": 2100,
+      "power_tol": 0.1,
+      "facts": "W1 front loader, 8 kg. Total rated load 2.10-2.40 kW at 220-240 V, 10 A fuse, delay start up to 24 h.",
+      "measured": null,
+      "src": "Miele product data sheet FS_10245900 (WMH 121 WPS PowerWash 2.0 & TwinDos, fi-FI)",
+      "confirmed": "exact"
+    },
+    {
+      "id": "miele_fn28262",
+      "brand": "Miele",
+      "model": "FN 28262",
+      "aliases": [
+        "FN28262",
+        "FN 28262 edt/cs"
+      ],
+      "kind": "freezer",
+      "base": "fridge",
+      "phases": 1,
+      "facts": "Freestanding NoFrost freezer, 268 l. Rated current 1300 mA at 220-240 V, one phase. Energy 0.83 kWh per 24 h (305.79 kWh a year), about 35 W on average. The compressor's running power is not given.",
+      "measured": null,
+      "src": "Miele product data sheet FS_10243300 (FN 28262 edt/cs, fi-FI)",
+      "confirmed": "exact"
+    },
+    {
+      "id": "siemens_bf634rgs1",
+      "brand": "Siemens",
+      "model": "BF634RGS1",
+      "aliases": [
+        "BF634RGS1/03",
+        "BF634"
+      ],
+      "kind": "microwave",
+      "base": "microwave",
+      "phases": 1,
+      "power_w": 1220,
+      "power_tol": 0.1,
+      "facts": "iQ700 built-in microwave, 21 l. Microwave output up to 900 W in five levels (90, 180, 360, 600, 900 W), connection rating 1220 W, 10 A. Inverter: the output is regulated down to 600 W in longer use, so the draw falls after some minutes.",
+      "measured": null,
+      "src": "Siemens specification sheets BF634RGS1 (fi-FI, de-DE)",
+      "confirmed": "exact"
+    },
+    {
+      "id": "siemens_hm876gds6s",
+      "brand": "Siemens",
+      "model": "HM876GDS6S",
+      "aliases": [
+        "HM876GDS6S/35",
+        "HM876GDS6",
+        "HM876"
+      ],
+      "kind": "oven",
+      "base": "oven",
+      "phases": 1,
+      "facts": "iQ700 built-in oven with microwave function, 67 l. Connection rating 3600 W, 16 A; microwave output up to 800 W (90, 180, 360, 600, 800 W) with inverter. Which elements are on depends on the heating method, so one step can be anything up to 3.6 kW.",
+      "measured": null,
+      "src": "Siemens specification sheets of the sister models HM876G2B6 and HM876G2B6I",
+      "confirmed": "family"
+    },
+    {
+      "id": "siemens_ex677lyc1e",
+      "brand": "Siemens",
+      "model": "EX677LYC1E",
+      "aliases": [
+        "EX677LYC1E/01",
+        "EX677LYC1",
+        "EX677"
+      ],
+      "kind": "hob",
+      "base": "stove_plate",
+      "phases": 3,
+      "facts": "iQ700 flexInduction hob, 60 cm. Total connected load 7.4 kW; two flex zones of 3.3 kW (3.7 kW with powerBoost), each usable as two zones of 2.2 kW; 17 power levels. Induction: the power follows the level, so there is no single step size.",
+      "measured": null,
+      "src": "Siemens specification sheets of the sister model EX675LYC1E (same hob without frame)",
+      "confirmed": "family"
     }
-  ]
+  ],
+  "_fields": {
+    "base": "The starter signature in seed.json this model is a kind of (null: the kind has none yet).",
+    "power_w": "The power of the step the meter sees, from the manufacturer. Left out when the documentation only gives a connected load that is not what one step draws.",
+    "skip_base": "true: the generic starter of this kind is wrong for this model and is not guessed (a heat-pump dryer has no 2 kW heater).",
+    "confirmed": "exact: the figures are from this model's own document. family: from the data sheets of sister models of the same series; this model's own sheet was not found."
+  }
 }

@@ -62,3 +62,31 @@ async def test_describe_step_adds_changes_and_removes(hass, mock_han, tmp_path):
     assert [d["text"] for d in entry.options["described"]] == ["Går två timmar på kvällen"]
     await tell("Torktumlaren", "")                                                     # empty: removed
     assert entry.options["described"] == []
+
+
+def test_models_checked_against_the_manufacturer_1_21_1():
+    """A heat-pump dryer has no 2 kW heater: its generic starter must not be guessed."""
+    from custom_components.cozify_han.nilm.signatures import find_model
+    assert find_model("dryer", "Miele TWE720 WP Eco FIN")["skip_base"] is True
+    assert find_model("dishwasher", "Miele G 6995 SCVi XXL teraes NER")["power_w"] == 2100
+    assert find_model("fridge", "Miele K 28202 D edt/cs EU1")["confirmed"] == "exact"
+    assert find_model("washer", "Miele WMH121WPS PWash2.0 & TDos FIN")["power_w"] == 2100
+    assert find_model("freezer", "Miele FN 28262 edt/cs EU1")["confirmed"] == "exact"
+    assert find_model("washer", "Miele W 1 Classic") is None                            # not known: not invented
+    assert find_model("microwave", "Siemens BF634RGS1/03")["power_w"] == 1220
+    assert "power_w" not in find_model("hob", "Siemens EX677LYC1E/01")                  # induction: no single step
+    got = describe.understand("Mikron", "Siemens BF634RGS1, används mest på morgonen")
+    assert got["base"] == "microwave" and got["model"]["id"] == "siemens_bf634rgs1"
+    lib = Library.load_seed("sv")
+    found = lib.add_models({"dryer": "Miele TWE720 WP Eco FIN", "dishwasher": "Miele G 6995 SCVi XXL",
+                            "fridge": "Miele K 28202 D", "washer": "Miele WMH121WPS"})
+    assert sorted(found) == ["dishwasher", "dryer", "fridge", "washer"] and "dryer" in lib.skip
+    assert sorted(s.id for s in lib.sigs if s.id.startswith("model:")) == [
+        "model:miele_g6995scvixxl", "model:miele_wmh121wps"]
+    heater = Cycle(0.0, 3600.0, [0.0, 2300.0, 0.0], [0.0, 0.0, 0.0], 0.0)
+    assert "dryer" not in [s.id for s, _ in lib.match(heater, top=20)]
+    got = describe.understand("Kaffemaskinen", "Jura E8, några koppar på morgonen")
+    assert got["model"]["id"] == "jura_e8" and got["base"] is None
+    other = Library.load_seed("sv")
+    describe.apply(other, [{"name": "Tumlaren", "text": "Torktumlare Miele TWE720 WP, går en timme"}])
+    assert not [s for s in other.sigs if s.name == "Tumlaren"] and "dryer" in other.skip
