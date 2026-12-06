@@ -905,11 +905,97 @@ class NilmRuntime:
         _LOGGER.info("Today's energy of %s measured devices read from history", done)
         await self._async_peaks(ids)
         await self._async_counter_bases(start)
+        try:
+            await self._async_history_usage()
+        except Exception as err:  # noqa: BLE001 - past days are a bonus; today still counts live
+            _LOGGER.warning("Past days could not be read from history: %s", err)
         await self.hass.async_add_executor_job(self.save_daily)
         if self.on_new_appliance:
             self.on_new_appliance()
         for ent in self.listeners:
             ent.async_write_ha_state()
+
+    async def _async_history_usage(self, days: int = 35) -> None:
+        """Fill the week and month views, and today's always-on level, from what is already recorded.
+
+        Total per day from the import counter's statistics, always-on from the lowest hourly mean
+        of the total power, measured devices from their energy counters, and the appliances from
+        the cycles in the learning database. Days that are already stored are left alone.
+        """
+        from homeassistant.components.recorder import get_instance
+        from homeassistant.components.recorder.statistics import statistics_during_period
+
+        reg = er.async_get(self.hass)
+        own = lambda key: reg.async_get_entity_id("sensor", DOMAIN, f"{self.entry.entry_id}_{key}")  # noqa: E731
+        total_id, power_id = own("ic"), own("pi_0")
+        today = dt_util.start_of_local_day()
+        start = today - timedelta(days=days)
+        stats = partial(statistics_during_period, self.hass, start, None)
+        job = get_instance(self.hass).async_add_executor_job
+        day_of = lambda row: dt_util.as_local(dt_util.utc_from_timestamp(row["start"])).date().isoformat()  # noqa: E731
+        kwh = lambda eid, v: v / 1000.0 if str((self.hass.states.get(eid).attributes.get(  # noqa: E731
+            "unit_of_measurement") if self.hass.states.get(eid) else "kWh") or "kWh").lower() == "wh" else v
+
+        rows: list[tuple[str, str, float, float | None]] = []
+        totals: dict[str, float] = {}
+        if total_id:
+            got = await job(partial(stats, {total_id}, "day", None, {"change"}))
+            for r in (got or {}).get(total_id, []):
+                if r.get("change") is not None:
+                    totals[day_of(r)] = max(0.0, kwh(total_id, r["change"]))
+        base: dict[str, float] = {}
+        if power_id:
+            got = await job(partial(stats, {power_id}, "hour", None, {"mean"}))
+            unit = str((self.hass.states.get(power_id).attributes.get("unit_of_measurement")
+                        if self.hass.states.get(power_id) else "W") or "W").lower()
+            for r in (got or {}).get(power_id, []):
+                if r.get("mean") is None:
+                    continue
+                w = r["mean"] * 1000.0 if unit == "kw" else r["mean"]
+                day = day_of(r)
+                base[day] = min(base.get(day, w), w)
+        this_day = today.date().isoformat()
+        if self.meters.base_w is None and this_day in base:
+            self.meters.base_w = base[this_day]          # today's always-on level, without waiting
+        measured: dict[str, dict[str, float]] = {}
+        counters = {c: m.name for eid, c in self._counters.items()
+                    if (m := self.meters.meters.get(eid)) is not None and m.name in self.metered_appliances()}
+        if counters:
+            got = await job(partial(stats, set(counters), "day", None, {"change"}))
+            for cid, name in counters.items():
+                for r in (got or {}).get(cid, []):
+                    if r.get("change") is not None:
+                        measured.setdefault(day_of(r), {})[name] = max(0.0, kwh(cid, r["change"]))
+        def cycles():
+            out: dict[str, dict[str, list[float]]] = {}
+            for label, begin, _end, wh in self.store.cycle_spans(start.timestamp()):
+                label = self._alias.get(label, label)
+                day = dt_util.as_local(dt_util.utc_from_timestamp(begin)).date().isoformat()
+                price = self.price_at(begin) if self.price_at else None
+                acc = out.setdefault(day, {}).setdefault(label, [0.0, 0.0])
+                acc[0] += wh / 1000.0
+                acc[1] += wh / 1000.0 * price / 100.0 if price is not None else 0.0
+            return out
+        estimated = await self.hass.async_add_executor_job(cycles)
+        have = await self.hass.async_add_executor_job(self.store.usage_days)
+        shown = self.appliances()
+        for day, total in totals.items():
+            if day in have or day == this_day:
+                continue
+            exact = measured.get(day, {})
+            rough = {n: v for n, v in estimated.get(day, {}).items() if n in shown and n not in exact}
+            room = max(0.0, total - sum(exact.values()))
+            scale = min(1.0, room / sum(v[0] for v in rough.values())) if rough and sum(v[0] for v in rough.values()) else 1.0
+            for n, v in exact.items():
+                rows.append((day, n, round(v, 2), None))
+            for n, (k, c) in rough.items():
+                rows.append((day, n, round(k * scale, 2), round(c * scale, 3) if c else None))
+            known = sum(exact.values()) + sum(v[0] for v in rough.values()) * scale
+            rows.append((day, "__total__", round(total, 2), None))
+            rows.append((day, "__base__", round(min(base.get(day, 0.0) * 24 / 1000.0, max(0.0, total - known)), 2), None))
+        if rows:
+            await self.hass.async_add_executor_job(self.store.add_usage, rows)
+        _LOGGER.info("Week and month views filled from history: %s days", len({r[0] for r in rows}))
 
     async def _async_counter_bases(self, midnight: datetime) -> None:
         """What each device's energy counter showed at midnight (from the hourly statistics)."""

@@ -30,6 +30,7 @@ TWIN_TOL = 0.15             # ... within 15 % of each other ...
 TWIN_HITS = 3               # ... for this many minutes measure the same load (a car and its charger)
 RUNNING_W = 30.0            # a metered device counts as running above this ...
 SETTLE_S = 300.0            # readings this soon after start-up are the starting level, not changes
+STANDBY_STEP_W = 25.0       # a standby level wanders a little; less than this (or 30 %) is not a change
 STANDBY_MAX_W = 100.0       # below this, a level that stays the same ...
 STANDBY_AFTER_S = 1800.0    # ... this long is standby
 RUNNING_SHARE = 0.3         # ... and above this share of its highest power (standby does not count)
@@ -118,7 +119,7 @@ class Meters:
         if not m.seen or ts - self._born < SETTLE_S:
             # the level it had when we started watching (devices report one by one after a restart)
             m.seen, m.ref = True, watts
-        elif abs(watts - m.ref) > max(10.0, 0.15 * m.ref):
+        elif abs(watts - m.ref) > max(STANDBY_STEP_W, 0.3 * m.ref):
             m.ref, m.ref_ts = watts, ts
 
     def han_sample(self, ts: float, p: list[float]) -> None:

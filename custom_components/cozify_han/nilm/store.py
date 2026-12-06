@@ -253,6 +253,16 @@ class Store:
         self.db.commit()
 
     @_locked
+    def usage_days(self) -> set[str]:
+        return {r["day"] for r in self.db.execute("SELECT DISTINCT day FROM usage")}
+
+    @_locked
+    def add_usage(self, rows: list[tuple[str, str, float, float | None]]) -> None:
+        """(day, name, kWh, cost) for days read from history; never replaces what is already there."""
+        self.db.executemany("INSERT OR IGNORE INTO usage VALUES (?,?,?,?)", rows)
+        self.db.commit()
+
+    @_locked
     def usage_since(self, day: str) -> dict[str, tuple[float, float]]:
         """name -> (kWh, cost) summed from a day (YYYY-MM-DD) on."""
         return {r["name"]: (r["kwh"] or 0.0, r["cost"] or 0.0) for r in self.db.execute(
