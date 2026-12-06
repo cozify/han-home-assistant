@@ -16,7 +16,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.event import async_call_later, async_track_state_change_event
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
@@ -85,6 +85,8 @@ VEHICLE_PLATFORMS = {"polestar", "polestar_api", "tesla_fleet", "teslemetry", "t
 SINGLE = {"sauna", "ev"}   # a recognised guess of these is not shown next to your own appliance of the same kind
 _SERIAL = re.compile(r",?\s*(SN|S/N|serial)\s*[:#]?\s*\w+$", re.I)
 EDIT_OPEN_S = 300       # the details of a picked appliance close after this long
+COOL_WORDS = re.compile(r"fridge|freezer|kyl|frys|jääkaappi|jaakaappi|pakastin", re.I)
+THERMAL_EVERY_S = 600   # how often the temperature series of fridges and freezers are read again
 CHOICES = 3             # one-tap names offered for an unknown event
 LIST_MIN_W = 300            # unknown events smaller than this are counted, not listed for naming
 NAME_SUFFIXES = (" charging power", " power", " effekt", " teho", " current power")
@@ -117,6 +119,7 @@ class NilmRuntime:
         library = Library.load_seed(hass.config.language)
         store.translate_labels(library.other_names)
         self.engine = NilmEngine(store, library=library, mask_pred=self._masked, model=model)
+        self.thermal: dict[str, dict] = {}          # appliances seen in their own temperature: name -> state
         self.series: dict[str, dict] = store.load_series()   # kind of run -> the temperature that follows it
         self._rejected: set[str] = set()
         self._apply_rejected()
@@ -430,6 +433,8 @@ class NilmRuntime:
             "subtracted_w": round(sum(m.watts for m in self.meters.subtracted())),
             "hints": hints,
             "unreliable": sorted(self.engine.unreliable),
+            "thermal": [{"name": n, "power_w": v["power_w"], "runs_today": v["runs_today"]}
+                        for n, v in self.thermal.items()],
             "series": [{"name": r["name"], "sensor": self._names.get(r["entity"], r["entity"]),
                         "direction": r["direction"], "share": r["share"], "runs": r["runs"]}
                        for r in self.series.values()],
@@ -465,9 +470,13 @@ class NilmRuntime:
             out.setdefault(sig.name, sig.category)
         for name, category in measured.items():
             out.setdefault(name, category)
+        for name in self.thermal:
+            out.setdefault(name, "cooling")
         for name, category in self._auto_names.items():
             if name in hidden or (category == "ev" and "ev" in measured.values()):
                 continue
+            if category == "cooling" and self.thermal:
+                continue            # the guess from the library is the fridge we see in its temperature
             out.setdefault(name, category)
         return out
 
@@ -475,9 +484,13 @@ class NilmRuntime:
         """named (by the user), measured (a device reports it) or recognised (automatic)."""
         if any(sig.source == "personal" and sig.name == name for sig in self.engine.library.sigs):
             return "named"
+        if name in self.thermal:
+            return "measured"
         return "measured" if name in self.metered_appliances() else "recognised"
 
     def power_now(self, name: str) -> float | None:
+        if name in self.thermal:
+            return self.thermal[name]["power_w"]
         m = self.metered_appliances().get(name)
         return round(m.watts) if m is not None else None
 
@@ -494,6 +507,8 @@ class NilmRuntime:
         counts too: an on-step that has lasted longer than the appliance ever runs is not it,
         and one that follows the appliance's last cycle closely needs less proof.
         """
+        if name in self.thermal:
+            return bool(self.thermal[name]["running"])
         m = self.metered_appliances().get(name)
         if m is not None:
             return self.meters.running(m)
@@ -530,6 +545,8 @@ class NilmRuntime:
 
     def energy_kwh(self, name: str) -> float:
         """Energy today: the device's own counter, else its power added up, else its cycles."""
+        if name in self.thermal:
+            return round(self.thermal[name]["kwh"], 3)
         kwh = self.energy_today.get(name, 0.0)
         m = self.metered_appliances().get(name)
         if m is None:
@@ -542,6 +559,8 @@ class NilmRuntime:
         return round(max(kwh, m.wh / 1000.0), 3)
 
     def cost_of(self, name: str) -> float | None:
+        if name in self.thermal:
+            return self.thermal[name]["cost"]
         cost = self.cost_today.get(name)
         m = self.metered_appliances().get(name)
         if m is not None and m.cost > (cost or 0.0):
@@ -562,7 +581,7 @@ class NilmRuntime:
         Measured devices are exact. Appliances known from their cycles are estimates (power times
         time), so they are scaled down when they add up to more than the meter has left for them.
         """
-        measured = self.metered_appliances()
+        measured = {*self.metered_appliances(), *self.thermal}
         rows = [{"name": n, "kwh": self.energy_kwh(n), "cost": self.cost_of(n), "measured": n in measured}
                 for n in self.appliances()]
         total = self.total_today() if self.total_today else None
@@ -930,6 +949,12 @@ class NilmRuntime:
         await self._async_peaks(ids)
         await self._async_counter_bases(start)
         try:
+            await self.async_refresh_thermal()
+            self._unsub.append(async_track_time_interval(
+                self.hass, self.async_refresh_thermal, timedelta(seconds=THERMAL_EVERY_S)))
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Fridges and freezers could not be read from their temperatures: %s", err)
+        try:
             await self.async_match_series()
         except Exception as err:  # noqa: BLE001 - a bonus; the rest works without it
             _LOGGER.warning("Temperature series could not be compared: %s", err)
@@ -939,6 +964,58 @@ class NilmRuntime:
             _LOGGER.warning("Past days could not be read from history: %s", err)
         await self.hass.async_add_executor_job(self.save_daily)
         if self.on_new_appliance:
+            self.on_new_appliance()
+        for ent in self.listeners:
+            ent.async_write_ha_state()
+
+    async def async_refresh_thermal(self, _now=None) -> None:
+        """Fridges and freezers from their own temperature: when they run, and what they draw.
+
+        The temperature falls while the compressor runs. The power is what the house draws more
+        during those runs than just before them (the median over three days), so the appliance
+        is found even when its 100 W step drowns among the other steps.
+        """
+        sensors = {eid: self._names.get(eid, eid) for eid, kind in self._kind.items()
+                   if kind == "temperature" and COOL_WORDS.search(self._names.get(eid, eid))}
+        power_id = er.async_get(self.hass).async_get_entity_id("sensor", DOMAIN, f"{self.entry.entry_id}_pi_0")
+        if not sensors or not power_id or "recorder" not in self.hass.config.components:
+            return
+        from homeassistant.components.recorder import get_instance
+        from homeassistant.components.recorder.statistics import statistics_during_period
+
+        since = dt_util.utcnow() - timedelta(days=3)
+        try:
+            got = await get_instance(self.hass).async_add_executor_job(partial(
+                statistics_during_period, self.hass, since, None, {power_id, *sensors}, "5minute", None, {"mean"}))
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("No statistics for the temperature series: %s", err)
+            return
+        rows = lambda eid: [(float(r["start"]), float(r["mean"])) for r in (got or {}).get(eid, [])  # noqa: E731
+                            if r.get("mean") is not None]
+        state = self.hass.states.get(power_id)
+        scale = 1000.0 if str((state.attributes.get("unit_of_measurement") if state else "W") or "W").lower() == "kw" else 1.0
+        power = [(t, v * scale) for t, v in rows(power_id)]
+        midnight, now = dt_util.start_of_local_day().timestamp(), dt_util.utcnow().timestamp()
+        found: dict[str, dict] = {}
+        for eid, name in sensors.items():
+            temps = rows(eid)
+            runs = series_mod.cooling_runs(temps)
+            watts = series_mod.run_power(power, runs)
+            if watts is None or name in self._rejected or name in found:
+                continue
+            kwh = cost = 0.0
+            for s, e in runs:
+                hours = max(0.0, min(e, now) - max(s, midnight)) / 3600.0
+                price = self.price_at(max(s, midnight)) if self.price_at and hours else None
+                kwh += watts * hours / 1000.0
+                cost += watts * hours / 1000.0 * price / 100.0 if price is not None else 0.0
+            last = temps[-1][0] if temps else 0.0
+            found[name] = {"entity": eid, "power_w": round(watts), "kwh": kwh, "cost": round(cost, 3) if cost else None,
+                           "running": bool(runs) and runs[-1][1] >= last and now - last < 900,
+                           "runs_today": sum(1 for s, e in runs if e > midnight)}
+        changed = set(found) != set(self.thermal)
+        self.thermal = found
+        if changed and self.on_new_appliance:
             self.on_new_appliance()
         for ent in self.listeners:
             ent.async_write_ha_state()

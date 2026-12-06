@@ -56,3 +56,18 @@ async def test_matched_series_names_the_runs_and_new_ones(hass, mock_han, tmp_pa
     assert "Kylskåpet" in rt.appliances() and rt.source("Kylskåpet") == "recognised"
     assert rt._namer(Cycle(time.time(), None, [0, 118.0, 0], [0, 40.0, 0], 1.0)) == "Kylskåpet"   # the next run too
     assert rt.store.load_series()
+
+
+def test_fridge_is_found_in_its_own_temperature_and_power():
+    """1.16.1: the compressor's 100 W step drowns in the house, but the temperature shows the runs."""
+    runs, temps = _fridge(days=1)
+    found = series.cooling_runs(temps)
+    assert abs(len(found) - len(runs)) <= 2
+    rnd = random.Random(3)
+    on = lambda t: any(s <= t < e for s, e in runs)        # noqa: E731
+    power = [(t, 400 + rnd.uniform(-60, 60) + (110 if on(t) else 0) + (2000 if rnd.random() < 0.03 else 0))
+             for t in range(0, 86400, 300)]
+    watts = series.run_power(power, found)
+    assert watts is not None and 70 < watts < 150
+    flat = [(t, 400 + rnd.uniform(-60, 60)) for t in range(0, 86400, 300)]   # a sensor in another building
+    assert series.run_power(flat, found) is None
