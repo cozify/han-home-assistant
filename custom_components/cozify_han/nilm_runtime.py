@@ -119,6 +119,7 @@ class NilmRuntime:
         library = Library.load_seed(hass.config.language)
         store.translate_labels(library.other_names)
         self.engine = NilmEngine(store, library=library, mask_pred=self._masked, model=model)
+        self.patterns: dict[str, dict] = {}
         self.thermal_note = "not run yet"
         self.thermal: dict[str, dict] = {}          # appliances seen in their own temperature: name -> state
         self.series: dict[str, dict] = store.load_series()   # kind of run -> the temperature that follows it
@@ -380,6 +381,7 @@ class NilmRuntime:
         self._alias = {n: own[k] for n, c in names.items()
                        for k in [guess_category(n) if guess_category(n) in SINGLE else c] if k in own and own[k] != n}
         self._auto_names = {n: c for n, c in names.items() if n not in self._alias}
+        self.refresh_patterns()
         kinds: dict[str, int] = {}
         for k in self._kind.values():
             kinds[k] = kinds.get(k, 0) + 1
@@ -569,6 +571,42 @@ class NilmRuntime:
             cost = round(m.cost, 3)
         return cost
 
+    @staticmethod
+    def _hour_of(ts: float) -> int:
+        return dt_util.as_local(dt_util.utc_from_timestamp(ts)).hour
+
+    def refresh_patterns(self) -> None:
+        """Executor: how each appliance known from its cycles is used (the last 14 days)."""
+        by: dict[str, list] = {}
+        for r in self.store.named_cycles(_now() - 14 * 86400):
+            by.setdefault(self._alias.get(r["label"], r["label"]), []).append(r)
+        out: dict[str, dict] = {}
+        for name, rows in by.items():
+            runs: list[list[float]] = []
+            hold = self._hold(name)
+            for r in rows:                      # the steps of one program are one run
+                if runs and r["start"] - runs[-1][1] <= hold:
+                    runs[-1][1] = max(runs[-1][1], r["end"])
+                else:
+                    runs.append([r["start"], r["end"]])
+            powers = [abs(r["dp1"]) + abs(r["dp2"]) + abs(r["dp3"]) for r in rows]
+            got = series_mod.usage_pattern([(a, b) for a, b in runs], self._hour_of, powers)
+            if not got:
+                continue
+            top = [max(abs(r["dp1"]), abs(r["dp2"]), abs(r["dp3"])) for r in rows]
+            phases = [sum(1 for k in ("dp1", "dp2", "dp3") if t and abs(r[k]) >= 0.25 * t) for r, t in zip(rows, top)]
+            rise = sorted(r["rise"] or 0.0 for r in rows)[len(rows) // 2]
+            reactive = sorted((abs(r["dq1"] or 0) + abs(r["dq2"] or 0) + abs(r["dq3"] or 0)) / max(p, 1.0)
+                              for r, p in zip(rows, powers))[len(rows) // 2]
+            got.update(phases=max(set(phases), key=phases.count), instant=rise <= 10.0, resistive=reactive < 0.1)
+            out[name] = got
+        self.patterns = out
+
+    def pattern_of(self, name: str) -> dict | None:
+        if name in self.thermal:
+            return self.thermal[name].get("pattern")
+        return self.patterns.get(name)
+
     def base_today(self) -> tuple[float | None, float]:
         """(what is always on in W, its kWh so far today)."""
         w = self.meters.base_w
@@ -673,7 +711,7 @@ class NilmRuntime:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_appliance")
         if not new:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="enter_name")
-        if old in self.metered_appliances():
+        if old in self.metered_appliances() or old in self.thermal:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="measured_name")
         def work():
             if self.source(old) == "recognised":
@@ -686,8 +724,10 @@ class NilmRuntime:
 
     async def async_forget(self, name: str) -> None:
         """Remove an appliance; its events are asked about again and the name is not guessed any more."""
-        if name not in self.appliances() or name in self.metered_appliances():
+        if name not in self.appliances():
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_appliance")
+        if name in self.metered_appliances() or name in self.thermal:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="measured_name")
         def work():
             self.store.forget_label(name)
             self.store.rebuild_personal()
@@ -699,8 +739,10 @@ class NilmRuntime:
 
     async def async_confirm(self, name: str) -> None:
         """A recognised guess is right: make it one of your own appliances."""
-        if self.source(name) != "recognised":
+        if name not in self.appliances():
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_appliance")
+        if self.source(name) != "recognised":
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="nothing_to_confirm")
         category = self.appliances().get(name) or guess_category(name)
         def work():
             for cid in self.store.confirm_label(name):
@@ -1019,6 +1061,7 @@ class NilmRuntime:
                 cost += watts * hours / 1000.0 * price / 100.0 if price is not None else 0.0
             last = temps[-1][0] if temps else 0.0
             found[name] = {"entity": eid, "power_w": round(watts), "kwh": kwh, "cost": round(cost, 3) if cost else None,
+                           "pattern": series_mod.usage_pattern(runs, self._hour_of, [watts] * len(runs)),
                            "running": bool(runs) and runs[-1][1] >= last and now - last < 900,
                            "runs_today": sum(1 for s, e in runs if e > midnight)}
         self.thermal_note = "; ".join(notes)

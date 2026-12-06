@@ -147,3 +147,38 @@ def run_power(power: list[tuple[float, float]], runs: list[tuple[float, float]],
     if len(diffs) < MIN_PHASES or share < 0.6 or not POWER_RANGE_W[0] <= median <= POWER_RANGE_W[1]:
         return None
     return median
+
+
+# --- how an appliance is used: the pattern a person recognises it by ------------------------
+
+def _median(values: list[float]) -> float | None:
+    values = sorted(values)
+    return values[len(values) // 2] if values else None
+
+
+def usage_pattern(runs: list[tuple[float, float]], hour_of, powers: list[float] | None = None) -> dict | None:
+    """Runs (start, end) -> how often, how long, how regularly and when in the day the appliance runs.
+
+    hour_of(ts) gives the local hour. Returns None for fewer than two runs.
+    """
+    if len(runs) < 2:
+        return None
+    runs = sorted(runs)
+    days = max(1.0, (runs[-1][1] - runs[0][0]) / 86400.0)
+    gaps = [b[0] - a[0] for a, b in zip(runs, runs[1:])]
+    gap = _median(gaps)
+    # regular when most gaps are close to the typical one (a thermostat or compressor)
+    regular = len(gaps) >= 5 and sum(1 for g in gaps if 0.5 * gap <= g <= 1.6 * gap) / len(gaps) >= 0.6
+    parts = {"night": 0, "morning": 0, "day": 0, "evening": 0}
+    for s, _e in runs:
+        h = hour_of(s)
+        parts["night" if h < 6 else "morning" if h < 10 else "day" if h < 17 else "evening" if h < 23 else "night"] += 1
+    part, count = max(parts.items(), key=lambda x: x[1])
+    return {
+        "runs": len(runs), "per_day": round(len(runs) / days, 1),
+        "minutes": round((_median([e - s for s, e in runs]) or 0.0) / 60.0, 1),
+        "power_w": round(_median(powers)) if powers else None,
+        "every_min": round(gap / 60.0) if regular else None,
+        "part": part if count / len(runs) >= 0.5 and not regular else None,
+        "last": [round(s) for s, _e in runs[-3:]],
+    }

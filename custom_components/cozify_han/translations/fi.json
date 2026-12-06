@@ -211,7 +211,10 @@
       "message": "Valitse ensin laite."
     },
     "measured_name": {
-      "message": "Omaa tehoaan mittaava laite saa nimensä Home Assistantin laitteelta. Nimeä laite siellä uudelleen."
+      "message": "Mitattava laite saa nimensä Home Assistantin laitteelta tai anturilta, eikä sitä voi poistaa tässä. Nimeä laite siellä uudelleen tai jätä sen huone pois kohdassa Talo ja huoneet."
+    },
+    "nothing_to_confirm": {
+      "message": "Tämä laite on jo vahvistettu: olet nimennyt sen tai laite mittaa sen itse. Vain ?-merkitty arvaus tarvitsee vahvistuksen."
     }
   },
   "issues": {

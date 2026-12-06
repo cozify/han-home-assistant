@@ -273,6 +273,13 @@ class Store:
     def load_series(self) -> dict[str, dict]:
         return {r["bucket"]: dict(r) for r in self.db.execute("SELECT * FROM series")}
 
+    @_locked
+    def named_cycles(self, since: float) -> list[sqlite3.Row]:
+        """The named cycles since a time with their shape, oldest first (for describing how an appliance is used)."""
+        return self.db.execute(
+            "SELECT label, start, end, dp1, dp2, dp3, dq1, dq2, dq3, rise FROM cycles WHERE label IS NOT NULL"
+            " AND status IN ('auto','labelled') AND end IS NOT NULL AND start>=? ORDER BY start", (since,)).fetchall()
+
     # --- consumption per day (week and month views) ---------------------------
     @_locked
     def save_usage(self, day: str, rows: list[tuple[str, float, float | None]]) -> None:

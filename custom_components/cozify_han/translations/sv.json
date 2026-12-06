@@ -211,7 +211,10 @@
       "message": "Välj en apparat först."
     },
     "measured_name": {
-      "message": "En enhet som mäter sin egen effekt får sitt namn från enheten i Home Assistant. Byt namn på enheten där."
+      "message": "En enhet som mäts får sitt namn från enheten eller sensorn i Home Assistant och kan inte tas bort här. Byt namn på enheten där, eller lämna dess rum utanför under Hus och rum."
+    },
+    "nothing_to_confirm": {
+      "message": "Den här apparaten är redan bekräftad: den är namngiven av dig eller mäts av en enhet. Bara en gissning märkt med ? behöver bekräftas."
     }
   },
   "issues": {

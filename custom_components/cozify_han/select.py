@@ -77,7 +77,8 @@ class EditSelect(NamingEntity, SelectEntity):
         return {
             "source": rt.source(name), "category": rt.appliances().get(name), "running": rt.running(name),
             "power_w": rt.power_now(name) if rt.power_now(name) is not None else last.get("power_w"),
-            "measured": name in rt.metered_appliances(),
+            "measured": name in rt.metered_appliances() or name in rt.thermal,
+            "pattern": rt.pattern_of(name),
             "today_kwh": rt.energy_kwh(name), "today_cost": rt.cost_of(name),
             "runs_today": run.get("count", 0), "last_run_start": run.get("start") or last.get("start"),
             "last_run_end": run.get("end") or last.get("end"),
