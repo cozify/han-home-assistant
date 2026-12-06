@@ -64,4 +64,4 @@ def test_upgrade_rebuilds_averaged_signature(tmp_path):
     rows = upgraded.db.execute("SELECT power_w, category FROM personal ORDER BY power_w").fetchall()
     assert [round(r["power_w"]) for r in rows] == [2320, 4540, 6870]
     assert {r["category"] for r in rows} == {"heating"}
-    assert upgraded.db.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert upgraded.db.execute("PRAGMA user_version").fetchone()[0] == 3

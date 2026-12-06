@@ -292,11 +292,13 @@ async def async_setup_entry(hass, entry, async_add_entities):
     if rt is not None:
         rt.price_at = price.price_at     # cost per appliance
         rt.currency = lambda: price.currency
+        rt.total_today = lambda: price.day.energy if price.day.key else None
         await hass.async_add_executor_job(rt.refresh_energy)
         nilm_sensors = [
             NilmUnknownSensor(coordinator, entry, rt, device_info_init),
             NilmLastSensor(coordinator, entry, rt, device_info_init),
             NilmActiveSensor(coordinator, entry, rt, device_info_init),
+            NilmTodaySensor(coordinator, entry, rt, device_info_init),
             NilmStatusSensor(coordinator, entry, rt, device_info_init),
         ]
         rt.listeners.extend(nilm_sensors)
@@ -721,6 +723,30 @@ class NilmActiveSensor(_NilmBase):
             {"name": (sig.name if sig and sc >= 0.4 else "unknown"), "power_w": round(abs(ev.total)),
              "since": ev.ts, "confidence": round(sc, 2)}
             for ev, sig, sc in self._est()]}
+
+
+class NilmTodaySensor(_NilmBase):
+    """Electricity used today, split into the appliances it went to and the rest."""
+
+    _unrecorded_attributes = frozenset({"appliances"})
+
+    def __init__(self, coordinator, entry, runtime, device_info_data):
+        super().__init__(coordinator, entry, runtime, device_info_data)
+        self._attr_name = "Cozify HAN Consumption Today"
+        self._attr_unique_id = f"{entry.entry_id}_nilm_today"
+        self._attr_icon = "mdi:chart-sankey"
+        self._attr_native_unit_of_measurement = "kWh"
+        self._attr_suggested_display_precision = 1
+
+    @property
+    def native_value(self):
+        return self._rt.today()["total_kwh"]
+
+    @property
+    def extra_state_attributes(self):
+        today = self._rt.today()
+        return {"known_kwh": today["known_kwh"], "unknown_kwh": today["unknown_kwh"],
+                "appliances": today["appliances"], "currency": self._rt.currency() if self._rt.currency else None}
 
 
 class NilmStatusSensor(_NilmBase):
