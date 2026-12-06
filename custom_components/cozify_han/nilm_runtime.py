@@ -124,6 +124,8 @@ class NilmRuntime:
         self.meters.price_at = lambda ts: self.price_at(ts) if self.price_at else None
         self._meter_sums = store.load_meters()
         self._daily = store.load_daily(dt_util.now().date().isoformat())   # metered energy so far today
+        self._counters: dict[str, str] = {}         # power sensor -> the same device's energy counter
+        self._counter_base: dict[str, float] = {}   # its reading (kWh) at midnight
         self._peaks = store.load_peaks()            # highest power each measured device has shown
         base = self._daily.pop("__base__", None)
         if base:
@@ -218,6 +220,16 @@ class NilmRuntime:
         ents, devs, areas = er.async_get(self.hass), dr.async_get(self.hass), ar.async_get(self.hass)
         picked: list[str] = []
         climate_devices = {x.device_id for x in ents.entities.values() if x.domain == "climate" and x.device_id}
+        # A device's own energy counter is more exact than adding up its power readings.
+        energy_of: dict[str, str] = {}
+        for x in ents.entities.values():
+            if x.domain != "sensor" or not x.device_id or x.disabled_by:
+                continue
+            if (x.device_class or x.original_device_class) != "energy":
+                continue
+            st = self.hass.states.get(x.entity_id)
+            if st is not None and st.attributes.get("state_class") == "total_increasing":
+                energy_of.setdefault(x.device_id, x.entity_id)
         for e in list(ents.entities.values()):
             if len(picked) >= MAX_AUTO_ENTITIES:
                 break
@@ -272,6 +284,11 @@ class NilmRuntime:
                 if e.entity_id in self._daily:
                     m.wh, m.cost = self._daily.pop(e.entity_id)
                 m.peak = max(m.peak, self._peaks.get(e.entity_id, 0.0))
+                if state is not None and (self._watts(state) or 0.0) > 0:
+                    m.ref = self._watts(state) or 0.0       # steady since before we started watching
+                counter = energy_of.get(e.device_id) if e.device_id else None
+                if counter:
+                    self._counters[e.entity_id] = counter
                 if state is not None:
                     m.watts = self._watts(state) or 0.0
                     m.peak = max(m.peak, m.watts)
@@ -489,11 +506,26 @@ class NilmRuntime:
                 if self.meters.match(ev.ts, abs(ev.total), LATE_WINDOW_S) is None
                 and not (abs(ev.total) >= 1000 and self.meters.charger_busy(ev.ts))]
 
+    def _counter_kwh(self, eid: str) -> float | None:
+        state = self.hass.states.get(eid)
+        value = to_float(state.state) if state is not None else None
+        if value is None:
+            return None
+        unit = str(state.attributes.get("unit_of_measurement") or "kWh").lower()
+        return value / 1000.0 if unit == "wh" else value * 1000.0 if unit == "mwh" else value
+
     def energy_kwh(self, name: str) -> float:
-        """Energy today: from the device's own readings when it has them, else from its cycles."""
+        """Energy today: the device's own counter, else its power added up, else its cycles."""
         kwh = self.energy_today.get(name, 0.0)
         m = self.metered_appliances().get(name)
-        return round(max(kwh, m.wh / 1000.0), 3) if m is not None else kwh
+        if m is None:
+            return kwh
+        counter = self._counters.get(m.entity_id)
+        base = self._counter_base.get(m.entity_id)
+        now = self._counter_kwh(counter) if counter and base is not None else None
+        if now is not None and now >= base:
+            return round(now - base, 3)
+        return round(max(kwh, m.wh / 1000.0), 3)
 
     def cost_of(self, name: str) -> float | None:
         cost = self.cost_today.get(name)
@@ -594,6 +626,8 @@ class NilmRuntime:
         today = dt_util.now().date().isoformat()
         if self._energy_day is not None and self._energy_day != today:
             self.meters.reset_energy()
+            self._counter_base = {eid: v for eid, c in self._counters.items()
+                                  if (v := self._counter_kwh(c)) is not None}
         self._energy_day = today
 
     # --- correcting what the dashboard shows --------------------------------
@@ -870,11 +904,36 @@ class NilmRuntime:
             done += 1
         _LOGGER.info("Today's energy of %s measured devices read from history", done)
         await self._async_peaks(ids)
+        await self._async_counter_bases(start)
         await self.hass.async_add_executor_job(self.save_daily)
         if self.on_new_appliance:
             self.on_new_appliance()
         for ent in self.listeners:
             ent.async_write_ha_state()
+
+    async def _async_counter_bases(self, midnight: datetime) -> None:
+        """What each device's energy counter showed at midnight (from the hourly statistics)."""
+        counters = set(self._counters.values())
+        if not counters:
+            return
+        try:
+            from homeassistant.components.recorder import get_instance
+            from homeassistant.components.recorder.statistics import statistics_during_period
+
+            got = await get_instance(self.hass).async_add_executor_job(partial(
+                statistics_during_period, self.hass, midnight - timedelta(hours=1), midnight + timedelta(hours=1),
+                counters, "hour", None, {"state"}))
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("No statistics for the energy counters: %s", err)
+            return
+        for eid, counter in self._counters.items():
+            rows = (got or {}).get(counter) or []
+            state = self.hass.states.get(counter)
+            if not rows or rows[0].get("state") is None or state is None:
+                continue
+            unit = str(state.attributes.get("unit_of_measurement") or "kWh").lower()
+            value = float(rows[0]["state"])            # the hour that ended at midnight
+            self._counter_base[eid] = value / 1000.0 if unit == "wh" else value * 1000.0 if unit == "mwh" else value
 
     async def _async_peaks(self, ids: list[str]) -> None:
         """The highest power of each measured device in the last two weeks (from the statistics),
@@ -898,8 +957,7 @@ class NilmRuntime:
             top = max((r.get("max") or 0.0) for r in rows)
             m.peak = max(m.peak, top * 1000.0 if unit == "kw" else top)
         # Sensors without statistics (some plugs): their highest value in the last three days of history.
-        missing = [eid for eid in ids if not (got or {}).get(eid) and eid not in self._peaks
-                   and 0 < self.meters.meters[eid].watts][:10]
+        missing = [eid for eid in ids if not (got or {}).get(eid) and 0 < self.meters.meters[eid].watts][:10]
         if not missing:
             return
         try:
