@@ -160,3 +160,51 @@ async def test_a_small_appliance_has_its_week_even_when_the_table_shows_ten(hass
     got = rt.periods()
     assert len(got["week"]["appliances"]) == 10 and "Fridge" not in [r["name"] for r in got["week"]["appliances"]]
     assert rt.period_rows["week"]["Fridge"]["kwh"] == 0.6 and rt.period_rows["month"]["Fridge"]["cost"] == 0.05
+
+
+async def test_reminder_until_answered_and_a_test_device_is_not_a_house(hass, mock_han, tmp_path):
+    from homeassistant.helpers import issue_registry as ir
+    from custom_components.cozify_han.dashboard import meters
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    issues = ir.async_get(hass)
+    assert issues.async_get_issue(DOMAIN, f"household_{entry.entry_id}") is not None
+    hass.config_entries.async_update_entry(entry, options={
+        **entry.options, household.HEATING: "district", household.HAVE: ["sauna"], "test_device": True})
+    await hass.async_block_till_done()
+    assert issues.async_get_issue(DOMAIN, f"household_{entry.entry_id}") is None
+    assert meters(hass)[0]["test"] is True
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    flow = await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "house"})
+    assert "test_device" in [str(k) for k in flow["data_schema"].schema]
+
+
+async def test_a_plug_that_switches_with_a_named_appliance_is_asked_about_and_its_events_follow_a_rename(
+        hass, mock_han, tmp_path):
+    from homeassistant.helpers import issue_registry as ir
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt.engine.label(rt.store.add_cycle(Cycle(1000.0, 1050.0, [0.0, 1490.0, 0.0], [0.0, 0.0, 0.0], 0.0)),
+                    "Jura E8 kaffemaskin", "kitchen")
+    rt.meters.add("sensor.plug_power", "Kaffemaskinen")
+    plug = rt.meters.meters["sensor.plug_power"]
+    plug.peak = 1450.0
+    now = time.time()
+    for i in range(2):
+        t = now - 600 + i * 120
+        rt.meters.set_value("sensor.plug_power", t - 5, 0.0)
+        rt.meters.set_value("sensor.plug_power", t + 5, 1440.0)
+        assert rt._namer(Cycle(t, t + 20, [0.0, 1440.0, 0.0], [0.0, 0.0, 0.0], 0.0)) == "Kaffemaskinen"
+    await hass.async_block_till_done()
+    key = f"same_{entry.entry_id}_kaffemaskinen"
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, key)
+    assert issue is not None and issue.translation_placeholders == {
+        "device": "Kaffemaskinen", "appliance": "Jura E8 kaffemaskin"}
+    old = rt.store.add_cycle(Cycle(now - 60, now - 40, [0.0, 1465.0, 0.0]), None, 1.0, "Kaffemaskinen", "metered", "auto")
+    rt.store.add_usage([("2026-12-05", "Kaffemaskinen", 0.2, 0.01), ("2026-12-05", "Jura E8 kaffemaskin", 0.1, None)])
+    await rt.async_rename("Kaffemaskinen", "Jura E8 kaffemaskin")
+    await hass.async_block_till_done()
+    assert rt.store.get_cycle(old)[1]["label"] == "Jura E8 kaffemaskin"
+    assert round(rt.store.usage_since("2026-12-05")["Jura E8 kaffemaskin"][0], 2) == 0.3
+    assert ir.async_get(hass).async_get_issue(DOMAIN, key) is None

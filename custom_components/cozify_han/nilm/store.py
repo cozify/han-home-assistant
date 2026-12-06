@@ -268,6 +268,28 @@ class Store:
         self.db.commit()
 
     @_locked
+    def reset_gone_meters(self, names: set[str]) -> int:
+        """Events named after a measured device that no longer exists under that name are decided again."""
+        gone = [r["label"] for r in self.db.execute(
+            "SELECT DISTINCT label FROM cycles WHERE label_src='metered'") if r["label"] not in names]
+        for label in gone:
+            self.db.execute("UPDATE cycles SET label=NULL, label_src=NULL, score=NULL, status='new'"
+                            " WHERE label_src='metered' AND label=?", (label,))
+        self.db.commit()
+        return len(gone)
+
+    @_locked
+    def relabel(self, old: str, new: str) -> None:
+        """A measured device got another name: its earlier events and days follow it."""
+        self.db.execute("UPDATE cycles SET label=? WHERE label=?", (new, old))
+        for r in self.db.execute("SELECT day, kwh, cost FROM usage WHERE name=?", (old,)).fetchall():
+            self.db.execute("INSERT INTO usage VALUES (?,?,?,?) ON CONFLICT(day, name) DO UPDATE SET"
+                            " kwh = kwh + excluded.kwh, cost = COALESCE(cost, 0) + COALESCE(excluded.cost, 0)",
+                            (r["day"], new, r["kwh"], r["cost"]))
+        self.db.execute("DELETE FROM usage WHERE name=?", (old,))
+        self.db.commit()
+
+    @_locked
     def rejected(self) -> set[str]:
         return {r["name"] for r in self.db.execute("SELECT name FROM rejected")}
 

@@ -120,7 +120,8 @@
         "description": "Anna paikalle nimi (Koti, Mökki) ja valitse huoneet, jotka tämä mittari mittaa. Sijoita jokainen laite huoneeseen Home Assistantissa ja anna jokaiselle rakennukselle omat huoneensa, niin integraatio yhdistää kulutuksen oikeaan taloon itse. Huone kuuluu vain yhdelle mittarille. Jätä lista tyhjäksi, jos kaikki huoneet kuuluvat tähän.",
         "data": {
           "house_name": "Paikan nimi",
-          "appliance_areas": "Tämän mittarin mittaamat huoneet"
+          "appliance_areas": "Tämän mittarin mittaamat huoneet",
+          "test_device": "Testilaite: älä näytä talona"
         }
       },
       "household": {
@@ -230,6 +231,14 @@
     "unassigned_areas": {
       "title": "Huoneita ei ole liitetty mihinkään Cozify HANiin",
       "description": "Näissä huoneissa on laitteita, mutta ne eivät kuulu millekään Cozify HANille: {rooms}. Avaa oikean mittarin Määritä → Talo ja huoneet ja valitse ne, niin kulutus lasketaan oikeaan taloon."
+    },
+    "household_unanswered": {
+      "title": "Kerro Cozify HANille, mitä kohteessa {house} on",
+      "description": "Laitteiden oppiminen kohteessa {house} arvaa paremmin, kun se tietää, miten koti lämmitetään ja mitä isoja laitteita siellä on. Avaa integraation Määritä → Kotitalous ja vastaa kahteen kysymykseen. Rastittamatta jätettyä ei koskaan arvata."
+    },
+    "same_appliance": {
+      "title": "Onko {device} sama kuin {appliance}?",
+      "description": "Mitattu laite {device} kytkeytyy samaan aikaan ja samalla teholla kuin {appliance}. Jos se on pistorasia tämän laitteen edessä: avaa Cozify HAN -kojelaudan laitesivu, valitse {device}, kirjoita uudeksi nimeksi {appliance} ja paina Nimeä uudelleen. Niistä tulee yksi, tarkasti mitattu. Jos ne ovat eri asioita, ohita tämä."
     }
   },
   "selector": {

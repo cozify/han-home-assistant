@@ -12,6 +12,7 @@ from functools import partial
 import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
@@ -91,6 +92,7 @@ VEHICLE_PLATFORMS = {"polestar", "polestar_api", "tesla_fleet", "teslemetry", "t
                      "renault", "nissan_leaf", "volvo", "volvooncall", "ford", "fordpass", "toyota", "jlrincontrol",
                      "smart", "byd", "mg_saic", "porsche", "zeekr"}
 SAUNA_WORDS = re.compile(r"sauna|bastu|kiuas", re.I)
+SAME_HITS = 2           # a plug and a named appliance switching together this often: ask if they are one
 SAUNA_WARM_C = 40.0     # a sauna heater that pulses is in a warm sauna (a sensor low on the wall shows 50)
 SAUNA_RISE_C = 1.5      # or in one getting warmer (in the last 15 minutes)
 SINGLE = {"sauna", "ev"}   # a recognised guess of these is not shown next to your own appliance of the same kind
@@ -168,6 +170,7 @@ class NilmRuntime:
         self.engine.namer = self._namer
         self._meter_names: dict[str, str] = store.meter_names()
         self.period_rows: dict[str, dict] = {}
+        self._same: dict[tuple[str, str], int] = {}
         self._ready = False
         self.engine.judge = self._judge
         self.engine.library.skip = household.absent_seeds(entry.options)
@@ -212,9 +215,23 @@ class NilmRuntime:
         """A device that measures the same step, else the temperature series this kind of run belongs to."""
         name = self.meters.match(cyc.start, cyc.total_w)
         if name:
+            # A plug that switches together with an appliance you named is probably in front of it.
+            mine = self.engine.library.same_load(cyc)
+            if mine is not None and mine[0].name != name and name in self.metered_appliances() \
+                    and not self.metered_appliances()[name].role:
+                pair = (name, mine[0].name)
+                self._same[pair] = self._same.get(pair, 0) + 1
+                if self._same[pair] == SAME_HITS:
+                    self.hass.loop.call_soon_threadsafe(self._ask_same, *pair)
             return name
         rule = self.series.get(cycle_bucket(cyc.n_phases, cyc.total_w))
         return rule["name"] if rule and rule["name"] not in self._rejected else None
+
+    @callback
+    def _ask_same(self, device: str, appliance: str) -> None:
+        ir.async_create_issue(self.hass, DOMAIN, f"same_{self.entry.entry_id}_{slugify(device)}", is_fixable=False,
+                              severity=ir.IssueSeverity.WARNING, translation_key="same_appliance",
+                              translation_placeholders={"device": device, "appliance": appliance})
 
     def _sauna_hot(self, cyc) -> bool | None:
         """Whether the sauna is warm or warming as the cycle ends (None: no sauna temperature, or an old cycle)."""
@@ -807,6 +824,8 @@ class NilmRuntime:
                 m.name = new
                 self._names[m.entity_id] = new
             await self.hass.async_add_executor_job(self.store.name_meters, [m.entity_id for m in mine], new)
+            await self.hass.async_add_executor_job(self.store.relabel, old, new)
+            ir.async_delete_issue(self.hass, DOMAIN, f"same_{self.entry.entry_id}_{slugify(old)}")
             await self.async_appliances_changed()
             return
         def work():
@@ -1124,6 +1143,10 @@ class NilmRuntime:
         except Exception as err:  # noqa: BLE001 - past days are a bonus; today still counts live
             _LOGGER.warning("Past days could not be read from history: %s", err)
         await self.hass.async_add_executor_job(self.save_daily)
+        def gone() -> None:
+            if self.store.reset_gone_meters({m.name for m in self.meters.meters.values()}):
+                self.engine.reclassify()
+        await self.hass.async_add_executor_job(gone)
         try:
             await self._async_mask_charged()
         except Exception as err:  # noqa: BLE001 - a bonus
