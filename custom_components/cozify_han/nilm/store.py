@@ -157,6 +157,12 @@ class Store:
         self.db.commit()
 
     @_locked
+    def mask(self, cid: int, name: str) -> None:
+        """A measured device was drawing this: it is that device's, not an event to ask about."""
+        self.db.execute("UPDATE cycles SET label=?, label_src='mask', status='masked' WHERE id=?", (name, cid))
+        self.db.commit()
+
+    @_locked
     def ignore(self, cid: int) -> None:
         self.db.execute("UPDATE cycles SET status='ignored' WHERE id=?", (cid,))
         self.db.commit()

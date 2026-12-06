@@ -48,7 +48,7 @@ The biggest update since the first release. Readings now arrive as a live stream
 
 ### Quality
 
-- 138 automated tests (pytest-homeassistant-custom-component) run on every change on GitHub, together with hassfest and the HACS validation, including a check that every entity from 1.0.14 keeps its unique id, entity id and name.
+- 141 automated tests (pytest-homeassistant-custom-component) run on every change on GitHub, together with hassfest and the HACS validation, including a check that every entity from 1.0.14 keeps its unique id, entity id and name.
 - In daily use on a real installation (firmware 1.0.1.17) since November 2026.
 
 <details>

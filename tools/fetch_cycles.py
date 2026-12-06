@@ -4,7 +4,7 @@
     HA_URL=https://ha.example.org HA_TOKEN=... python3 tools/fetch_cycles.py [folder] [--days N]
 
 Calls the service cozify_han.export_cycles over the REST API, in parts, and writes
-cycles-YYYY-MM-DD.csv (and household-YYYY-MM-DD.json: the heating, the appliances the home
+cycles-YYYY-MM-DD.csv, runs-YYYY-MM-DD.csv (one row per use) (and household-YYYY-MM-DD.json: the heating, the appliances the home
 has and the measured devices) to the folder (default: the current one). The token is a
 long-lived access token from your Home Assistant profile. It is read from the environment
 only: never write it into a file in this repository. Needs Python 3.9 or newer, nothing else.
@@ -51,6 +51,11 @@ def main(argv: list[str]) -> None:
         w = csv.writer(fh)
         w.writerow(first["columns"])
         w.writerows(rows)
+    if first.get("runs") is not None:        # one row per use of a named appliance (its pulses grouped)
+        with open(folder / f"runs-{day}.csv", "w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh)
+            w.writerow(first["run_columns"])
+            w.writerows(first["runs"])
     about = {k: first[k] for k in ("household", "measured") if k in first}
     (folder / f"household-{day}.json").write_text(json.dumps(about, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"{len(rows)} cycles written to {folder / f'cycles-{day}.csv'}")

@@ -132,3 +132,31 @@ def test_upgrade_decides_big_automatic_names_again(tmp_path):
     label = lambda cid: store.get_cycle(cid)[1]["label"]     # noqa: E731
     assert label(wrong) == "Bastun" and label(small) == "Vattenkokare" and label(meter) is None
     assert not Store(":memory:").rejudge                     # a new installation has nothing to decide again
+
+
+async def test_export_groups_the_pulses_of_one_use_into_a_run(hass, mock_han, tmp_path):
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    t0 = time.time() - 3600
+    for start, seconds in ((0, 10), (40, 10), (60, 30), (100, 30), (2000, 50)):      # one coffee, then another
+        rt.store.add_cycle(Cycle(t0 + start, t0 + start + seconds, [0.0, 1440.0, 0.0]), None, 1.0,
+                           "Jura E8 kaffemaskin", "user", "labelled")
+    got = await hass.services.async_call(DOMAIN, "export_cycles", {}, blocking=True, return_response=True)
+    assert got["run_columns"] == ["name", "start", "end", "pulses", "on_seconds", "wh"]
+    first, second = got["runs"]
+    assert first[0] == "Jura E8 kaffemaskin" and first[3:] == [4, 80, 32.0] and round(first[2] - first[1]) == 130
+    assert second[3:] == [1, 50, 20.0]
+
+
+async def test_a_small_appliance_has_its_week_even_when_the_table_shows_ten(hass, mock_han, tmp_path):
+    """1.19.1: the fridge was the eleventh biggest and its details showed no week or month."""
+    from homeassistant.util import dt as dt_util
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    day = dt_util.now().date().isoformat()
+    rt.store.add_usage([(day, f"Big {i}", 5.0 + i, None) for i in range(11)] + [(day, "Fridge", 0.6, 0.05)])
+    got = rt.periods()
+    assert len(got["week"]["appliances"]) == 10 and "Fridge" not in [r["name"] for r in got["week"]["appliances"]]
+    assert rt.period_rows["week"]["Fridge"]["kwh"] == 0.6 and rt.period_rows["month"]["Fridge"]["cost"] == 0.05
