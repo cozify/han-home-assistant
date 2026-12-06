@@ -120,7 +120,8 @@
         "description": "Give this place a name (Home, Cottage) and tick the rooms its meter measures. Put every device in a room in Home Assistant and give each building its own rooms; the integration then connects the right consumption to the right house by itself. A room belongs to one meter only. Leave the list empty to use all rooms.",
         "data": {
           "house_name": "Name of this place",
-          "appliance_areas": "Rooms measured by this meter"
+          "appliance_areas": "Rooms measured by this meter",
+          "test_device": "Test device: do not show as a house"
         }
       },
       "household": {
@@ -230,6 +231,14 @@
     "unassigned_areas": {
       "title": "Rooms not assigned to a Cozify HAN",
       "description": "These rooms have devices but belong to no Cozify HAN: {rooms}. Open Configure → House and rooms for the right meter and tick them, so their consumption is counted in the right house."
+    },
+    "household_unanswered": {
+      "title": "Tell Cozify HAN what {house} has",
+      "description": "Appliance learning for {house} guesses better when it knows how the home is heated and which big appliances it has. Open the integration's Configure → Household and answer the two questions. What you leave unticked is never guessed."
+    },
+    "same_appliance": {
+      "title": "Is {device} the same as {appliance}?",
+      "description": "The measured device {device} switches at the same time and at the same power as {appliance}. If it is a plug in front of that appliance: open the appliances page of the Cozify HAN dashboard, pick {device}, type {appliance} as the new name and press Rename. The two become one, measured exactly. If they are different things, ignore this."
     }
   },
   "selector": {

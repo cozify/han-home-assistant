@@ -120,7 +120,8 @@
         "description": "Ge stället ett namn (Hemma, Stugan) och kryssa i de rum som mätaren mäter. Lägg varje enhet i ett rum i Home Assistant och ge varje byggnad egna rum, så kopplar integrationen själv rätt förbrukning till rätt hus. Ett rum hör bara till en mätare. Lämna listan tom för att använda alla rum.",
         "data": {
           "house_name": "Ställets namn",
-          "appliance_areas": "Rum som den här mätaren mäter"
+          "appliance_areas": "Rum som den här mätaren mäter",
+          "test_device": "Testenhet: visa inte som hus"
         }
       },
       "household": {
@@ -230,6 +231,14 @@
     "unassigned_areas": {
       "title": "Rum som inte hör till någon Cozify HAN",
       "description": "De här rummen har enheter men hör inte till någon Cozify HAN: {rooms}. Öppna Konfigurera → Hus och rum för rätt mätare och kryssa i dem, så räknas förbrukningen till rätt hus."
+    },
+    "household_unanswered": {
+      "title": "Berätta för Cozify HAN vad {house} har",
+      "description": "Apparatinlärningen för {house} gissar bättre när den vet hur hemmet värms och vilka stora apparater som finns. Öppna integrationens Konfigurera → Hushållet och svara på de två frågorna. Det du lämnar okryssat gissas aldrig."
+    },
+    "same_appliance": {
+      "title": "Är {device} samma som {appliance}?",
+      "description": "Den mätta enheten {device} slår till och från samtidigt och med samma effekt som {appliance}. Om det är en plugg framför den apparaten: öppna apparatsidan i Cozify HAN-dashboarden, välj {device}, skriv {appliance} som nytt namn och tryck Byt namn. De två blir en, exakt mätt. Är det olika saker kan du ignorera detta."
     }
   },
   "selector": {

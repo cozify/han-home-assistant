@@ -1129,6 +1129,8 @@ class CozifyHanDashboardStrategy extends HTMLElement {
     };
     setLocNames(meters, l);
     const picked = meters.find((x) => x.entry_id === config.entry_id);
+    // A device marked as a test device is not one of the houses (it can still be picked by its entry).
+    if (meters.some((x) => !x.test)) meters = meters.filter((x) => !x.test);
     if (picked || meters.length === 1) {
       const m = picked || meters[0];
       return { title: meters.length > 1 ? m.title : "Cozify HAN", views: build(m) };

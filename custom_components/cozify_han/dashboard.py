@@ -87,6 +87,7 @@ def meters(hass: HomeAssistant) -> list[dict]:
             "host": entry.data.get("host"),
             "loaded": entry.state is ConfigEntryState.LOADED,
             "learning": bool(options.get("appliance_learning")),
+            "test": bool(options.get("test_device")),     # a device on the bench: not shown as a house
             "sse": bool(options.get("prefer_sse", DEFAULT_PREFER_SSE)),
             "pricing": {"configured": pricing.configured, "tariffs": pricing.transfer_type != FLAT,
                         "low": pricing.price_low, "high": pricing.price_high, "cheap_hours": pricing.cheap_hours},

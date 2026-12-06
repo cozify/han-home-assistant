@@ -169,11 +169,13 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
             if name and name != entry.title:
                 self.hass.config_entries.async_update_entry(entry, title=name)
             options = {k: v for k, v in entry.options.items() if k != EXCLUDE}   # replaced by the rooms chosen here
-            return self.async_create_entry(title="", data={**options, AREAS: user_input.get(AREAS) or []})
+            return self.async_create_entry(title="", data={
+                **options, AREAS: user_input.get(AREAS) or [], "test_device": bool(user_input.get("test_device"))})
         return self.async_show_form(step_id="house", data_schema=vol.Schema({
             vol.Optional("house_name", default=entry.title): self._text(),
             vol.Optional(AREAS, default=suggest_areas(self.hass, entry)):
                 selector.AreaSelector(selector.AreaSelectorConfig(multiple=True)),
+            vol.Optional("test_device", default=bool(entry.options.get("test_device"))): selector.BooleanSelector(),
         }))
 
     async def async_step_household(self, user_input=None):
