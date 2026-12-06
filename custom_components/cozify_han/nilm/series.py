@@ -133,12 +133,12 @@ def run_power(power: list[tuple[float, float]], runs: list[tuple[float, float]])
     for s, e in runs:
         s, e = s - LAG_S, e - LAG_S          # the compressor starts before the air turns
         on, before = _mean(power, s, e), _mean(power, s - (e - s), s)
-        if on is not None and before is not None and abs(on - before) < 3 * POWER_RANGE_W[1]:
+        if on is not None and before is not None and abs(on - before) < POWER_RANGE_W[1]:
             diffs.append(on - before)
     if len(diffs) < MIN_PHASES:
         return None
     diffs.sort()
     median = diffs[len(diffs) // 2]
-    if sum(1 for d in diffs if d > 0) / len(diffs) < 0.65 or not POWER_RANGE_W[0] <= median <= POWER_RANGE_W[1]:
+    if sum(1 for d in diffs if d > 0) / len(diffs) < 0.6 or not POWER_RANGE_W[0] <= median <= POWER_RANGE_W[1]:
         return None
     return median

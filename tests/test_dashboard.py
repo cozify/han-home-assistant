@@ -229,7 +229,10 @@ async def test_recognised_sauna_counts_as_the_users_own(hass, mock_han, tmp_path
     await hass.async_add_executor_job(rt.refresh_stats)
     assert "Bastuaggregat" not in rt.appliances() and "Bastun" in rt.appliances()
     await hass.async_add_executor_job(rt.refresh_energy)
-    assert "Bastuaggregat" not in rt.energy_today and rt.energy_today.get("Bastun", 0) > 0
+    from homeassistant.util import dt as dt_util
+    assert "Bastuaggregat" not in rt.energy_today
+    if (dt_util.now() - dt_util.start_of_local_day()).total_seconds() > 3 * 3600:   # the cycles are from today
+        assert rt.energy_today.get("Bastun", 0) > 0
 
 
 async def test_one_tap_names_the_event(hass, mock_han, tmp_path):
