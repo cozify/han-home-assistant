@@ -4,9 +4,9 @@ Each version starts with a short summary and the answer to "Do I need to do anyt
 
 ## 1.1.0 – 2026-12-05
 
-The biggest update since the first release. Readings now arrive as a live stream the moment the Cozify HAN sends them, Home Assistant finds the HAN on the network by itself, and a new sensor shows the electricity price the HAN is using. The integration asks much less of the device. New, experimental and off by default: the integration can learn to recognise your appliances from the meter readings alone, entirely locally. A ready-made dashboard shows all of this in a few clicks.
+The biggest update since the first release. Readings now arrive as a live stream the moment the Cozify HAN sends them, Home Assistant finds the HAN on the network by itself, and a new sensor shows the electricity price the HAN is using. The integration asks much less of the device. New, experimental and off by default: the integration can learn to recognise your appliances from the meter readings alone, entirely locally. A ready-made dashboard shows all of this in a few clicks. And a new guided setting, *Price and tariffs*, turns the HAN's energy price into the price you really pay (margin, transfer tariff, tax, monthly fees) and the cost of today and this month.
 
-**Do I need to do anything?** No. Update and restart Home Assistant: your sensors, their names, their history and the Energy dashboard stay as they are. To try appliance learning, open the integration's **Configure** and switch on *Appliance learning*. To get the dashboard, go to **Settings → Dashboards → Add dashboard → Cozify HAN**.
+**Do I need to do anything?** No. Update and restart Home Assistant: your sensors, their names, their history and the Energy dashboard stay as they are. To see the real price and cost, open **Configure → Price and tariffs** and fill in your contract (four short steps; until then the new price sensors show the HAN's own price). To try appliance learning, open the integration's **Configure** and switch on *Appliance learning*. To get the dashboard, go to **Settings → Dashboards → Add dashboard → Cozify HAN**.
 
 ### What's new
 
@@ -16,14 +16,17 @@ The biggest update since the first release. Readings now arrive as a live stream
 
 **Electricity price sensor.** `sensor.cozify_han_current_electricity_price` shows the price the HAN is currently using, the spot price when spot pricing is on, with all known 15-minute price slots as an attribute (for charts and automations).
 
+**The price you really pay, and what it costs.** *Price and tariffs* in **Configure** is a four-step guide: the seller's margin on the spot price, contract and transfer monthly fees and electricity tax, then the kind of transfer tariff (flat, day and night, or seasonal with a winter day) with only the fields that kind needs, then how many cheap hours a day count and where the price colours change. Decimals can be written with a comma or a point. From that the integration provides *Total Electricity Price* (c/kWh with the parts as attributes), *Electricity Cost Today* and *This Month* (the import counter times the price at the moment of use, monthly fees spread over the days), the *Cheapest Period Start* and a *Cheap Electricity Now* sensor for automations. The margin is added to the spot price only; a fixed contract price is used as it is.
+
 **Lighter on the device.** Device status and settings are read every 5 minutes instead of on every update, so each poll is one request instead of four.
 
 **Appliance learning (experimental, off by default).** The integration watches the power steps on each phase and learns what turns on and off in the house: sauna, washing machine, dishwasher, heat pump, EV charging and so on.
 
 - A built-in starter library, built from published Finnish and research sources, makes the first guesses; your own names are learned per power level and take over.
-- Unknown events can be named from a dashboard. Every named appliance gets its own on/off entity (for example `binary_sensor.cozify_han_sauna`) with today's energy.
+- Unknown events are named from a dashboard, one question at a time: when it happened, how many kW, how long it ran and, if a device changed at the same moment, what it probably was; then *Name it*, *Not now* or *Ignore*. Every named appliance gets its own on/off entity (for example `binary_sensor.cozify_han_sauna`) with today's energy.
 - It uses what Home Assistant already knows: plugs and EV chargers that measure their own power are subtracted from the HAN readings once their phases are learned, and switches, heat pumps and temperatures (a sauna warming up) become hints that learn to name events.
 - *Learn from history* finds events in the readings Home Assistant has already recorded, so there is something to name from the first day.
+- Only devices that the meter actually answers are used as hints: a device in another building, or one with no load behind it, is left out automatically; rooms of other buildings can also be excluded under *Configure*. Temperature sensors of fridges, freezers and the sauna suggest their own name.
 - Everything stays in your Home Assistant. Nothing is sent anywhere.
 
 **Ready-made dashboard.** A dashboard that finds the meter's entities itself and follows the integration's updates. At the very top, the appliances that are running and a warning if the meter or the live stream stops. The normal layout is for everyday use: power, price, the busiest phase against the main fuse, phase gauges, price and power today, consumption per day and the recognised appliances as compact tiles. Switch on *Advanced* for the Technology and Diagnostics tabs: glass panels with status dots, and a *Needs attention* panel that glows red or green. In English, Finnish and Swedish, with glowing cards when `button-card` is installed; built-in cards otherwise.
@@ -33,13 +36,13 @@ The biggest update since the first release. Readings now arrive as a live stream
 ### Upgrading from 1.0.14
 
 - Same integration domain (`cozify_han`), device, entity unique ids and names: nothing is renamed and no history is lost. The deprecated power sensors announced in 1.0.14 are still there.
-- New entities: *Current Electricity Price* and *Data Source* (diagnostic). The appliance entities only appear when appliance learning is switched on.
+- New entities for everyone: *Current Electricity Price*, *Data Source* (diagnostic) and the price and cost sensors (*Total Electricity Price*, *Total Electricity Price Per kWh*, *Electricity Cost Today*, *Electricity Cost This Month*, *Cheapest Period Start*, *Cheap Electricity Now*, and *Current Tariff* for day/night and seasonal tariffs). The appliance entities only appear when appliance learning is switched on.
 - Firmware without `/sse` keeps being polled as before; the integration checks for the stream again every 15 minutes.
 - Existing entries get the HAN's serial number as their unique id at the first start, so discovery recognises them and does not offer them again.
 
 ### Quality
 
-- 76 automated tests (pytest-homeassistant-custom-component) run on every change on GitHub, together with hassfest and the HACS validation, including a check that every entity from 1.0.14 keeps its unique id, entity id and name.
+- 103 automated tests (pytest-homeassistant-custom-component) run on every change on GitHub, together with hassfest and the HACS validation, including a check that every entity from 1.0.14 keeps its unique id, entity id and name.
 - In daily use on a real installation (firmware 1.0.1.17) since November 2026.
 
 <details>
@@ -56,7 +59,9 @@ The biggest update since the first release. Readings now arrive as a live stream
 
 - `Current Electricity Price` (minor currency unit per kWh, from the HAN's currency). Attributes: `prices` (`[[start_ms, price], ...]`, not recorded), `currency`, `spot_pricing`.
 - `Data Source` (diagnostic): `sse` or `polling`; attributes `stream_status`, `stream_messages`, `last_stream_message`, `last_error`, `reconnects`.
-- With appliance learning on: `Unknown Appliance Events`, `Last Appliance Event`, `Active Appliances`, `Appliance Learning Status` (diagnostic), one `binary_sensor` (device class `running`) per named appliance, and for naming from a dashboard `select` *Event To Name*, `text` *Appliance Name*, `select` *Appliance Category*, `button` *Name Event* and *Ignore Event*.
+- With appliance learning on: `Unknown Appliance Events`, `Last Appliance Event`, `Active Appliances`, `Appliance Learning Status` (diagnostic), one `binary_sensor` (device class `running`) per named appliance, and for naming from a dashboard `select` *Event To Name* (picked automatically, one event at a time), `text` *Appliance Name*, `select` *Appliance Category*, `button` *Name Event*, *Skip Event* and *Ignore Event*.
+
+**Price and cost** (`pricing.py`, `price_entities.py`): options `price_margin`, `fee_energy_month`, `electricity_tax`, `fee_transfer_month` (all c/kWh or currency per month, VAT included), `transfer_type` (`flat`, `day_night`, `season`), `transfer_price`, `transfer_price_other`, `transfer_day_start`, `transfer_day_end`, `transfer_winter_start`, `transfer_winter_end` (day.month), `cheap_hours`, `price_low`, `price_high`. Winter day means the winter season, Monday to Saturday, in the daytime hours; Sunday and the rest of the time use the other price. The cost sensors integrate the import counter times the total price at that moment (steps above 100 kWh are discarded as glitches) and restore their value after a restart. The settings are collected over the steps `pricing` → `tariff` (menu) → `tariff_flat` / `tariff_day_night` / `tariff_season` → `limits` and saved at the end.
 
 **Options** (**Configure**): `update_interval` (s), `prefer_sse` (default on), `appliance_learning` (default off), `appliance_mask_entities`, `appliance_context_entities`, `appliance_auto_hints` (default on), `appliance_exclude_areas`, `appliance_exclude_entities`. Only an options change reloads the integration.
 
@@ -64,7 +69,7 @@ The biggest update since the first release. Readings now arrive as a live stream
 
 **Events**: `cozify_han_unknown_appliance` (with a `suggestion` when a hint matched) and `cozify_han_appliance_detected`.
 
-**Appliance learning, in short**: per-phase step detection (80 W threshold) pairs on and off steps into cycles; cycles are matched to signatures (power and its split over the phases, rise time, duration, reactive power). Personal signatures are kept per name and power level. Followed devices: sensors of device class `power` and `temperature`, and `switch`, `fan`, `water_heater` and `climate` entities (at most 400), excluding estimate and sum platforms, other integrations showing a Cozify HAN, and the computer's own sensors. A power sensor that matches the HAN itself is recognised and never subtracted. Phase shares of metered devices are learned by regression of minute averages (at least six observations). Data is stored in `.storage/cozify_han_appliances.db` (SQLite). An optional trained model (`cozify_han_appliance_model.json` in the config folder) can be made with `tools/export_cycles.py` and `tools/train.py`. Limits: loads below about 80 W cannot be told apart; thermostat-controlled loads give many short cycles. See `docs/APPLIANCE_LEARNING.md`.
+**Appliance learning, in short**: per-phase step detection (80 W threshold) pairs on and off steps into cycles; cycles are matched to signatures (power and its split over the phases, rise time, duration, reactive power). Personal signatures are kept per name and power level. Followed devices: sensors of device class `power` and `temperature`, and `switch`, `fan`, `water_heater` and `climate` entities (at most 400), excluding estimate and sum platforms, other integrations showing a Cozify HAN, and the computer's own sensors. A power sensor that matches the HAN itself is recognised and never subtracted. A followed device with at least 30 changes in 30 days of which fewer than 8 % had a power event on the meter within 15 seconds is not used as a hint (checked every 10 minutes). Phase shares of metered devices are learned by regression of minute averages (at least six observations). Data is stored in `.storage/cozify_han_appliances.db` (SQLite). An optional trained model (`cozify_han_appliance_model.json` in the config folder) can be made with `tools/export_cycles.py` and `tools/train.py`. Limits: loads below about 80 W cannot be told apart; thermostat-controlled loads give many short cycles. See `docs/APPLIANCE_LEARNING.md`.
 
 **Dashboard**: a dashboard strategy (`custom:cozify-han`) served by the integration from `/cozify_han/cozify-han-strategy.js`; Home Assistant 2026.5 and later list it under *Community dashboards*. Options: `advanced`, `luxury`, `language` (`sv`, `fi`, `en`), `entry_id`. It finds the entities with the websocket command `cozify_han/dashboard`, so renamed entities keep working.
 

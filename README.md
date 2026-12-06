@@ -28,6 +28,7 @@ Custom integration for Home Assistant to fetch real-time energy data from the Co
 - **Live readings:** Readings arrive as a live stream (Server-Sent Events) the moment the HAN sends them, with polling as an automatic fallback.
 - **Automatic discovery:** Home Assistant finds the Cozify HAN on your network and follows it if its IP address changes.
 - **Electricity Price:** The price currently in use by the HAN (the spot price when spot pricing is enabled on the device), including the known price slots.
+- **Price and cost:** The price you really pay (spot margin, transfer tariff, tax, monthly fees), the cost of today and this month, and a *Cheap Electricity Now* sensor. Set up under **Configure → Price and tariffs**.
 - **Ready-made dashboard:** Power, price, phases, consumption and recognised appliances in a few clicks.
 - **Appliance learning (experimental):** Recognises appliances such as the sauna, washing machine or EV charging from the meter readings, locally. Off by default.
 
@@ -77,6 +78,10 @@ With firmware that supports it (1.0.1.17 and later), the HAN pushes its readings
 ## Appliance learning (experimental)
 
 Switch on *Appliance learning* under **Configure**. The integration detects power steps per phase, groups them into appliance events and names them from a built-in starter library and from the names you give. Each named appliance gets its own on/off entity. Plugs and chargers that measure their own power, switches, heat pumps and temperatures in Home Assistant are used automatically to name events. *Learn from history* (service `cozify_han.learn_from_history`) finds events in the readings Home Assistant has already recorded. Everything stays local. See [docs/APPLIANCE_LEARNING.md](docs/APPLIANCE_LEARNING.md).
+
+## Price and tariffs
+
+Open **Configure → Price and tariffs** for a four-step guide: your amounts (seller's margin on the spot price, electricity tax, monthly fees), the kind of transfer tariff (flat, day and night, or seasonal), the prices for that tariff and the cheap hours. Decimals can be written with a comma or a point. The integration then provides `Total Electricity Price`, `Electricity Cost Today`, `Electricity Cost This Month`, `Cheapest Period Start` and `Cheap Electricity Now`. Until the guide is filled in they show the HAN's own price.
 
 ## Electricity Price Tracking (Example)
 

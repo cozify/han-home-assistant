@@ -84,6 +84,33 @@ def test_discovered_hint_needs_repetition_then_names_automatically(tmp_path):
     assert last.label == "Garagevärme" and last.status == "auto"        # names itself
 
 
+def test_device_the_meter_never_answers_is_not_suggested(tmp_path):
+    """1.12.1: a device in another building changes all the time without the meter reacting."""
+    store = Store(tmp_path / "u.db")
+    eng = NilmEngine(store)
+    eng.library.sigs = []
+    eng.hint_name = lambda e: e
+    for i in range(60):                                  # 60 changes, no power event near any of them
+        store.add_context(100000.0 + i * 600, "sensor.rosebo_lv", "heating")
+    for i in range(8):                                   # a lamp that does match the meter
+        t = 200000.0 + i * 4000
+        store.add_context(t, "switch.garage", "on")
+        store.add_cycle(Cycle(t + 2, t + 300, [1200.0, 0, 0], [0, 0, 0], 2.0))
+    assert eng.update_reliability(0.0) == {"sensor.rosebo_lv"}
+    store.add_context(500000.0, "sensor.rosebo_lv", "heating")
+    store.add_context(500000.0, "switch.garage", "on")
+    eng._close(Cycle(500000.0, 500300.0, [1200.0, 0, 0], [0, 0, 0], 2.0))
+    t2 = 510000.0
+    store.add_context(t2, "sensor.rosebo_lv", "heating")
+    store.add_context(t2, "switch.garage", "on")
+    got = eng._close(Cycle(t2, t2 + 300, [1200.0, 0, 0], [0, 0, 0], 2.0))
+    assert got.label == "switch.garage"                  # never the one the meter does not answer
+    eng.trusted_hints = {"sensor.rosebo_lv"}             # unless the user listed it themselves
+    t3 = 520000.0
+    store.add_context(t3, "sensor.rosebo_lv", "heating")
+    assert eng._close(Cycle(t3, t3 + 300, [1200.0, 0, 0], [0, 0, 0], 2.0)).label == "sensor.rosebo_lv"
+
+
 def test_late_temperature_hint_suggests_earlier_cycle(tmp_path):
     store = Store(tmp_path / "l.db")
     eng = NilmEngine(store)

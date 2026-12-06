@@ -275,6 +275,13 @@ async def async_setup_entry(hass, entry, async_add_entities):
         entry.async_on_unload(stream.stop)
         sensors.append(CozifyDataSourceSensor(coordinator, entry, stream, device_info_init))
 
+    # --- What the electricity costs: price with margin, transfer and tax; cost; cheap hours ---
+    from .price_entities import price_sensors, runtime_for   # late: it builds on the classes below
+    price = runtime_for(hass, entry, coordinator)
+    sensors.extend(price_sensors(coordinator, entry, price, device_info_init))
+    price.update()
+    entry.async_on_unload(coordinator.async_add_listener(price.update))
+
     async_add_entities(sensors)
 
     # shared with the binary_sensor platform (named appliances)
@@ -283,6 +290,9 @@ async def async_setup_entry(hass, entry, async_add_entities):
     # --- Appliance learning (only when enabled in the options) ---
     rt = hass.data.get(DOMAIN, {}).get(f"nilm_{entry.entry_id}")
     if rt is not None:
+        rt.price_at = price.price_at     # cost per appliance
+        rt.currency = lambda: price.currency
+        await hass.async_add_executor_job(rt.refresh_energy)
         nilm_sensors = [
             NilmUnknownSensor(coordinator, entry, rt, device_info_init),
             NilmLastSensor(coordinator, entry, rt, device_info_init),

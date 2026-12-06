@@ -26,6 +26,13 @@
     "step": {
       "init": {
         "title": "Cozify HAN",
+        "menu_options": {
+          "general": "Integration: update interval, live stream, appliance learning",
+          "pricing": "Price and tariffs: margin, transfer, tax, fees"
+        }
+      },
+      "general": {
+        "title": "Cozify HAN",
         "data": {
           "update_interval": "Update interval (s)",
           "prefer_sse": "Live stream (SSE) when the HAN supports it, polling as fallback (experimental)",
@@ -42,7 +49,73 @@
           "appliance_exclude_areas": "For example another house or summer cottage in the same Home Assistant: its devices are not measured by this HAN.",
           "appliance_exclude_entities": "For example a second whole-house meter, which would hide everything."
         }
+      },
+      "pricing": {
+        "title": "Price and tariffs (1/4)",
+        "description": "The Cozify HAN reports the energy price (spot or fixed) with VAT. Enter the rest of your bill here, VAT included, to see the real price and cost. Use a comma or a point for decimals; leave a field at 0 if it does not apply.",
+        "data": {
+          "price_margin": "Seller's margin on the spot price (c/kWh)",
+          "fee_energy_month": "Monthly fee of the electricity contract",
+          "electricity_tax": "Electricity tax (c/kWh)",
+          "fee_transfer_month": "Monthly fee of the transfer"
+        },
+        "data_description": {
+          "price_margin": "Added to every spot price. Not used with a fixed price."
+        }
+      },
+      "tariff": {
+        "title": "Transfer tariff (2/4)",
+        "description": "Which kind of transfer price does your grid company use?",
+        "menu_options": {
+          "tariff_flat": "Flat: one price all the time",
+          "tariff_day_night": "Day and night: two prices by the hours",
+          "tariff_season": "Seasonal: winter day and other time"
+        }
+      },
+      "tariff_flat": {
+        "title": "Transfer price (3/4)",
+        "data": {
+          "transfer_price": "Transfer price (c/kWh)"
+        }
+      },
+      "tariff_day_night": {
+        "title": "Day and night transfer (3/4)",
+        "data": {
+          "transfer_price": "Day price (c/kWh)",
+          "transfer_price_other": "Night price (c/kWh)",
+          "transfer_day_start": "Daytime starts (hour)",
+          "transfer_day_end": "Daytime ends (hour)"
+        }
+      },
+      "tariff_season": {
+        "title": "Seasonal transfer (3/4)",
+        "description": "Winter day is the winter season, Monday to Saturday, in the daytime hours. Everything else is other time.",
+        "data": {
+          "transfer_price": "Winter day price (c/kWh)",
+          "transfer_price_other": "Other time price (c/kWh)",
+          "transfer_day_start": "Daytime starts (hour)",
+          "transfer_day_end": "Daytime ends (hour)",
+          "transfer_winter_start": "Winter season starts (day.month)",
+          "transfer_winter_end": "Winter season ends (day.month)"
+        }
+      },
+      "limits": {
+        "title": "Cheap hours and colours (4/4)",
+        "data": {
+          "cheap_hours": "Cheap hours per day",
+          "price_low": "Price is low below (c/kWh)",
+          "price_high": "Price is high from (c/kWh)"
+        },
+        "data_description": {
+          "cheap_hours": "Cheap Electricity Now is on during this many of the day's cheapest hours.",
+          "price_low": "The colours of the price on the dashboard."
+        }
       }
+    },
+    "error": {
+      "invalid_number": "Write a number, for example 2.5 or 2,5",
+      "invalid_date": "Write the date as day.month, for example 1.11",
+      "low_not_below_high": "Must be higher than the low price"
     }
   },
   "entity": {
@@ -75,6 +148,20 @@
       },
       "nilm_ignore": {
         "name": "Ignore event"
+      },
+      "nilm_skip": {
+        "name": "Skip event"
+      }
+    },
+    "sensor": {
+      "tariff": {
+        "state": {
+          "flat": "Flat",
+          "day": "Day",
+          "night": "Night",
+          "winter_day": "Winter day",
+          "other_time": "Other time"
+        }
       }
     }
   },

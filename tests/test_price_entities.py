@@ -1,0 +1,203 @@
+"""Price, tariff and cost entities and the Price and tariffs settings (1.11.0)."""
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import pytest
+from homeassistant.const import CONF_HOST
+from homeassistant.core import State
+from homeassistant.data_entry_flow import FlowResultType
+from pytest_homeassistant_custom_component.common import MockConfigEntry, mock_restore_cache
+
+from custom_components.cozify_han.const import DOMAIN
+
+from .conftest import HOST, PRICES
+
+TZ = ZoneInfo("Europe/Helsinki")
+TOTAL = "sensor.cozify_han_total_electricity_price"
+PER_KWH = "sensor.cozify_han_total_electricity_price_per_kwh"
+TARIFF = "sensor.cozify_han_current_tariff"
+TODAY = "sensor.cozify_han_electricity_cost_today"
+MONTH = "sensor.cozify_han_electricity_cost_this_month"
+CHEAP = "binary_sensor.cozify_han_cheap_electricity_now"
+PERIOD = "sensor.cozify_han_cheapest_period_start"
+BILL = {"price_margin": 0.5, "transfer_price": 4.0, "electricity_tax": 2.8, "prefer_sse": False}
+
+
+async def _setup(hass, options=None, entry_id="price_entry"):
+    await hass.config.async_set_time_zone("Europe/Helsinki")
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_HOST: HOST}, options=options or {"prefer_sse": False},
+                            entry_id=entry_id)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+def _meter(hass, entry, kwh):
+    coordinator = hass.data[DOMAIN][f"coordinator_{entry.entry_id}"][0]
+    data = dict(coordinator.data)
+    data["realtime"] = {**data["realtime"], "ic": kwh}
+    coordinator.async_set_updated_data(data)
+
+
+async def test_without_settings_the_total_is_the_han_price(hass, mock_han):
+    mock_han()
+    await _setup(hass)
+    state = hass.states.get(TOTAL)
+    assert float(state.state) == pytest.approx(8.1235, abs=1e-4)
+    assert state.attributes["configured"] is False
+    assert state.attributes["unit_of_measurement"] == "c/kWh"
+    assert hass.states.get(TARIFF) is None                       # a flat transfer price has no tariff to show
+
+
+async def test_total_price_and_its_parts(hass, mock_han):
+    mock_han()
+    await _setup(hass, BILL)
+    state = hass.states.get(TOTAL)
+    assert float(state.state) == pytest.approx(15.4235, abs=1e-4)
+    a = state.attributes
+    assert (a["energy"], a["margin"], a["transfer"], a["tax"]) == (pytest.approx(8.1235, abs=1e-4), 0.5, 4.0, 2.8)
+    assert a["prices"][1] == [PRICES["prices"][1][0], pytest.approx(16.5346, abs=1e-4)]
+    assert (a["price_low"], a["price_high"], a["tariff"]) == (10.0, 20.0, "flat")
+    per_kwh = hass.states.get(PER_KWH)
+    assert float(per_kwh.state) == pytest.approx(0.154235, abs=1e-6)
+    assert per_kwh.attributes["unit_of_measurement"] == "EUR/kWh"
+
+
+async def test_night_tariff(hass, mock_han, freezer):
+    freezer.move_to(datetime(2026, 12, 7, 23, 0, tzinfo=TZ))
+    mock_han()
+    await _setup(hass, {"transfer_type": "day_night", "transfer_price": 5.0, "transfer_price_other": 3.0,
+                        "prefer_sse": False})
+    assert hass.states.get(TARIFF).state == "night"
+    assert float(hass.states.get(TOTAL).state) == pytest.approx(11.1235, abs=1e-4)
+    assert hass.states.get(TOTAL).attributes["tariff"] == "night"
+
+
+async def test_cost_follows_the_meter(hass, mock_han, freezer):
+    freezer.move_to(datetime(2026, 12, 7, 12, 0, tzinfo=TZ))
+    mock_han()
+    entry = await _setup(hass, {**BILL, "fee_energy_month": 3.1, "fee_transfer_month": 12.4})
+    assert float(hass.states.get(TODAY).state) == 0.0
+    _meter(hass, entry, 1002.5)                                  # 2 kWh at 15.4235 c
+    await hass.async_block_till_done()
+    today = hass.states.get(TODAY)
+    assert float(today.state) == pytest.approx(0.3085, abs=1e-4)
+    assert (today.attributes["energy_kwh"], today.attributes["period"]) == (2.0, "2026-12-07")
+    assert today.attributes["unit_of_measurement"] == "EUR"
+    month = hass.states.get(MONTH)
+    assert month.attributes["fixed_fees"] == 3.5                 # 15.50 a month, day 7 of 31
+    assert float(month.state) == pytest.approx(0.3085 + 3.5, abs=1e-4)
+
+
+async def test_cost_survives_a_restart(hass, mock_han, freezer):
+    freezer.move_to(datetime(2026, 12, 7, 12, 0, tzinfo=TZ))
+    mock_restore_cache(hass, [
+        State(TODAY, "1.0", {"period": "2026-12-07", "energy_cost": 1.0, "energy_kwh": 9.0, "meter_kwh": 999.5}),
+        State(MONTH, "9.0", {"period": "2026-11", "energy_cost": 9.0, "energy_kwh": 90.0, "meter_kwh": 999.5}),
+    ])
+    mock_han()
+    await _setup(hass, BILL)
+    today = hass.states.get(TODAY)                               # 1 kWh was used while Home Assistant was down
+    assert float(today.state) == pytest.approx(1.0 + 0.1542, abs=1e-4)
+    assert today.attributes["energy_kwh"] == 10.0
+    month = hass.states.get(MONTH)                               # last month's sum is not carried over
+    assert month.attributes["period"] == "2026-12"
+    assert float(month.state) == pytest.approx(0.1542, abs=1e-4)
+
+
+async def test_cheap_hours(hass, mock_han, freezer):
+    day = datetime(2026, 12, 7, tzinfo=TZ)
+    hours = [9, 8, 2, 1, 3, 7, 9, 12, 14, 13, 11, 10, 9, 8, 8, 9, 12, 15, 16, 14, 11, 9, 6, 5]
+    slots = [[int(day.replace(hour=h).timestamp() * 1000), p] for h, p in enumerate(hours)]
+    freezer.move_to(day.replace(hour=3, minute=30))
+    mock_han({**PRICES, "price": 1.0, "prices": slots})
+    await _setup(hass, {"cheap_hours": 3, "prefer_sse": False})
+    assert hass.states.get(CHEAP).state == "on"
+    period = hass.states.get(PERIOD)
+    assert datetime.fromisoformat(period.state) == day.replace(hour=3)     # 02 has passed: the best run left
+    assert (period.attributes["hours"], period.attributes["average_price"]) == (3, 3.6667)
+
+
+async def _to_tariff_menu(hass, entry, basics=None):
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "pricing"})
+    assert result["type"] is FlowResultType.FORM and result["step_id"] == "pricing"
+    basics = basics or {"price_margin": "0,45", "fee_energy_month": "3,90", "electricity_tax": "2,79372",
+                        "fee_transfer_month": "11"}
+    return await hass.config_entries.options.async_configure(result["flow_id"], basics)
+
+
+async def test_settings_menu_and_seasonal_steps(hass, mock_han):
+    mock_han()
+    entry = await _setup(hass, {"prefer_sse": False, "update_interval": 10})
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] is FlowResultType.MENU and result["menu_options"] == ["general", "pricing"]
+    result = await _to_tariff_menu(hass, entry)
+    assert result["type"] is FlowResultType.MENU and result["step_id"] == "tariff"
+    assert result["menu_options"] == ["tariff_flat", "tariff_day_night", "tariff_season"]
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "tariff_season"})
+    assert result["step_id"] == "tariff_season"
+    form = {"transfer_price": "6,2", "transfer_price_other": "3,4", "transfer_day_start": 7, "transfer_day_end": 22,
+            "transfer_winter_start": "first of November", "transfer_winter_end": "31.3"}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], form)
+    assert result["errors"] == {"transfer_winter_start": "invalid_date"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**form, "transfer_winter_start": "1.11"})
+    assert result["step_id"] == "limits"
+    limits = {"cheap_hours": 4, "price_low": "30", "price_high": "25"}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], limits)
+    assert result["errors"] == {"price_high": "low_not_below_high"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**limits, "price_low": "12,5"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options["update_interval"] == 10               # the other settings are kept
+    assert entry.options["transfer_type"] == "season" and entry.options["price_margin"] == 0.45
+    assert entry.options["transfer_price"] == 6.2 and entry.options["price_low"] == 12.5
+    assert hass.states.get(TARIFF) is not None                   # reloaded with the seasonal tariff
+
+
+async def test_flat_tariff_asks_only_for_one_price(hass, mock_han):
+    mock_han()
+    entry = await _setup(hass, {"prefer_sse": False, "transfer_price_other": 9.0})
+    result = await _to_tariff_menu(hass, entry)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "tariff_flat"})
+    assert [str(k) for k in result["data_schema"].schema] == ["transfer_price"]
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"transfer_price": "4.2"})
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"cheap_hours": 6, "price_low": "10", "price_high": "20,5"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["transfer_type"] == "flat" and entry.options["transfer_price"] == 4.2
+    assert entry.options["transfer_price_other"] == 0 and entry.options["price_high"] == 20.5
+
+
+async def test_price_step_rejects_text_as_number(hass, mock_han):
+    mock_han()
+    entry = await _setup(hass, {"prefer_sse": False})
+    result = await _to_tariff_menu(hass, entry, {"price_margin": "abc", "fee_energy_month": "0",
+                                                 "electricity_tax": "0", "fee_transfer_month": "0"})
+    assert result["step_id"] == "pricing" and result["errors"] == {"price_margin": "invalid_number"}
+
+
+async def test_general_step_keeps_the_prices(hass, mock_han):
+    mock_han()
+    entry = await _setup(hass, BILL)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "general"})
+    assert result["step_id"] == "general"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"update_interval": 15, "prefer_sse": False, "appliance_learning": False})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["update_interval"] == 15 and entry.options["transfer_price"] == 4.0
+
+
+async def test_dashboard_gets_the_price_settings(hass, mock_han, hass_ws_client):
+    mock_han()
+    await _setup(hass, {**BILL, "price_low": 12, "price_high": 25})
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/dashboard"})
+    meter = (await client.receive_json())["result"]["meters"][0]
+    assert meter["pricing"] == {"configured": True, "tariffs": False, "low": 12.0, "high": 25.0, "cheap_hours": 6}
+    for key in ("price_total", "price_total_main", "cost_today", "cost_month", "cheap_now", "cheapest_period_start"):
+        assert key in meter["entities"], key
