@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS usage (
   day TEXT, name TEXT, kwh REAL, cost REAL, PRIMARY KEY (day, name)
 );
 CREATE TABLE IF NOT EXISTS rejected (name TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS peaks (entity TEXT PRIMARY KEY, peak REAL);
 CREATE TABLE IF NOT EXISTS meters (
   entity TEXT PRIMARY KEY, sxx REAL, sxy1 REAL, sxy2 REAL, sxy3 REAL, n INTEGER
 );
@@ -171,6 +172,15 @@ class Store:
                             [(day, e, wh, cost) for e, wh, cost in rows])
         self.db.execute("DELETE FROM daily WHERE day<>?", (day,))
         self.db.commit()
+
+    @_locked
+    def save_peaks(self, rows: list[tuple[str, float]]) -> None:
+        self.db.executemany("INSERT OR REPLACE INTO peaks VALUES (?,?)", rows)
+        self.db.commit()
+
+    @_locked
+    def load_peaks(self) -> dict[str, float]:
+        return {r["entity"]: r["peak"] for r in self.db.execute("SELECT entity, peak FROM peaks")}
 
     @_locked
     def load_daily(self, day: str) -> dict[str, tuple[float, float]]:

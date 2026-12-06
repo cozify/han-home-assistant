@@ -407,7 +407,8 @@ function luxPanel({ entity, update, htmlJs, rgbJs }) {
   };
 }
 // Helpers available inside the panels' templates
-const PANEL_JS = `const dot = (rgb) => '<span style="display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;' +
+const PANEL_JS = `const loc = (n) => ((window.__cozifyHanDevNames || {})[n] || n);
+  const dot = (rgb) => '<span style="display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;' +
     'background:rgb(' + rgb + ');box-shadow:0 0 6px rgba(' + rgb + ',0.9);margin-top:6px"></span>';
   const line = (rgb, label, value) => '<div style="display:flex;gap:10px;align-items:flex-start;padding:4px 0;' +
     'border-bottom:1px solid rgba(255,255,255,0.06)">' + dot(rgb) +
@@ -554,13 +555,25 @@ function overview(m, e, l, lux, apex, fuse, hass, advanced) {
       ...(charts.length ? [{ type: "grid", cards: charts }] : [])] };
 }
 
+// Names of recognised appliances are shown in the dashboard's language, whatever Home Assistant's own is.
+const LOC_KEY = "__cozifyHanDevNames";
+const locName = (n) => ((typeof window !== "undefined" && window[LOC_KEY]) || {})[n] || n;
+function setLocNames(meters, l) {
+  const map = {};
+  meters.forEach((m) => (m.seed_names || []).forEach((names) => {
+    const mine = names[l] || names.en;
+    Object.values(names).forEach((other) => { if (other !== mine) map[other] = mine; });
+  }));
+  window[LOC_KEY] = map;
+}
+
 function shortName(hass, id) {
   const st = hass.states[id];
   const n = String((st && st.attributes.friendly_name) || id);
   const ent = (hass.entities || {})[id];
   const dev = ent && (hass.devices || {})[ent.device_id];
   const dn = dev ? (dev.name_by_user || dev.name || "") : "";
-  return dn && n.startsWith(dn) ? n.slice(dn.length).trim() || n : n;
+  return locName(dn && n.startsWith(dn) ? n.slice(dn.length).trim() || n : n);
 }
 
 const FLOW_COLORS = ["#ffb300", "#4fc3f7", "#ff7043", "#66bb6a", "#ab47bc", "#26a69a", "#ec407a", "#9ccc65"];
@@ -594,7 +607,7 @@ function todayFlow(m, e, l, hass, lux, sankey) {
     const n = (v, d) => Number(v).toFixed(d).replace('.', '${comma}');
     const cur = ${JSON.stringify(CURRENCY)}[a.currency] || a.currency || '';
     const safe = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-    const parts = rows.map((r, i) => ({ name: safe(r.name), kwh: r.kwh, cost: r.cost, c: C[i % C.length] }));
+    const parts = rows.map((r, i) => ({ name: safe(loc(r.name)), kwh: r.kwh, cost: r.cost, c: C[i % C.length] }));
     if (a.base_kwh >= 0.01) parts.push({ name: '${T(l, "flow_base")}' + (a.base_w ? ' (' + a.base_w + ' W)' : ''), kwh: a.base_kwh, c: '#5c6bc0' });
     if (a.unknown_kwh >= 0.01) parts.push({ name: '${T(l, "flow_unknown")}', kwh: a.unknown_kwh, c: UNK });
     const pct = (v) => Math.max(0, Math.min(100, v / total * 100));
@@ -631,7 +644,7 @@ function periodPanel(e, l) {
     let rest = (p) => Math.max(0, p.total_kwh - p.base_kwh - p.appliances.reduce((x, r) => x + r.kwh, 0));
     return '<table style="width:100%;border-collapse:collapse;font-size:14px"><tr style="color:var(--secondary-text-color);font-size:12px"><td></td>' +
       '<td style="text-align:right;padding:0 6px">${T(l, "p_week")} kWh</td><td style="text-align:right">${T(l, "p_month")} kWh</td></tr>' +
-      names.map((x) => row(safe(x), n(get(w, x).kwh), n(get(mo, x).kwh), money(get(mo, x).cost))).join('') +
+      names.map((x) => row(safe(loc(x)), n(get(w, x).kwh), n(get(mo, x).kwh), money(get(mo, x).cost))).join('') +
       row('${T(l, "flow_base")}', n(w.base_kwh), n(mo.base_kwh)) + row('${T(l, "flow_unknown")}', n(rest(w)), n(rest(mo))) +
       row('${T(l, "per_total")}', n(w.total_kwh), n(mo.total_kwh), '', true) + '</table>';` })];
 }
@@ -695,7 +708,7 @@ function luxAppliancesView(m, e, l, hass, sankey) {
     const choice = (i) => {
       const id = e["nilm_choice_" + (i + 1)];
       const has = `(states['${pick}'] && (states['${pick}'].attributes.choices || [])[${i}])`;
-      const card = luxButton({ nameJs: `${has} || ''`, icon: "mdi:tag-check", rgb: "77,182,172", tap_action: press(id) });
+      const card = luxButton({ nameJs: `((n) => (window.__cozifyHanDevNames || {})[n] || n)(${has} || '')`, icon: "mdi:tag-check", rgb: "77,182,172", tap_action: press(id) });
       card.triggers_update = [pick];
       card.styles.card.push({ display: `[[[ return ${has} ? 'block' : 'none'; ]]]` });
       card.styles.name.push({ "white-space": "normal" }, { "text-align": "left" });
@@ -1053,6 +1066,7 @@ class CozifyHanDashboardStrategy extends HTMLElement {
       if (config.advanced) views.push(techView(m, e, l, lux), diagnosticsView(m, e, l, hass, lux, fuse));
       return views;
     };
+    setLocNames(meters, l);
     const picked = meters.find((x) => x.entry_id === config.entry_id);
     if (picked || meters.length === 1) {
       const m = picked || meters[0];

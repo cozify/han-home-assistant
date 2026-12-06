@@ -293,7 +293,13 @@ async def async_setup_entry(hass, entry, async_add_entities):
         rt.price_at = price.price_at     # cost per appliance
         rt.currency = lambda: price.currency
         rt.total_today = lambda: price.day.energy if price.day.key else None
-        entry.async_create_background_task(hass, rt.async_backfill_today(), "cozify_han_backfill_today")
+        async def _backfill(_event=None) -> None:
+            await rt.async_backfill_today()
+
+        if hass.is_running:
+            entry.async_create_background_task(hass, _backfill(), "cozify_han_backfill_today")
+        else:       # at start-up the recorder and the other integrations are not ready yet
+            entry.async_on_unload(hass.bus.async_listen_once("homeassistant_started", _backfill))
         await hass.async_add_executor_job(rt.refresh_energy)
         nilm_sensors = [
             NilmUnknownSensor(coordinator, entry, rt, device_info_init),
