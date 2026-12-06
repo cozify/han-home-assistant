@@ -20,16 +20,20 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .nilm import Model, NilmEngine, Store
+from .nilm import Library, Model, NilmEngine, Store
 from .nilm.categories import guess_category
 from .nilm.history import context_changes, context_state, on_spans, resample, to_float
-from .nilm.meters import RUNNING_W, Meters, TrendTracker
+from .nilm.meters import LATE_WINDOW_S, Meters, TrendTracker
+from .nilm.store import signature_id
 
 _LOGGER = logging.getLogger(__name__)
 
 EVENT_UNKNOWN = f"{DOMAIN}_unknown_appliance"
 EVENT_DETECTED = f"{DOMAIN}_appliance_detected"
 CHARGING_STATES = {"charging", "on", "true"}
+PROGRAM_HOLD_S = 1200   # the steps of a wash or dish program this close together are one run
+PROGRAM_WORDS = re.compile(r"disk|dish|astianpesu|tvätt|wash|pesukone|tork|dryer|kuivaus", re.I)
+RHYTHM_S = 1800         # an appliance that ran this recently is believed sooner when it starts again
 HOLD_S = 300   # a named appliance counts as running this long after its last cycle
 # Sensors that are not real devices of their own (estimates, sums, this meter itself)
 EXCLUDED_PLATFORMS = {
@@ -68,6 +72,7 @@ VEHICLE_PLATFORMS = {"polestar", "polestar_api", "tesla_fleet", "teslemetry", "t
                      "smart", "byd", "mg_saic", "porsche", "zeekr"}
 SINGLE = {"sauna", "ev"}   # a recognised guess of these is not shown next to your own appliance of the same kind
 _SERIAL = re.compile(r",?\s*(SN|S/N|serial)\s*[:#]?\s*\w+$", re.I)
+CHOICES = 3             # one-tap names offered for an unknown event
 LIST_MIN_W = 300            # unknown events smaller than this are counted, not listed for naming
 NAME_SUFFIXES = (" charging power", " power", " effekt", " teho", " current power")
 
@@ -96,13 +101,23 @@ class NilmRuntime:
         self.store = store
         self._mask_open: dict[str, float] = {}
         self._mask_spans: list[tuple[float, float]] = []
-        self.engine = NilmEngine(store, mask_pred=self._masked, model=model)
+        library = Library.load_seed(hass.config.language)
+        store.translate_labels(library.other_names)
+        self.engine = NilmEngine(store, library=library, mask_pred=self._masked, model=model)
+        self._apply_rejected()
+        self.runs: dict[str, dict] = {}
+        self.history: dict = {}
+        self.editing: dict = {"name": None, "new": ""}
         # Metered devices (EV chargers, plugs) and temperature trends (1.6.0)
         self.meters = Meters(on_learned=self._save_meter)
         self.meters.price_at = lambda ts: self.price_at(ts) if self.price_at else None
         self._meter_sums = store.load_meters()
         self._daily = store.load_daily(dt_util.now().date().isoformat())   # metered energy so far today
+        base = self._daily.pop("__base__", None)
+        if base:
+            self.meters.base_w = base[0]
         self._auto_names: dict[str, str] = {}      # automatically recognised appliances: name -> category
+        self._alias: dict[str, str] = {}           # recognised name -> the user's own appliance of that kind
         self.total_today = None                    # set by the sensor platform: kWh imported today
         self.trends = TrendTracker()
         self._names: dict[str, str] = {}
@@ -185,10 +200,12 @@ class NilmRuntime:
     def _discover(self) -> list[str]:
         """Entities to follow automatically: power sensors, switches, climate, temperatures."""
         opts = self.entry.options
-        exclude_areas = set(opts.get("appliance_exclude_areas") or [])
+        from .houses import excluded_areas
+        exclude_areas = excluded_areas(self.hass, self.entry)
         exclude = set(opts.get("appliance_exclude_entities") or []) | set(opts.get("appliance_mask_entities") or [])
         ents, devs, areas = er.async_get(self.hass), dr.async_get(self.hass), ar.async_get(self.hass)
         picked: list[str] = []
+        climate_devices = {x.device_id for x in ents.entities.values() if x.domain == "climate" and x.device_id}
         for e in list(ents.entities.values()):
             if len(picked) >= MAX_AUTO_ENTITIES:
                 break
@@ -237,7 +254,8 @@ class NilmRuntime:
             if kind == "power":
                 sums = self._meter_sums.get(e.entity_id)
                 role = ("charger" if e.platform in CHARGER_PLATFORMS
-                        else "vehicle" if e.platform in VEHICLE_PLATFORMS else "")
+                        else "vehicle" if e.platform in VEHICLE_PLATFORMS
+                        else "climate" if e.device_id in climate_devices else "")
                 m = self.meters.add(e.entity_id, name, *(sums or (0.0, None, 0)), role=role)
                 if e.entity_id in self._daily:
                     m.wh, m.cost = self._daily.pop(e.entity_id)
@@ -264,6 +282,7 @@ class NilmRuntime:
         if kind == "power":
             watts = self._watts(new)
             if watts is None:
+                self.meters.mark(eid, now)
                 return
             self.meters.set_value(eid, now, watts)
             s_new, s_old = context_state(str(watts)), context_state(str(self._watts(old))) if old else None
@@ -302,9 +321,20 @@ class NilmRuntime:
             self._reliability_at = _now()
             self.refresh_reliability()
             self.save_daily()
-        auto = {n: c for n, c in self.store.auto_labels(_now() - 30 * 86400).items() if c >= AUTO_APPLIANCE_N}
+        gone = self.store.rejected()
+        auto = {n: c for n, c in self.store.auto_labels(_now() - 30 * 86400).items()
+                if c >= AUTO_APPLIANCE_N and n not in gone}
         by_name = {sig.name: sig.category for sig in self.engine.library.sigs}
-        self._auto_names = {n: by_name.get(n) or guess_category(n) for n in auto}
+        names = {n: by_name.get(n) or guess_category(n) for n in auto}
+        # A recognised sauna or EV charger is the same thing as the one you named: count it there.
+        own = {}
+        for sig in self.engine.library.sigs:
+            if sig.source == "personal":
+                for kind in {sig.category, guess_category(sig.name)} & SINGLE:
+                    own.setdefault(kind, sig.name)
+        self._alias = {n: own[k] for n, c in names.items()
+                       for k in [guess_category(n) if guess_category(n) in SINGLE else c] if k in own and own[k] != n}
+        self._auto_names = {n: c for n, c in names.items() if n not in self._alias}
         kinds: dict[str, int] = {}
         for k in self._kind.values():
             kinds[k] = kinds.get(k, 0) + 1
@@ -335,6 +365,19 @@ class NilmRuntime:
              "suggestion": r["label"] if r["label_src"] == "context" else None}
             for r in self.store.unknown(200)]
         unknown_events = [e for e in recent if e["power_w"] >= LIST_MIN_W][:10]
+        mine = [sig.name for sig in self.engine.library.sigs if sig.source == "personal"]
+        for e in unknown_events:
+            # how often the same kind of event has happened, and what it could be: one tap to name it
+            e["similar"] = sum(1 for o in recent if o["phases"] == e["phases"]
+                               and abs(o["power_w"] - e["power_w"]) <= 0.2 * e["power_w"])
+            got = self.store.get_cycle(e["id"])
+            guesses = [sig.name for sig, sc in (self.engine.library.match(got[0], top=6) if got else []) if sc >= 0.15]
+            names: list[str] = []
+            for n in [e["suggestion"], *guesses, *mine]:
+                n = self._alias.get(n, n) if n else n
+                if n and n not in names:
+                    names.append(n)
+            e["choices"] = names[:CHOICES]
         self.stats = {
             "unknown_events": unknown_events,
             "unknown_small": sum(1 for e in recent if e["power_w"] < LIST_MIN_W),
@@ -361,7 +404,8 @@ class NilmRuntime:
 
     def appliances(self) -> dict[str, str]:
         """Appliances to show: named by the user, measured by a device, or recognised often: name -> category."""
-        measured = {name: ("ev" if m.role or "charg" in m.entity_id else guess_category(name))
+        measured = {name: ("heating" if m.role == "climate" else "ev" if m.role or "charg" in m.entity_id
+                           else guess_category(name))
                     for name, m in self.metered_appliances().items()}
         out: dict[str, str] = {}
         for sig in self.engine.library.sigs:
@@ -373,10 +417,7 @@ class NilmRuntime:
             out.setdefault(sig.name, sig.category)
         for name, category in measured.items():
             out.setdefault(name, category)
-        kinds = set(out.values()) | {guess_category(n) for n in out}
         for name, category in self._auto_names.items():
-            if category in SINGLE and category in kinds:
-                continue
             out.setdefault(name, category)
         return out
 
@@ -390,23 +431,44 @@ class NilmRuntime:
         m = self.metered_appliances().get(name)
         return round(m.watts) if m is not None else None
 
-    def running(self, name: str, now: float | None = None) -> bool:
-        """On while a matching on-step is open, and for HOLD_S after its last cycle.
+    def _hold(self, name: str) -> float:
+        """How long an appliance stays on after a cycle: a wash or dish program pauses between its steps."""
+        kind = self.appliances().get(name)
+        return PROGRAM_HOLD_S if kind == "laundry" or PROGRAM_WORDS.search(name) else HOLD_S
 
-        The hold keeps pulsing loads (a sauna or a heater switching every minute) on
-        between pulses instead of flickering. A measured device is on while it draws power.
+    def running(self, name: str, now: float | None = None) -> bool:
+        """On while a matching on-step is open, and for a while after its last cycle.
+
+        The hold keeps pulsing loads (a sauna or a heater switching every minute) on between
+        pulses instead of flickering. A measured device is on while it draws power. The rhythm
+        counts too: an on-step that has lasted longer than the appliance ever runs is not it,
+        and one that follows the appliance's last cycle closely needs less proof.
         """
         m = self.metered_appliances().get(name)
         if m is not None:
-            return m.watts >= RUNNING_W
+            return self.meters.running(m)
         now = now or _now()
-        last = self.seen.get(name)
-        if last and now - last["end"] < HOLD_S:
+        names = {name, *(a for a, own in self._alias.items() if own == name)}
+        lasts = [last for last in map(self.seen.get, names) if last]
+        if any(now - last["end"] < self._hold(name) for last in lasts):
             return True
-        for ev, sig, sc in self.engine.active_estimates():
-            if sig is not None and sig.name == name and sc >= 0.55:
+        longest = max((sig.dur_max_s for sig in self.engine.library.sigs
+                       if sig.source == "personal" and sig.name in names), default=None)
+        recent = any(now - last["end"] < RHYTHM_S for last in lasts)
+        for ev, sig, sc in self.active_estimates():
+            if sig is None or sig.name not in names:
+                continue
+            if longest is not None and now - ev.ts > max(longest, 600.0):
+                continue                      # it never runs this long: something else started
+            if sc >= (0.45 if recent else 0.55):
                 return True
         return False
+
+    def active_estimates(self) -> list:
+        """Open on-steps, without those a measured device explains (a charger that just started)."""
+        return [(ev, sig, sc) for ev, sig, sc in self.engine.active_estimates()
+                if self.meters.match(ev.ts, abs(ev.total), LATE_WINDOW_S) is None
+                and not (abs(ev.total) >= 1000 and self.meters.charger_busy(ev.ts))]
 
     def energy_kwh(self, name: str) -> float:
         """Energy today: from the device's own readings when it has them, else from its cycles."""
@@ -421,39 +483,148 @@ class NilmRuntime:
             cost = round(m.cost, 3)
         return cost
 
+    def base_today(self) -> tuple[float | None, float]:
+        """(what is always on in W, its kWh so far today)."""
+        w = self.meters.base_w
+        if w is None:
+            return None, 0.0
+        hours = (dt_util.now() - dt_util.start_of_local_day()).total_seconds() / 3600.0
+        return round(w), w * hours / 1000.0
+
     def today(self) -> dict:
-        """Where today's electricity went: per appliance, and how much is not explained."""
-        rows = [{"name": n, "kwh": round(self.energy_kwh(n), 2), "cost": self.cost_of(n)} for n in self.appliances()]
+        """Where today's electricity went: per appliance, always on, and the part not explained.
+
+        Measured devices are exact. Appliances known from their cycles are estimates (power times
+        time), so they are scaled down when they add up to more than the meter has left for them.
+        """
+        measured = self.metered_appliances()
+        rows = [{"name": n, "kwh": self.energy_kwh(n), "cost": self.cost_of(n), "measured": n in measured}
+                for n in self.appliances()]
+        total = self.total_today() if self.total_today else None
+        exact = sum(r["kwh"] for r in rows if r["measured"])
+        rough = sum(r["kwh"] for r in rows if not r["measured"])
+        if total is None:
+            total = exact + rough
+        total = max(total, exact)
+        if rough > total - exact > 0 or (rough > 0 and total - exact <= 0):
+            scale = max(0.0, total - exact) / rough
+            for r in rows:
+                if not r["measured"]:
+                    r["kwh"] *= scale
+                    if r["cost"] is not None:
+                        r["cost"] = round(r["cost"] * scale, 3)
+        for r in rows:
+            r["kwh"] = round(r["kwh"], 2)
         rows = sorted((r for r in rows if r["kwh"] >= 0.01), key=lambda r: -r["kwh"])
         known = sum(r["kwh"] for r in rows)
-        total = self.total_today() if self.total_today else None
-        if total is None or total < known:      # rough cycle estimates can add up to more than the meter
-            total = known
-        return {"total_kwh": round(total, 2), "known_kwh": round(known, 2),
-                "unknown_kwh": round(max(0.0, total - known), 2), "appliances": rows}
+        rest = max(0.0, total - known)
+        base_w, base_kwh = self.base_today()
+        base_kwh = min(base_kwh, rest)          # always-on is part of what no appliance explains
+        return {"total_kwh": round(total, 2), "known_kwh": round(known, 2), "base_w": base_w,
+                "base_kwh": round(base_kwh, 2), "unknown_kwh": round(rest - base_kwh, 2), "appliances": rows}
+
+    def periods(self) -> dict:
+        """The last 7 days and this month per appliance (kWh and cost), biggest first."""
+        now = dt_util.now()
+        out = {}
+        for key, since in (("week", (now - timedelta(days=6)).date()), ("month", now.date().replace(day=1))):
+            got = self.store.usage_since(since.isoformat())
+            total = got.pop("__total__", (0.0, 0.0))[0]
+            base = got.pop("__base__", (0.0, 0.0))[0]
+            rows = sorted(({"name": n, "kwh": round(k, 1), "cost": round(c, 2) if c else None}
+                           for n, (k, c) in got.items() if k >= 0.05), key=lambda r: -r["kwh"])
+            known = sum(r["kwh"] for r in rows)
+            out[key] = {"total_kwh": round(max(total, known), 1), "base_kwh": round(base, 1), "appliances": rows[:10]}
+        return out
 
     def save_daily(self) -> None:
-        """Executor: keep the measured devices' energy over a restart."""
+        """Executor: keep the measured devices' energy over a restart, and today's split for the week and month."""
+        day = dt_util.now().date().isoformat()
         rows = [(m.entity_id, m.wh, m.cost) for m in self.meters.meters.values() if m.wh > 0]
+        if self.meters.base_w is not None:
+            rows.append(("__base__", self.meters.base_w, 0.0))
         if rows:
-            self.store.save_daily(dt_util.now().date().isoformat(), rows)
+            self.store.save_daily(day, rows)
+        today = self.today()
+        usage = [(r["name"], r["kwh"], r["cost"]) for r in today["appliances"]]
+        usage += [("__total__", today["total_kwh"], None), ("__base__", today["base_kwh"], None)]
+        self.store.save_usage(day, usage)
+        self.history = self.periods()
 
     def refresh_energy(self) -> None:
-        """Energy today per named appliance (run in the executor)."""
+        """Energy today per named appliance, and its runs (run in the executor)."""
         midnight = dt_util.start_of_local_day().timestamp()
         energy: dict[str, float] = {}
         cost: dict[str, float] = {}
-        for label, wh, start in self.store.labelled_cycles(midnight):
+        runs: dict[str, dict] = {}
+        for label, start, end, wh in self.store.cycle_spans(midnight):
+            label = self._alias.get(label, label)
             energy[label] = energy.get(label, 0.0) + wh
             price = self.price_at(start) if self.price_at else None
             if price is not None:       # each cycle at the price of the time it started
                 cost[label] = cost.get(label, 0.0) + wh / 1000.0 * price / 100.0
+            # the steps of one program (heating, pause, heating) are one run
+            run = runs.get(label)
+            if run is None or start - run["end"] > self._hold(label):
+                run = runs[label] = {"count": (run["count"] if run else 0) + 1, "start": start, "end": end, "wh": 0.0}
+            run["end"], run["wh"] = max(run["end"], end), run["wh"] + wh
         self.energy_today = {k: round(v / 1000.0, 3) for k, v in energy.items()}
         self.cost_today = {k: round(v, 3) for k, v in cost.items()}
+        self.runs = runs
         today = dt_util.now().date().isoformat()
         if self._energy_day is not None and self._energy_day != today:
             self.meters.reset_energy()
         self._energy_day = today
+
+    # --- correcting what the dashboard shows --------------------------------
+    async def async_rename(self, old: str, new: str) -> None:
+        """Rename an appliance, or merge it into another one by giving it that name."""
+        new = (new or "").strip()
+        if old not in self.appliances():
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_appliance")
+        if not new:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="enter_name")
+        if old in self.metered_appliances():
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="measured_name")
+        def work():
+            if self.source(old) == "recognised":
+                self.store.confirm_label(old)        # your name for it: it is yours from now on
+            self.store.rename_label(old, new)
+            self.store.rebuild_personal()
+            self.engine.refresh_personal()
+        await self.hass.async_add_executor_job(work)
+        await self.async_appliances_changed()
+
+    async def async_forget(self, name: str) -> None:
+        """Remove an appliance; its events are asked about again and the name is not guessed any more."""
+        if name not in self.appliances() or name in self.metered_appliances():
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_appliance")
+        def work():
+            self.store.forget_label(name)
+            self.store.rebuild_personal()
+            self._apply_rejected()
+            self.engine.refresh_personal()
+        await self.hass.async_add_executor_job(work)
+        self.seen.pop(name, None)
+        await self.async_appliances_changed()
+
+    async def async_confirm(self, name: str) -> None:
+        """A recognised guess is right: make it one of your own appliances."""
+        if self.source(name) != "recognised":
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_appliance")
+        category = self.appliances().get(name) or guess_category(name)
+        def work():
+            for cid in self.store.confirm_label(name):
+                got = self.store.get_cycle(cid)
+                if got:
+                    self.store.learn(signature_id(name), name, category, got[0])
+            self.engine.refresh_personal()
+        await self.hass.async_add_executor_job(work)
+        await self.async_appliances_changed()
+
+    def _apply_rejected(self) -> None:
+        gone = self.store.rejected()
+        self.engine.library.sigs = [s for s in self.engine.library.sigs if s.source == "personal" or s.name not in gone]
 
     async def async_appliances_changed(self) -> None:
         """After labelling: refresh entities and add one for a new name."""
@@ -508,6 +679,27 @@ class NilmRuntime:
         self._write_naming()
 
     @callback
+    def async_edit(self, **changes) -> None:
+        """The appliance picked for renaming or removing, and its new name."""
+        self.editing.update(changes)
+        if self.editing.get("name") not in self.appliances():
+            self.editing["name"] = None
+        self._write_naming()
+
+    async def async_edit_apply(self, action: str) -> None:
+        name = self.editing.get("name")
+        if not name:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_appliance")
+        if action == "rename":
+            await self.async_rename(name, self.editing.get("new") or "")
+        elif action == "forget":
+            await self.async_forget(name)
+        else:
+            await self.async_confirm(name)
+        self.editing = {"name": None, "new": ""}
+        self._write_naming()
+
+    @callback
     def _write_naming(self) -> None:
         for ent in self.listeners:
             if getattr(ent, "is_naming", False):
@@ -523,11 +715,24 @@ class NilmRuntime:
         category = self.naming.get("category") or "other"
         if category == "other":
             category = guess_category(name)
+        await self.hass.async_add_executor_job(self.store.allow, name)
         await self.hass.async_add_executor_job(self.engine.label, cid, name, category)
         self.naming = {"cycle_id": None, "name": "", "category": "other"}
         await self.async_appliances_changed()
         self.async_auto_pick()
         return name
+
+    async def async_choose(self, index: int) -> str:
+        """One tap: name the picked event with one of the offered names."""
+        ev = self.unknown_event(self.naming.get("cycle_id"))
+        choices = (ev or {}).get("choices") or []
+        if ev is None or index >= len(choices):
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_event")
+        self.naming["name"] = choices[index]
+        known = self.appliances().get(choices[index])
+        if known:
+            self.naming["category"] = known
+        return await self.async_label_picked()
 
     async def async_ignore_picked(self) -> None:
         cid = self.naming.get("cycle_id")

@@ -14,7 +14,12 @@
       "confidence": 0.4,
       "src": [
         "helen"
-      ]
+      ],
+      "names": {
+        "sv": "Vattenkokare",
+        "en": "Kettle",
+        "fi": "Vedenkeitin"
+      }
     },
     {
       "id": "microwave",
@@ -25,7 +30,12 @@
       "power_tol": 0.3,
       "dur_min_s": 20,
       "dur_max_s": 900,
-      "confidence": 0.3
+      "confidence": 0.3,
+      "names": {
+        "sv": "Mikrovågsugn",
+        "en": "Microwave oven",
+        "fi": "Mikroaaltouuni"
+      }
     },
     {
       "id": "stove_plate",
@@ -36,7 +46,12 @@
       "power_tol": 0.5,
       "dur_min_s": 120,
       "dur_max_s": 5400,
-      "confidence": 0.25
+      "confidence": 0.25,
+      "names": {
+        "sv": "Spisplatta",
+        "en": "Hob plate",
+        "fi": "Liesilevy"
+      }
     },
     {
       "id": "oven",
@@ -47,7 +62,12 @@
       "power_tol": 0.3,
       "dur_min_s": 120,
       "dur_max_s": 600,
-      "confidence": 0.25
+      "confidence": 0.25,
+      "names": {
+        "sv": "Ugn",
+        "en": "Oven",
+        "fi": "Uuni"
+      }
     },
     {
       "id": "dishwasher_heat",
@@ -63,7 +83,12 @@
         "nilm_metadata",
         "sahkoteho2019",
         "kelly2015"
-      ]
+      ],
+      "names": {
+        "sv": "Diskmaskin (värmesteg)",
+        "en": "Dishwasher (heating)",
+        "fi": "Astianpesukone (lämmitys)"
+      }
     },
     {
       "id": "washer_heat",
@@ -78,7 +103,12 @@
       "src": [
         "kelly2015",
         "helen"
-      ]
+      ],
+      "names": {
+        "sv": "Tvättmaskin (värmesteg)",
+        "en": "Washing machine (heating)",
+        "fi": "Pesukone (lämmitys)"
+      }
     },
     {
       "id": "dryer",
@@ -92,7 +122,12 @@
       "confidence": 0.3,
       "src": [
         "helen"
-      ]
+      ],
+      "names": {
+        "sv": "Torktumlare",
+        "en": "Tumble dryer",
+        "fi": "Kuivausrumpu"
+      }
     },
     {
       "id": "fridge",
@@ -107,7 +142,12 @@
       "src": [
         "kelly2015",
         "helen"
-      ]
+      ],
+      "names": {
+        "sv": "Kyl/frys (kompressor)",
+        "en": "Fridge/freezer (compressor)",
+        "fi": "Jääkaappi/pakastin (kompressori)"
+      }
     },
     {
       "id": "heatpump_compressor",
@@ -118,7 +158,12 @@
       "power_tol": 0.7,
       "dur_min_s": 600,
       "dur_max_s": 86400,
-      "confidence": 0.2
+      "confidence": 0.2,
+      "names": {
+        "sv": "Värmepump (kompressor)",
+        "en": "Heat pump (compressor)",
+        "fi": "Lämpöpumppu (kompressori)"
+      }
     },
     {
       "id": "sauna_heater",
@@ -132,7 +177,12 @@
       "confidence": 0.45,
       "src": [
         "sahkoteho2019"
-      ]
+      ],
+      "names": {
+        "sv": "Bastuaggregat",
+        "en": "Sauna heater",
+        "fi": "Kiuas"
+      }
     },
     {
       "id": "water_heater_3ph",
@@ -146,7 +196,12 @@
       "confidence": 0.3,
       "src": [
         "sahkoteho2019"
-      ]
+      ],
+      "names": {
+        "sv": "Varmvattenberedare (3-fas)",
+        "en": "Water heater (3-phase)",
+        "fi": "Lämminvesivaraaja (3-vaihe)"
+      }
     },
     {
       "id": "ev_charger_3ph",
@@ -161,7 +216,12 @@
       "mask": true,
       "src": [
         "sahkoteho2019"
-      ]
+      ],
+      "names": {
+        "sv": "Elbilsladdning (3-fas)",
+        "en": "EV charging (3-phase)",
+        "fi": "Sähköauton lataus (3-vaihe)"
+      }
     },
     {
       "id": "ev_charger_1ph",
@@ -176,7 +236,12 @@
       "mask": true,
       "src": [
         "sahkoteho2019"
-      ]
+      ],
+      "names": {
+        "sv": "Elbilsladdning (1-fas)",
+        "en": "EV charging (1-phase)",
+        "fi": "Sähköauton lataus (1-vaihe)"
+      }
     },
     {
       "id": "water_heater_1ph",
@@ -190,7 +255,12 @@
       "confidence": 0.2,
       "src": [
         "sahkoteho2019"
-      ]
+      ],
+      "names": {
+        "sv": "Varmvattenberedare (1-fas)",
+        "en": "Water heater (1-phase)",
+        "fi": "Lämminvesivaraaja (1-vaihe)"
+      }
     },
     {
       "id": "block_heater",
@@ -204,7 +274,12 @@
       "confidence": 0.25,
       "src": [
         "sahkoteho2019"
-      ]
+      ],
+      "names": {
+        "sv": "Motorvärmare",
+        "en": "Engine block heater",
+        "fi": "Lohkolämmitin"
+      }
     },
     {
       "id": "cabin_heater",
@@ -218,7 +293,12 @@
       "confidence": 0.2,
       "src": [
         "sahkoteho2019"
-      ]
+      ],
+      "names": {
+        "sv": "Kupévärmare",
+        "en": "Car cabin heater",
+        "fi": "Sisätilanlämmitin"
+      }
     }
   ],
   "sources": {

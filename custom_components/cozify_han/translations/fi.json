@@ -6,12 +6,16 @@
         "title": "Cozify HAN",
         "description": "Syötä Cozify HAN -laitteesi IP-osoite. Yleensä tätä ei tarvita: Home Assistant löytää laitteen verkosta itse.",
         "data": {
-          "host": "IP-osoite"
+          "host": "IP-osoite",
+          "name": "Paikan nimi (valinnainen)"
         }
       },
       "discovery_confirm": {
         "title": "Cozify HAN",
-        "description": "Löytyi {name} osoitteesta {host}. Lisätäänkö?"
+        "description": "Löytyi {name} osoitteesta {host}. Lisätäänkö?",
+        "data": {
+          "name": "Paikan nimi (valinnainen)"
+        }
       }
     },
     "error": {
@@ -28,7 +32,8 @@
         "title": "Cozify HAN",
         "menu_options": {
           "general": "Integraatio: päivitysväli, livevirta, laitteiden tunnistus",
-          "pricing": "Hinta ja tariffit: marginaali, siirto, vero, maksut"
+          "pricing": "Hinta ja tariffit: marginaali, siirto, vero, maksut",
+          "house": "Talo ja huoneet: nimi, mitkä huoneet tämä mittari mittaa"
         }
       },
       "general": {
@@ -40,13 +45,11 @@
           "appliance_mask_entities": "Peitettävät tunnetut kuormat (esim. latauslaitteen tila)",
           "appliance_context_entities": "Vihjeitä antavat laitteet (kytkimet, pistorasiat, anturit)",
           "appliance_auto_hints": "Käytä talon laitteita automaattisesti (kytkimet, pistorasiat, latauslaitteet, lämpöpumput, lämpötilat)",
-          "appliance_exclude_areas": "Alueet, jotka EIVÄT ole tämän mittarin takana (muut rakennukset)",
           "appliance_exclude_entities": "Pois jätettävät laitteet"
         },
         "data_description": {
           "prefer_sse": "Lukee mittaukset laitteen Server-Sent Events -virrasta (GET /sse). Jos laiteohjelmistossa ei ole /sse-päätettä tai virta katkeaa, integraatio jatkaa kyselyllä kuten ennenkin.",
           "appliance_auto_hints": "Tehoanturit vähennetään HAN-lukemista, kun niiden vaiheet ovat selvillä, ja ne nimeävät tapahtumat suoraan. Kytkimet, lämpöpumput ja lämpötilan muutokset toimivat vihjeinä ja nimeävät tapahtumat itse, kun ne ovat osuneet samanlaiseen tapahtumaan tarpeeksi usein. Kaikki pysyy paikallisena.",
-          "appliance_exclude_areas": "Esimerkiksi toinen talo tai kesämökki samassa Home Assistantissa: sen laitteet eivät näy tässä HAN-mittarissa.",
           "appliance_exclude_entities": "Esimerkiksi toinen koko talon mittari, joka peittäisi kaiken."
         }
       },
@@ -110,6 +113,14 @@
           "cheap_hours": "Halpa sähkö nyt on päällä näinä vuorokauden halvimpina tunteina.",
           "price_low": "Hinnan värit kojelaudalla."
         }
+      },
+      "house": {
+        "title": "Talo ja huoneet",
+        "description": "Anna paikalle nimi (Koti, Mökki) ja valitse huoneet, jotka tämä mittari mittaa. Sijoita jokainen laite huoneeseen Home Assistantissa ja anna jokaiselle rakennukselle omat huoneensa, niin integraatio yhdistää kulutuksen oikeaan taloon itse. Huone kuuluu vain yhdelle mittarille. Jätä lista tyhjäksi, jos kaikki huoneet kuuluvat tähän.",
+        "data": {
+          "house_name": "Paikan nimi",
+          "appliance_areas": "Tämän mittarin mittaamat huoneet"
+        }
       }
     },
     "error": {
@@ -135,11 +146,17 @@
           "water": "Lämminvesivaraaja",
           "ev": "Sähköauto"
         }
+      },
+      "nilm_edit": {
+        "name": "Muutettava laite"
       }
     },
     "text": {
       "nilm_name": {
         "name": "Laitteen nimi"
+      },
+      "nilm_edit_name": {
+        "name": "Laitteen uusi nimi"
       }
     },
     "button": {
@@ -151,6 +168,24 @@
       },
       "nilm_skip": {
         "name": "Ohita tapahtuma toistaiseksi"
+      },
+      "nilm_choice_1": {
+        "name": "Ehdotettu nimi 1"
+      },
+      "nilm_choice_2": {
+        "name": "Ehdotettu nimi 2"
+      },
+      "nilm_choice_3": {
+        "name": "Ehdotettu nimi 3"
+      },
+      "nilm_rename": {
+        "name": "Nimeä laite uudelleen"
+      },
+      "nilm_confirm": {
+        "name": "Vahvista laite"
+      },
+      "nilm_forget": {
+        "name": "Poista laite"
       }
     },
     "sensor": {
@@ -171,6 +206,18 @@
     },
     "enter_name": {
       "message": "Kirjoita ensin laitteen nimi."
+    },
+    "pick_appliance": {
+      "message": "Valitse ensin laite."
+    },
+    "measured_name": {
+      "message": "Omaa tehoaan mittaava laite saa nimensä Home Assistantin laitteelta. Nimeä laite siellä uudelleen."
+    }
+  },
+  "issues": {
+    "unassigned_areas": {
+      "title": "Huoneita ei ole liitetty mihinkään Cozify HANiin",
+      "description": "Näissä huoneissa on laitteita, mutta ne eivät kuulu millekään Cozify HANille: {rooms}. Avaa oikean mittarin Määritä → Talo ja huoneet ja valitse ne, niin kulutus lasketaan oikeaan taloon."
     }
   }
 }

@@ -211,3 +211,41 @@ def test_temperature_hints_are_named_after_the_appliance():
     assert _clean_sensor_name("Kitchen Fridge Ruuvi Temperature") == "Kitchen Fridge"
     assert _clean_sensor_name("Sauna Ruuvi") == "Sauna"
     assert APPLIANCE_WORDS.search("Kylskåp köket") and not APPLIANCE_WORDS.search("Vardagsrummet")
+
+
+async def test_recognised_sauna_counts_as_the_users_own(hass, mock_han, tmp_path):
+    """1.13.3: "Bastuaggregat" from the library is the same thing as the "Bastun" you named."""
+    from custom_components.cozify_han.nilm.signatures import Cycle
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    import time as _t
+    now = _t.time()
+    cid = rt.store.add_cycle(Cycle(now - 9000, now - 8000, [2300, 2300, 0], [0, 0, 0], 2.0))
+    await hass.async_add_executor_job(rt.engine.label, cid, "Bastun", "heating")
+    for i in range(5):
+        rt.store.add_cycle(Cycle(now - 7000 + i * 600, now - 6700 + i * 600, [3000, 3000, 3000], [0, 0, 0], 2.0),
+                           None, 0.8, "Bastuaggregat", "auto:seed", "auto")
+    await hass.async_add_executor_job(rt.refresh_stats)
+    assert "Bastuaggregat" not in rt.appliances() and "Bastun" in rt.appliances()
+    await hass.async_add_executor_job(rt.refresh_energy)
+    assert "Bastuaggregat" not in rt.energy_today and rt.energy_today.get("Bastun", 0) > 0
+
+
+async def test_one_tap_names_the_event(hass, mock_han, tmp_path):
+    """1.14.0: the offered names are buttons; pressing one names the event."""
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    rt = await _feed(hass, entry, KETTLE)
+    await hass.async_add_executor_job(rt.refresh_stats)
+    rt.async_auto_pick()
+    await hass.async_block_till_done()
+    attrs = hass.states.get(PICK).attributes
+    assert attrs["cycle_id"] is not None and attrs["similar"] >= 1 and attrs["power_w"] > 500
+    ev = rt.unknown_event(attrs["cycle_id"])
+    ev["choices"] = ["Vattenkokare"]
+    await _press(hass, "button.cozify_han_suggested_name_1")
+    await hass.async_block_till_done()
+    assert "Vattenkokare" in rt.appliances() and rt.appliances()["Vattenkokare"] == "kitchen"
+    with pytest.raises(HomeAssistantError):
+        await _press(hass, "button.cozify_han_suggested_name_3")

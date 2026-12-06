@@ -92,13 +92,13 @@ async def test_setup_does_not_block_the_event_loop(hass, mock_han, tmp_path):
     calls = []
     original = Library.load_seed.__func__
 
-    def tracking(cls):
+    def tracking(cls, language=None):
         try:
             asyncio.get_running_loop()
             calls.append("event loop")
         except RuntimeError:
             calls.append("executor")
-        return original(cls)
+        return original(cls, language)
 
     with patch.object(Library, "load_seed", classmethod(tracking)):
         await _setup(hass, {"appliance_learning": True}, tmp_path)

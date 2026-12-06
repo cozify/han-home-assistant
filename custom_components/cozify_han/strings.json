@@ -6,12 +6,16 @@
         "title": "Cozify HAN",
         "description": "Enter the IP address of your Cozify HAN. Usually you do not need to: Home Assistant finds the HAN on your network by itself.",
         "data": {
-          "host": "IP address"
+          "host": "IP address",
+          "name": "Name of this place (optional)"
         }
       },
       "discovery_confirm": {
         "title": "Cozify HAN",
-        "description": "Found {name} at {host}. Add it?"
+        "description": "Found {name} at {host}. Add it?",
+        "data": {
+          "name": "Name of this place (optional)"
+        }
       }
     },
     "error": {
@@ -28,7 +32,8 @@
         "title": "Cozify HAN",
         "menu_options": {
           "general": "Integration: update interval, live stream, appliance learning",
-          "pricing": "Price and tariffs: margin, transfer, tax, fees"
+          "pricing": "Price and tariffs: margin, transfer, tax, fees",
+          "house": "House and rooms: name, which rooms this meter measures"
         }
       },
       "general": {
@@ -40,13 +45,11 @@
           "appliance_mask_entities": "Known loads to mask (e.g. EV charger status)",
           "appliance_context_entities": "Devices that give hints (switches, plugs, sensors)",
           "appliance_auto_hints": "Use devices around the house automatically (switches, plugs, chargers, heat pumps, temperatures)",
-          "appliance_exclude_areas": "Areas NOT on this meter (other buildings)",
           "appliance_exclude_entities": "Devices to leave out"
         },
         "data_description": {
           "prefer_sse": "Uses the HAN's server-sent events (GET /sse) for the readings. If the firmware has no /sse or the stream stops, the integration polls as before.",
           "appliance_auto_hints": "Power sensors are subtracted from the HAN readings once it is clear which phases they use, and name cycles directly. Switches, heat pumps and temperature trends become hints, and name cycles automatically once they have matched the same kind of cycle often enough. Everything stays local.",
-          "appliance_exclude_areas": "For example another house or summer cottage in the same Home Assistant: its devices are not measured by this HAN.",
           "appliance_exclude_entities": "For example a second whole-house meter, which would hide everything."
         }
       },
@@ -110,6 +113,14 @@
           "cheap_hours": "Cheap Electricity Now is on during this many of the day's cheapest hours.",
           "price_low": "The colours of the price on the dashboard."
         }
+      },
+      "house": {
+        "title": "House and rooms",
+        "description": "Give this place a name (Home, Cottage) and tick the rooms its meter measures. Put every device in a room in Home Assistant and give each building its own rooms; the integration then connects the right consumption to the right house by itself. A room belongs to one meter only. Leave the list empty to use all rooms.",
+        "data": {
+          "house_name": "Name of this place",
+          "appliance_areas": "Rooms measured by this meter"
+        }
       }
     },
     "error": {
@@ -135,11 +146,17 @@
           "water": "Water heater",
           "ev": "Electric car"
         }
+      },
+      "nilm_edit": {
+        "name": "Appliance to change"
       }
     },
     "text": {
       "nilm_name": {
         "name": "Appliance name"
+      },
+      "nilm_edit_name": {
+        "name": "New appliance name"
       }
     },
     "button": {
@@ -151,6 +168,24 @@
       },
       "nilm_skip": {
         "name": "Skip event"
+      },
+      "nilm_choice_1": {
+        "name": "Suggested name 1"
+      },
+      "nilm_choice_2": {
+        "name": "Suggested name 2"
+      },
+      "nilm_choice_3": {
+        "name": "Suggested name 3"
+      },
+      "nilm_rename": {
+        "name": "Rename appliance"
+      },
+      "nilm_confirm": {
+        "name": "Confirm appliance"
+      },
+      "nilm_forget": {
+        "name": "Remove appliance"
       }
     },
     "sensor": {
@@ -171,6 +206,18 @@
     },
     "enter_name": {
       "message": "Write a name for the appliance first."
+    },
+    "pick_appliance": {
+      "message": "Pick an appliance first."
+    },
+    "measured_name": {
+      "message": "A device that measures its own power takes its name from the device in Home Assistant. Rename the device there."
+    }
+  },
+  "issues": {
+    "unassigned_areas": {
+      "title": "Rooms not assigned to a Cozify HAN",
+      "description": "These rooms have devices but belong to no Cozify HAN: {rooms}. Open Configure → House and rooms for the right meter and tick them, so their consumption is counted in the right house."
     }
   }
 }

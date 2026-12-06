@@ -300,6 +300,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             NilmLastSensor(coordinator, entry, rt, device_info_init),
             NilmActiveSensor(coordinator, entry, rt, device_info_init),
             NilmTodaySensor(coordinator, entry, rt, device_info_init),
+            NilmBaseSensor(coordinator, entry, rt, device_info_init),
             NilmStatusSensor(coordinator, entry, rt, device_info_init),
         ]
         rt.listeners.extend(nilm_sensors)
@@ -712,7 +713,7 @@ class NilmActiveSensor(_NilmBase):
         self._attr_native_unit_of_measurement = "appliances"
 
     def _est(self):
-        return self._rt.engine.active_estimates()
+        return self._rt.active_estimates()
 
     @property
     def native_value(self):
@@ -729,7 +730,7 @@ class NilmActiveSensor(_NilmBase):
 class NilmTodaySensor(_NilmBase):
     """Electricity used today, split into the appliances it went to and the rest."""
 
-    _unrecorded_attributes = frozenset({"appliances"})
+    _unrecorded_attributes = frozenset({"appliances", "week", "month"})
 
     def __init__(self, coordinator, entry, runtime, device_info_data):
         super().__init__(coordinator, entry, runtime, device_info_data)
@@ -747,7 +748,29 @@ class NilmTodaySensor(_NilmBase):
     def extra_state_attributes(self):
         today = self._rt.today()
         return {"known_kwh": today["known_kwh"], "unknown_kwh": today["unknown_kwh"],
-                "appliances": today["appliances"], "currency": self._rt.currency() if self._rt.currency else None}
+                "base_kwh": today["base_kwh"], "base_w": today["base_w"],
+                "appliances": today["appliances"],
+                "week": (self._rt.history or {}).get("week"), "month": (self._rt.history or {}).get("month"), "currency": self._rt.currency() if self._rt.currency else None}
+
+
+class NilmBaseSensor(_NilmBase):
+    """What is always on: the lowest ten-minute level of the house today, without measured devices."""
+
+    def __init__(self, coordinator, entry, runtime, device_info_data):
+        super().__init__(coordinator, entry, runtime, device_info_data)
+        self._attr_name = "Cozify HAN Always On Power"
+        self._attr_unique_id = f"{entry.entry_id}_nilm_base"
+        self._attr_icon = "mdi:power-sleep"
+        self._attr_native_unit_of_measurement = "W"
+        self._attr_device_class = SensorDeviceClass.POWER
+
+    @property
+    def native_value(self):
+        return self._rt.base_today()[0]
+
+    @property
+    def extra_state_attributes(self):
+        return {"energy_today_kwh": self._rt.today()["base_kwh"]}
 
 
 class NilmStatusSensor(_NilmBase):

@@ -98,11 +98,12 @@ class CozifyHanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 if uid := unique_id_from_info(info):
                     await self.async_set_unique_id(uid)
                     self._abort_if_unique_id_configured(updates={CONF_HOST: host})
-                return self.async_create_entry(title=f"Cozify HAN ({host})", data={CONF_HOST: host})
+                name = (user_input.get("name") or "").strip()
+                return self.async_create_entry(title=name or f"Cozify HAN ({host})", data={CONF_HOST: host})
 
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema({vol.Required(CONF_HOST): str}),
+            data_schema=vol.Schema({vol.Required(CONF_HOST): str, vol.Optional("name"): str}),
             errors=errors,
         )
 
@@ -137,11 +138,11 @@ class CozifyHanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_discovery_confirm(self, user_input=None):
         """Ask once before adding a discovered HAN."""
         if user_input is not None:
+            name = (user_input.get("name") or "").strip()
             return self.async_create_entry(
-                title=f"Cozify HAN ({self._host})", data={CONF_HOST: self._host})
-        self._set_confirm_only()
+                title=name or f"Cozify HAN ({self._host})", data={CONF_HOST: self._host})
         return self.async_show_form(
-            step_id="discovery_confirm",
+            step_id="discovery_confirm", data_schema=vol.Schema({vol.Optional("name"): str}),
             description_placeholders={"name": self._name, "host": self._host},
         )
 
@@ -156,7 +157,24 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
 
     async def async_step_init(self, user_input=None):
         """Choose what to change: the integration itself, or price and tariffs."""
-        return self.async_show_menu(step_id="init", menu_options=["general", "pricing"])
+        return self.async_show_menu(step_id="init", menu_options=["house", "general", "pricing"])
+
+    async def async_step_house(self, user_input=None):
+        """What this place is called, and which rooms its meter measures."""
+        from .houses import AREAS, EXCLUDE, suggest_areas
+
+        entry = self.config_entry
+        if user_input is not None:
+            name = (user_input.get("house_name") or "").strip()
+            if name and name != entry.title:
+                self.hass.config_entries.async_update_entry(entry, title=name)
+            options = {k: v for k, v in entry.options.items() if k != EXCLUDE}   # replaced by the rooms chosen here
+            return self.async_create_entry(title="", data={**options, AREAS: user_input.get(AREAS) or []})
+        return self.async_show_form(step_id="house", data_schema=vol.Schema({
+            vol.Optional("house_name", default=entry.title): self._text(),
+            vol.Optional(AREAS, default=suggest_areas(self.hass, entry)):
+                selector.AreaSelector(selector.AreaSelectorConfig(multiple=True)),
+        }))
 
     def _save(self, user_input):
         # each step changes its own settings and keeps the others
@@ -296,10 +314,6 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
                     "appliance_auto_hints",
                     default=opts.get("appliance_auto_hints", True)
                 ): bool,
-                vol.Optional(
-                    "appliance_exclude_areas",
-                    default=opts.get("appliance_exclude_areas", [])
-                ): selector.AreaSelector(selector.AreaSelectorConfig(multiple=True)),
                 vol.Optional(
                     "appliance_exclude_entities",
                     default=opts.get("appliance_exclude_entities", [])

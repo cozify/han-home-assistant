@@ -28,6 +28,16 @@ class Cycle:
         return sum(abs(x) for x in self.dp)
 
     @property
+    def split(self) -> list[float]:
+        total = self.total_w
+        return [abs(x) / total for x in self.dp] if total else [0.0, 0.0, 0.0]
+
+    @property
+    def q_ratio(self) -> float:
+        total = self.total_w
+        return sum(abs(x) for x in self.dq) / total if total else 0.0
+
+    @property
     def n_phases(self) -> int:
         m = max((abs(x) for x in self.dp), default=0)
         return sum(1 for x in self.dp if m and abs(x) >= 0.25 * m)
@@ -47,6 +57,10 @@ class Signature:
     confidence: float = 0.5          # prior for this entry
     mask: bool = False               # known and handled elsewhere (e.g. EV)
     n: int = 0
+    # The shape of the on-step, learned from the cycles the user named (None: not known).
+    split: list[float] | None = None   # share of the power on each phase (L1, L2, L3)
+    rise_s: float | None = None        # how long the power took to rise (a heater: at once; a charger: ramps)
+    q_ratio: float | None = None       # reactive power relative to active (a heater: none; a motor: clear)
 
 
 def _gauss(rel_err: float, tol: float) -> float:
@@ -65,19 +79,49 @@ def score(sig: Signature, cyc: Cycle) -> float:
             s *= max(0.0, d / max(sig.dur_min_s, 1.0)) ** 2
         elif d > sig.dur_max_s:
             s *= max(0.0, sig.dur_max_s / d) ** 2
+    s *= shape(sig, cyc)
     return s * (0.5 + 0.5 * sig.confidence)
+
+
+SPLIT_TOL = 0.2      # half the summed difference of the phase shares
+Q_TOL = 0.1          # difference of reactive/active
+SHAPE_FLOOR = 0.3    # one odd reading never rules an appliance out completely
+
+
+def shape(sig: Signature, cyc: Cycle) -> float:
+    """0.03..1: how well the shape of the on-step fits (phase split, rise time, reactive power)."""
+    f = 1.0
+    if sig.split is not None:
+        dist = sum(abs(a - b) for a, b in zip(sig.split, cyc.split)) / 2.0
+        f *= max(SHAPE_FLOOR, _gauss(dist, SPLIT_TOL))
+    if sig.rise_s is not None:
+        f *= max(SHAPE_FLOOR, _gauss(abs(cyc.rise_s - sig.rise_s), max(6.0, sig.rise_s)))
+    if sig.q_ratio is not None:
+        f *= max(SHAPE_FLOOR, _gauss(abs(cyc.q_ratio - sig.q_ratio), Q_TOL))
+    return f
 
 
 class Library:
     def __init__(self, sigs: list[Signature] | None = None):
         self.sigs: list[Signature] = sigs or []
+        self.other_names: dict[str, str] = {}
 
     @classmethod
-    def load_seed(cls) -> "Library":
+    def load_seed(cls, language: str | None = None) -> "Library":
+        """The starter library, with the appliance names in the given language (sv, fi, en)."""
         data = json.loads((LIB_DIR / "seed.json").read_text(encoding="utf-8"))
         fields = set(Signature.__dataclass_fields__)
-        # "src" and other documentation keys are not part of a signature
-        return cls([Signature(**{k: v for k, v in s.items() if k in fields}) for s in data["signatures"]])
+        lib = cls()
+        lib.other_names = {}        # a name in another language -> the name in this one
+        for s in data["signatures"]:
+            names = s.get("names") or {}
+            name = names.get((language or "sv")[:2]) or names.get("en") or s["name"]
+            for other in names.values():
+                if other != name:
+                    lib.other_names[other] = name
+            # "src" and other documentation keys are not part of a signature
+            lib.sigs.append(Signature(**{**{k: v for k, v in s.items() if k in fields}, "name": name}))
+        return lib
 
     def add(self, sig: Signature) -> None:
         self.sigs = [s for s in self.sigs if s.id != sig.id] + [sig]

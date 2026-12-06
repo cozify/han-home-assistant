@@ -19,6 +19,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # TÄRKEÄÄ: Koska importtasimme 'sensor' ylhäällä, tämä ei enää "blokkaa"
     # Appliance learning (opt-in, local only; off unless enabled in the options)
     await async_setup_nilm(hass, entry)
+    from .houses import update_issue
+    update_issue(hass)      # rooms that belong to no meter (only with several HANs)
 
     await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
     # after the sensors: these share their coordinator
