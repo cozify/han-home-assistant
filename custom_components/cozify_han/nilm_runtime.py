@@ -119,6 +119,7 @@ class NilmRuntime:
         library = Library.load_seed(hass.config.language)
         store.translate_labels(library.other_names)
         self.engine = NilmEngine(store, library=library, mask_pred=self._masked, model=model)
+        self.thermal_note = "not run yet"
         self.thermal: dict[str, dict] = {}          # appliances seen in their own temperature: name -> state
         self.series: dict[str, dict] = store.load_series()   # kind of run -> the temperature that follows it
         self._rejected: set[str] = set()
@@ -433,6 +434,7 @@ class NilmRuntime:
             "subtracted_w": round(sum(m.watts for m in self.meters.subtracted())),
             "hints": hints,
             "unreliable": sorted(self.engine.unreliable),
+            "thermal_note": self.thermal_note,
             "thermal": [{"name": n, "power_w": v["power_w"], "runs_today": v["runs_today"]}
                         for n, v in self.thermal.items()],
             "series": [{"name": r["name"], "sensor": self._names.get(r["entity"], r["entity"]),
@@ -979,6 +981,7 @@ class NilmRuntime:
                    if kind == "temperature" and COOL_WORDS.search(self._names.get(eid, eid))}
         power_id = er.async_get(self.hass).async_get_entity_id("sensor", DOMAIN, f"{self.entry.entry_id}_pi_0")
         if not sensors or not power_id or "recorder" not in self.hass.config.components:
+            self.thermal_note = f"sensors {len(sensors)}, power sensor {'found' if power_id else 'missing'}"
             return
         from homeassistant.components.recorder import get_instance
         from homeassistant.components.recorder.statistics import statistics_during_period
@@ -986,21 +989,25 @@ class NilmRuntime:
         since = dt_util.utcnow() - timedelta(days=3)
         try:
             got = await get_instance(self.hass).async_add_executor_job(partial(
-                statistics_during_period, self.hass, since, None, {power_id, *sensors}, "5minute", None, {"mean"}))
+                statistics_during_period, self.hass, since, None, {power_id, *sensors}, "5minute", None,
+                {"mean", "min"}))
         except Exception as err:  # noqa: BLE001
-            _LOGGER.debug("No statistics for the temperature series: %s", err)
+            self.thermal_note = f"no statistics: {err}"
             return
-        rows = lambda eid: [(float(r["start"]), float(r["mean"])) for r in (got or {}).get(eid, [])  # noqa: E731
-                            if r.get("mean") is not None]
+        rows = lambda eid, key="mean": [(float(r["start"]), float(r[key])) for r in (got or {}).get(eid, [])  # noqa: E731
+                                        if r.get(key) is not None]
         state = self.hass.states.get(power_id)
         scale = 1000.0 if str((state.attributes.get("unit_of_measurement") if state else "W") or "W").lower() == "kw" else 1.0
-        power = [(t, v * scale) for t, v in rows(power_id)]
+        # the lowest reading of each five minutes: short spikes of other appliances do not disturb it
+        power = [(t, v * scale) for t, v in rows(power_id, "min")]
         midnight, now = dt_util.start_of_local_day().timestamp(), dt_util.utcnow().timestamp()
         found: dict[str, dict] = {}
+        notes = [f"power readings {len(power)}"]
         for eid, name in sensors.items():
             temps = rows(eid)
             runs = series_mod.cooling_runs(temps)
             watts = series_mod.run_power(power, runs)
+            notes.append(f"{name}: {len(temps)} readings, {len(runs)} runs, {round(watts) if watts else 'no clear'} W")
             if watts is None or name in self._rejected or name in found:
                 continue
             kwh = cost = 0.0
@@ -1013,6 +1020,7 @@ class NilmRuntime:
             found[name] = {"entity": eid, "power_w": round(watts), "kwh": kwh, "cost": round(cost, 3) if cost else None,
                            "running": bool(runs) and runs[-1][1] >= last and now - last < 900,
                            "runs_today": sum(1 for s, e in runs if e > midnight)}
+        self.thermal_note = "; ".join(notes)
         changed = set(found) != set(self.thermal)
         self.thermal = found
         if changed and self.on_new_appliance:
