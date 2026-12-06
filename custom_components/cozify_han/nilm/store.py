@@ -112,6 +112,19 @@ class Store:
         return Cycle(r["start"], r["end"], [r["dp1"], r["dp2"], r["dp3"]],
                      [r["dq1"], r["dq2"], r["dq3"]], r["rise"] or 0.0), r
 
+    EXPORT_COLS = ("id", "start", "end", "dp1", "dp2", "dp3", "dq1", "dq2", "dq3", "rise",
+                   "sig_id", "score", "label", "label_src", "status")
+
+    @_locked
+    def export_cycles(self, since: float = 0.0, offset: int = 0, limit: int = 500) -> tuple[int, list[list]]:
+        """(total, rows) of the finished cycles since a time, oldest first, for training outside the Pi."""
+        total = self.db.execute("SELECT COUNT(*) FROM cycles WHERE end IS NOT NULL AND start>=?",
+                                (since,)).fetchone()[0]
+        rows = self.db.execute(
+            f"SELECT {', '.join(self.EXPORT_COLS)} FROM cycles WHERE end IS NOT NULL AND start>=?"
+            " ORDER BY start, id LIMIT ? OFFSET ?", (since, limit, offset)).fetchall()
+        return total, [[round(v, 2) if isinstance(v, float) else v for v in r] for r in rows]
+
     @_locked
     def unknown(self, limit: int = 50) -> list[sqlite3.Row]:
         return self.db.execute(

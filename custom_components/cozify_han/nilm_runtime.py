@@ -53,6 +53,11 @@ APPLIANCE_WORDS = re.compile(r"fridge|freezer|kyl|frys|jääkaappi|jaakaappi|pak
 _SENSOR_WORDS = re.compile(r"[\s_-]*(temperature|temperatur|lämpötila|ruuvi|sensor|anturi)$", re.I)
 
 
+def _model(dev) -> str | None:
+    """A device's model; a child device has none (and asking it is deprecated)."""
+    return None if type(dev).__name__ == "ChildDeviceEntry" else getattr(dev, "model", None)
+
+
 def _clean_sensor_name(name: str) -> str:
     """'Kitchen Fridge Ruuvi Temperature' -> 'Kitchen Fridge'."""
     prev = None
@@ -104,6 +109,13 @@ SERVICE_IGNORE = vol.Schema({vol.Required("cycle_id"): vol.Coerce(int)})
 SERVICE_HISTORY = vol.Schema({
     vol.Optional("days", default=7): vol.All(vol.Coerce(int), vol.Range(min=1, max=30)),
     vol.Optional("phase_entities"): vol.All(cv.entity_ids, vol.Length(min=3, max=3)),
+})
+
+
+SERVICE_EXPORT = vol.Schema({
+    vol.Optional("days"): vol.All(vol.Coerce(int), vol.Range(min=1, max=3650)),
+    vol.Optional("offset", default=0): vol.All(vol.Coerce(int), vol.Range(min=0)),
+    vol.Optional("limit", default=500): vol.All(vol.Coerce(int), vol.Range(min=1, max=2000)),
 })
 
 
@@ -258,7 +270,7 @@ class NilmRuntime:
             if area_id in exclude_areas:
                 continue
             if HAN_DEVICE.search(e.entity_id) or (dev and any(
-                    HAN_DEVICE.search(x or "") for x in (dev.name, dev.name_by_user, getattr(dev, "model", None)))):
+                    HAN_DEVICE.search(x or "") for x in (dev.name, dev.name_by_user, _model(dev)))):
                 continue
             domain = e.entity_id.split(".")[0]
             dc = e.device_class or e.original_device_class
@@ -485,11 +497,12 @@ class NilmRuntime:
         return out
 
     def source(self, name: str) -> str:
-        """named (by the user), measured (a device reports it) or recognised (automatic)."""
+        """named (by the user), measured (a device reports it), derived (seen in its own
+        temperature) or recognised (automatic)."""
         if any(sig.source == "personal" and sig.name == name for sig in self.engine.library.sigs):
             return "named"
         if name in self.thermal:
-            return "measured"
+            return "derived"
         return "measured" if name in self.metered_appliances() else "recognised"
 
     def power_now(self, name: str) -> float | None:
@@ -1044,6 +1057,7 @@ class NilmRuntime:
         power = [(t, v * scale) for t, v in rows(power_id, "min")]
         midnight, now = dt_util.start_of_local_day().timestamp(), dt_util.utcnow().timestamp()
         found: dict[str, dict] = {}
+        past: dict[tuple[str, str], list[float]] = {}
         notes = [f"power readings {len(power)}"]
         for eid, name in sensors.items():
             temps = rows(eid)
@@ -1055,6 +1069,9 @@ class NilmRuntime:
                 continue
             kwh = cost = 0.0
             for s, e in runs:
+                if e <= midnight:               # an earlier day: kept for the week and month views
+                    day = dt_util.as_local(dt_util.utc_from_timestamp(s)).date().isoformat()
+                    past.setdefault((day, name), [0.0])[0] += watts * (e - s) / 3600.0 / 1000.0
                 hours = max(0.0, min(e, now) - max(s, midnight)) / 3600.0
                 price = self.price_at(max(s, midnight)) if self.price_at and hours else None
                 kwh += watts * hours / 1000.0
@@ -1067,6 +1084,14 @@ class NilmRuntime:
         self.thermal_note = "; ".join(notes)
         changed = set(found) != set(self.thermal)
         self.thermal = found
+        # the first day read is not a whole day
+        first = dt_util.as_local(dt_util.utc_from_timestamp(min((r[0] for r in power), default=now))).date().isoformat()
+        rows = [(day, name, round(v[0], 2), None) for (day, name), v in past.items() if name in found and day != first]
+        if rows:
+            def keep():
+                self.store.add_usage(rows)
+                self.history = self.periods()
+            await self.hass.async_add_executor_job(keep)
         if changed and self.on_new_appliance:
             self.on_new_appliance()
         for ent in self.listeners:
@@ -1517,10 +1542,22 @@ async def async_setup_nilm(hass: HomeAssistant, entry) -> NilmRuntime | None:
         return await _runtime().async_learn_from_history(
             call.data["days"], call.data.get("phase_entities"))
 
+    async def _export(call: ServiceCall) -> ServiceResponse:
+        cur = _runtime()
+        days = call.data.get("days")
+        since = _now() - days * 86400 if days else 0.0
+        total, rows = await hass.async_add_executor_job(
+            cur.store.export_cycles, since, call.data["offset"], call.data["limit"])
+        return {"total": total, "offset": call.data["offset"], "columns": list(cur.store.EXPORT_COLS),
+                "rows": rows}
+
     if not hass.services.has_service(DOMAIN, "label_cycle"):
         hass.services.async_register(DOMAIN, "label_cycle", _label, SERVICE_LABEL)
         hass.services.async_register(DOMAIN, "ignore_cycle", _ignore, SERVICE_IGNORE)
     if not hass.services.has_service(DOMAIN, "learn_from_history"):
         hass.services.async_register(DOMAIN, "learn_from_history", _history, SERVICE_HISTORY,
                                      supports_response=SupportsResponse.OPTIONAL)
+    if not hass.services.has_service(DOMAIN, "export_cycles"):
+        hass.services.async_register(DOMAIN, "export_cycles", _export, SERVICE_EXPORT,
+                                     supports_response=SupportsResponse.ONLY)
     return rt

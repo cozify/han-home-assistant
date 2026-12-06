@@ -41,6 +41,8 @@ truth), `auto:personal`, `auto:seed`, `auto:model`, `auto:hint`, `auto:series`, 
 
 ## Where a model plugs in today
 
+- Since 1.17.0 the service `cozify_han.export_cycles` returns every stored cycle (all label
+  sources) as its answer, so no file has to be copied from the Pi.
 - `tools/export_cycles.py <db> > cycles.csv` exports the cycles; `tools/train.py cycles.csv -o
   model.json` trains a scikit-learn random forest and writes a small JSON file.
 - `nilm/model.py` runs that file in pure Python on the Pi. Put it in the Home Assistant config

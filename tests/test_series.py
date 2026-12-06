@@ -83,3 +83,19 @@ def test_usage_pattern_describes_a_fridge_and_a_sauna():
     sauna = series.usage_pattern([(d * 86400 + 19 * 3600, d * 86400 + 20.5 * 3600) for d in range(0, 14, 3)], hour)
     assert sauna["part"] == "evening" and sauna["every_min"] is None and sauna["minutes"] == 90 and sauna["per_day"] < 1
     assert series.usage_pattern([(0, 600)], hour) is None
+
+
+async def test_fridge_from_temperature_is_derived_and_keeps_its_name(hass, mock_han, tmp_path):
+    """1.17.1: it is not measured by a device, and its name is the sensor's, so there is nothing to rename."""
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt.thermal = {"Kylskåpet": {"entity": "sensor.f", "power_w": 40, "kwh": 0.2, "cost": None, "pattern": None,
+                                "running": False, "runs_today": 3}}
+    assert rt.source("Kylskåpet") == "derived"
+    rt.async_edit(name="Kylskåpet")
+    await hass.async_block_till_done()
+    assert hass.states.get("text.cozify_han_new_appliance_name").state == "unavailable"
+    rt.async_edit(name=None)
+    await hass.async_block_till_done()
+    assert hass.states.get("text.cozify_han_new_appliance_name").state != "unavailable"
