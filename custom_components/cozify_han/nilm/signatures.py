@@ -164,14 +164,17 @@ class Library:
         for kind, text in (wanted or {}).items():
             entry = find_model(kind, text)
             base = next((s for s in self.sigs if entry and s.id == entry.get("base")), None)
-            if entry is None or base is None:
-                continue
-            sig = Signature(**{**base.__dict__, **{k: v for k, v in entry.items() if k in fields},
+            if entry is not None and entry.get("skip_base") and entry.get("base"):
+                self.skip = set(self.skip) | {entry["base"]}     # the generic starter is wrong for this model
+            if entry is not None:
+                found.append(kind)
+            if entry is None or base is None or not entry.get("power_w"):
+                continue                    # facts only: nothing the meter could be matched against
+            sig = Signature(**{**base.__dict__, **{k: v for k, v in entry.items() if k in fields and v is not None},
                                "id": "model:" + entry["id"], "name": base.name, "source": "seed",
                                "confidence": max(base.confidence, 0.6),
                                "model": f"{entry['brand']} {entry['model']}"})
             self.add(sig)
-            found.append(kind)
         return found
 
     def same_load(self, cyc: Cycle) -> tuple[Signature, float] | None:

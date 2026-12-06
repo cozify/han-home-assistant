@@ -76,8 +76,10 @@ def signatures(library, described: list[dict] | None) -> list[Signature]:
             continue
         sig = Signature(**{**base.__dict__, "id": "desc:" + (_norm(name) or "x"), "name": name, "source": "seed",
                            "confidence": max(base.confidence, 0.5)})
-        if got["model"]:
-            sig = Signature(**{**sig.__dict__, **{k: v for k, v in got["model"].items() if k in fields},
+        if got["model"] and got["model"].get("skip_base"):
+            continue                        # this model has no step of the generic kind (a heat-pump dryer)
+        if got["model"] and got["model"].get("power_w"):
+            sig = Signature(**{**sig.__dict__, **{k: v for k, v in got["model"].items() if k in fields and v is not None},
                                "id": sig.id, "name": name, "model": f"{got['model']['brand']} {got['model']['model']}"})
         if got["hours"]:
             sig.hours = got["hours"]
@@ -90,6 +92,10 @@ def signatures(library, described: list[dict] | None) -> list[Signature]:
 
 def apply(library, described: list[dict] | None) -> None:
     """Add them, and stop the generic guess of the same kind (the user's name replaces it)."""
+    for item in described or []:
+        model = understand(item.get("name") or "", item.get("text") or "")["model"]
+        if model and model.get("skip_base") and model.get("base"):
+            library.skip = set(library.skip) | {model["base"]}
     for sig in signatures(library, described):
         base = understand(sig.name, next((d.get("text") or "" for d in described or []
                                           if (d.get("name") or "").strip() == sig.name), ""))["base"]
