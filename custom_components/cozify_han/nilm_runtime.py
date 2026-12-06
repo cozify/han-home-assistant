@@ -16,14 +16,15 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .nilm import Library, Model, NilmEngine, Store
 from .nilm.categories import guess_category
 from .nilm.history import context_changes, context_state, on_spans, resample, to_float
-from .nilm.meters import LATE_WINDOW_S, Meters, TrendTracker
+from .nilm import series as series_mod
+from .nilm.meters import LATE_WINDOW_S, Meters, TrendTracker, cycle_bucket
 from .nilm.store import signature_id
 
 _LOGGER = logging.getLogger(__name__)
@@ -83,6 +84,7 @@ VEHICLE_PLATFORMS = {"polestar", "polestar_api", "tesla_fleet", "teslemetry", "t
                      "smart", "byd", "mg_saic", "porsche", "zeekr"}
 SINGLE = {"sauna", "ev"}   # a recognised guess of these is not shown next to your own appliance of the same kind
 _SERIAL = re.compile(r",?\s*(SN|S/N|serial)\s*[:#]?\s*\w+$", re.I)
+EDIT_OPEN_S = 300       # the details of a picked appliance close after this long
 CHOICES = 3             # one-tap names offered for an unknown event
 LIST_MIN_W = 300            # unknown events smaller than this are counted, not listed for naming
 NAME_SUFFIXES = (" charging power", " power", " effekt", " teho", " current power")
@@ -115,10 +117,13 @@ class NilmRuntime:
         library = Library.load_seed(hass.config.language)
         store.translate_labels(library.other_names)
         self.engine = NilmEngine(store, library=library, mask_pred=self._masked, model=model)
+        self.series: dict[str, dict] = store.load_series()   # kind of run -> the temperature that follows it
+        self._rejected: set[str] = set()
         self._apply_rejected()
         self.runs: dict[str, dict] = {}
         self.history: dict = {}
         self.editing: dict = {"name": None, "new": ""}
+        self._edit_timer = None
         # Metered devices (EV chargers, plugs) and temperature trends (1.6.0)
         self.meters = Meters(on_learned=self._save_meter)
         self.meters.price_at = lambda ts: self.price_at(ts) if self.price_at else None
@@ -133,6 +138,7 @@ class NilmRuntime:
         self._auto_names: dict[str, str] = {}      # automatically recognised appliances: name -> category
         self._alias: dict[str, str] = {}           # recognised name -> the user's own appliance of that kind
         self.total_today = None                    # set by the sensor platform: kWh imported today
+        self.price_for = None                      # set by the sensor platform: total price from an energy price
         self.trends = TrendTracker()
         self._names: dict[str, str] = {}
         self._kind: dict[str, str] = {}
@@ -175,7 +181,12 @@ class NilmRuntime:
         return self.meters.changing(ts) or False
 
     def _namer(self, cyc) -> str | None:
-        return self.meters.match(cyc.start, cyc.total_w)
+        """A device that measures the same step, else the temperature series this kind of run belongs to."""
+        name = self.meters.match(cyc.start, cyc.total_w)
+        if name:
+            return name
+        rule = self.series.get(cycle_bucket(cyc.n_phases, cyc.total_w))
+        return rule["name"] if rule and rule["name"] not in self._rejected else None
 
     def _save_meter(self, m) -> None:
         self.store.save_meter(m.entity_id, m.sxx, m.sxy, m.n)
@@ -419,6 +430,9 @@ class NilmRuntime:
             "subtracted_w": round(sum(m.watts for m in self.meters.subtracted())),
             "hints": hints,
             "unreliable": sorted(self.engine.unreliable),
+            "series": [{"name": r["name"], "sensor": self._names.get(r["entity"], r["entity"]),
+                        "direction": r["direction"], "share": r["share"], "runs": r["runs"]}
+                       for r in self.series.values()],
             "named_appliances": sorted(self.appliances()),
             "model_loaded": self.engine.model is not None,
             "last_history": self.last_history,
@@ -580,8 +594,8 @@ class NilmRuntime:
         out = {}
         for key, since in (("week", (now - timedelta(days=6)).date()), ("month", now.date().replace(day=1))):
             got = self.store.usage_since(since.isoformat())
-            total = got.pop("__total__", (0.0, 0.0))[0]
-            base = got.pop("__base__", (0.0, 0.0))[0]
+            total = got.pop("__total__", (0.0, None))[0]
+            base = got.pop("__base__", (0.0, None))[0]
             rows = sorted(({"name": n, "kwh": round(k, 1), "cost": round(c, 2) if c else None}
                            for n, (k, c) in got.items() if k >= 0.05), key=lambda r: -r["kwh"])
             known = sum(r["kwh"] for r in rows)
@@ -677,7 +691,7 @@ class NilmRuntime:
         await self.async_appliances_changed()
 
     def _apply_rejected(self) -> None:
-        gone = self.store.rejected()
+        gone = self._rejected = self.store.rejected()
         self.engine.library.sigs = [s for s in self.engine.library.sigs if s.source == "personal" or s.name not in gone]
 
     async def async_appliances_changed(self) -> None:
@@ -738,6 +752,16 @@ class NilmRuntime:
         self.editing.update(changes)
         if self.editing.get("name") not in self.appliances():
             self.editing["name"] = None
+        if self._edit_timer:
+            self._edit_timer()
+            self._edit_timer = None
+        if self.editing.get("name"):
+            # the choice is shared by every phone and computer, so it closes by itself
+            def _close(_now) -> None:
+                self._edit_timer = None
+                self.editing = {"name": None, "new": ""}
+                self._write_naming()
+            self._edit_timer = async_call_later(self.hass, EDIT_OPEN_S, _close)
         self._write_naming()
 
     async def async_edit_apply(self, action: str) -> None:
@@ -906,6 +930,10 @@ class NilmRuntime:
         await self._async_peaks(ids)
         await self._async_counter_bases(start)
         try:
+            await self.async_match_series()
+        except Exception as err:  # noqa: BLE001 - a bonus; the rest works without it
+            _LOGGER.warning("Temperature series could not be compared: %s", err)
+        try:
             await self._async_history_usage()
         except Exception as err:  # noqa: BLE001 - past days are a bonus; today still counts live
             _LOGGER.warning("Past days could not be read from history: %s", err)
@@ -914,6 +942,59 @@ class NilmRuntime:
             self.on_new_appliance()
         for ent in self.listeners:
             ent.async_write_ha_state()
+
+    def _series_name(self, entity: str, direction: str) -> str:
+        """The appliance behind a temperature: the sensor's own name for a fridge or sauna, else the room and what it does."""
+        name = self._names.get(entity, entity)
+        if APPLIANCE_WORDS.search(name):
+            return name
+        words = {"sv": ("värme", "kyla"), "fi": ("lämmitys", "jäähdytys")}.get(
+            (self.hass.config.language or "en")[:2], ("heating", "cooling"))
+        return f"{name}: {words[0] if direction == 'heating' else words[1]}"
+
+    async def async_match_series(self, days: int = 3, temps: dict | None = None) -> dict:
+        """Compare every followed temperature with every kind of run over the last days, and
+        name the runs a temperature clearly follows (a fridge, a freezer, a water heater)."""
+        since = dt_util.utcnow() - timedelta(days=days)
+        sensors = [eid for eid, kind in self._kind.items() if kind == "temperature"]
+        if temps is None:
+            if not sensors or "recorder" not in self.hass.config.components:
+                return {}
+            from homeassistant.components.recorder import get_instance
+            from homeassistant.components.recorder.statistics import statistics_during_period
+
+            got = await get_instance(self.hass).async_add_executor_job(partial(
+                statistics_during_period, self.hass, since, None, set(sensors), "5minute", None, {"mean"}))
+            temps = {eid: [(float(r["start"]), float(r["mean"])) for r in rows if r.get("mean") is not None]
+                     for eid, rows in (got or {}).items()}
+        temps = {eid: rows for eid, rows in temps.items() if len(rows) >= 50}
+
+        def work() -> dict:
+            groups: dict[str, list[tuple[float, float]]] = {}
+            ids: dict[str, list[int]] = {}
+            for r in self.store.runs_since(since.timestamp()):
+                dp = [abs(r["dp1"]), abs(r["dp2"]), abs(r["dp3"])]
+                top = max(dp)
+                bucket = cycle_bucket(sum(1 for v in dp if top and v >= 0.25 * top), sum(dp))
+                groups.setdefault(bucket, []).append((r["start"], r["end"]))
+                ids.setdefault(bucket, []).append(r["id"])
+            found = series_mod.best_matches(temps, groups)
+            rows, rules = [], {}
+            for bucket, (entity, v) in found.items():
+                name = self._series_name(entity, v["direction"])
+                if name in self._rejected:
+                    continue
+                rows.append((bucket, entity, name, v["direction"], v["share"], v["margin"], v["runs"]))
+                rules[bucket] = {"bucket": bucket, "entity": entity, "name": name, **v}
+                self.store.name_runs(ids[bucket], name, v["share"])
+            self.store.save_series(rows)
+            return rules
+
+        self.series = await self.hass.async_add_executor_job(work)
+        _LOGGER.info("Temperature series: %s kinds of runs matched (%s sensors compared)", len(self.series), len(temps))
+        if self.series:
+            await self.async_appliances_changed()
+        return self.series
 
     async def _async_history_usage(self, days: int = 35) -> None:
         """Fill the week and month views, and today's always-on level, from what is already recorded.
@@ -954,24 +1035,37 @@ class NilmRuntime:
                 w = r["mean"] * 1000.0 if unit == "kw" else r["mean"]
                 day = day_of(r)
                 base[day] = min(base.get(day, w), w)
+        # the total price of each past hour: the HAN's recorded energy price plus margin, transfer and tax
+        prices: dict[int, float] = {}
+        price_id = own("price_current")
+        if price_id and self.price_for:
+            got = await job(partial(stats, {price_id}, "hour", None, {"mean"}))
+            for r in (got or {}).get(price_id, []):
+                if r.get("mean") is not None:
+                    when = dt_util.as_local(dt_util.utc_from_timestamp(r["start"]))
+                    prices[int(r["start"]) // 3600] = self.price_for(r["mean"], when)
         this_day = today.date().isoformat()
         if self.meters.base_w is None and this_day in base:
             self.meters.base_w = base[this_day]          # today's always-on level, without waiting
-        measured: dict[str, dict[str, float]] = {}
+        measured: dict[str, dict[str, list[float]]] = {}       # day -> name -> [kWh, cost]
         counters = {c: m.name for eid, c in self._counters.items()
                     if (m := self.meters.meters.get(eid)) is not None and m.name in self.metered_appliances()}
         if counters:
-            got = await job(partial(stats, set(counters), "day", None, {"change"}))
+            got = await job(partial(stats, set(counters), "hour", None, {"change"}))
             for cid, name in counters.items():
                 for r in (got or {}).get(cid, []):
-                    if r.get("change") is not None:
-                        measured.setdefault(day_of(r), {})[name] = max(0.0, kwh(cid, r["change"]))
+                    if r.get("change") is None:
+                        continue
+                    used = max(0.0, kwh(cid, r["change"]))
+                    acc = measured.setdefault(day_of(r), {}).setdefault(name, [0.0, 0.0])
+                    acc[0] += used
+                    acc[1] += used * prices.get(int(r["start"]) // 3600, 0.0) / 100.0
         def cycles():
             out: dict[str, dict[str, list[float]]] = {}
             for label, begin, _end, wh in self.store.cycle_spans(start.timestamp()):
                 label = self._alias.get(label, label)
                 day = dt_util.as_local(dt_util.utc_from_timestamp(begin)).date().isoformat()
-                price = self.price_at(begin) if self.price_at else None
+                price = prices.get(int(begin) // 3600)
                 acc = out.setdefault(day, {}).setdefault(label, [0.0, 0.0])
                 acc[0] += wh / 1000.0
                 acc[1] += wh / 1000.0 * price / 100.0 if price is not None else 0.0
@@ -980,17 +1074,18 @@ class NilmRuntime:
         have = await self.hass.async_add_executor_job(self.store.usage_days)
         shown = self.appliances()
         for day, total in totals.items():
-            if day in have or day == this_day:
-                continue
+            if day == this_day:
+                continue            # (stored days keep their kWh; only a missing cost is filled in)
             exact = measured.get(day, {})
             rough = {n: v for n, v in estimated.get(day, {}).items() if n in shown and n not in exact}
-            room = max(0.0, total - sum(exact.values()))
-            scale = min(1.0, room / sum(v[0] for v in rough.values())) if rough and sum(v[0] for v in rough.values()) else 1.0
-            for n, v in exact.items():
-                rows.append((day, n, round(v, 2), None))
+            room = max(0.0, total - sum(v[0] for v in exact.values()))
+            est = sum(v[0] for v in rough.values())
+            scale = min(1.0, room / est) if est else 1.0
+            for n, (k, c) in exact.items():
+                rows.append((day, n, round(k, 2), round(c, 3) if c else None))
             for n, (k, c) in rough.items():
                 rows.append((day, n, round(k * scale, 2), round(c * scale, 3) if c else None))
-            known = sum(exact.values()) + sum(v[0] for v in rough.values()) * scale
+            known = sum(v[0] for v in exact.values()) + est * scale
             rows.append((day, "__total__", round(total, 2), None))
             rows.append((day, "__base__", round(min(base.get(day, 0.0) * 24 / 1000.0, max(0.0, total - known)), 2), None))
         if rows:
@@ -1232,6 +1327,9 @@ class NilmRuntime:
         for u in self._unsub:
             u()
         self._unsub.clear()
+        if self._edit_timer:
+            self._edit_timer()
+            self._edit_timer = None
         await self.hass.async_add_executor_job(self.store.close)
 
 

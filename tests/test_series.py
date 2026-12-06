@@ -1,0 +1,58 @@
+"""1.16.0: a temperature that follows one kind of run names it (fridge, freezer, water heater)."""
+import random
+
+from custom_components.cozify_han.const import DOMAIN
+from custom_components.cozify_han.nilm import series
+from custom_components.cozify_han.nilm.signatures import Cycle
+
+from .test_appliance_learning import _setup
+
+
+def _fridge(days=2, seed=1):
+    """A fridge: the compressor runs 12 of every ~40 minutes; the air warms 1 °C between and cools while it runs."""
+    rnd = random.Random(seed)
+    runs, temps, t, temp = [], [], 0.0, 5.0
+    end = days * 86400.0
+    while t < end:
+        off = rnd.uniform(1500, 2100)
+        for _ in range(int(off // 300)):
+            temp += 1.0 / (off / 300) + rnd.uniform(-0.03, 0.03)
+            temps.append((t, temp)); t += 300
+        on = rnd.uniform(600, 900)
+        runs.append((t, t + on))
+        for _ in range(int(on // 300) + 1):
+            temp -= 1.0 / (on / 300 + 1) + rnd.uniform(-0.03, 0.03)
+            temps.append((t + 300, temp)); t += 300      # the air answers five minutes later
+    return runs, sorted(temps)
+
+
+def test_fridge_temperature_follows_its_compressor():
+    runs, temps = _fridge()
+    verdict = series.judge(temps, runs)
+    assert verdict and verdict["direction"] == "cooling" and verdict["share"] >= 0.8 and verdict["runs"] > 40
+    rnd = random.Random(7)                               # something else of the same power, at random times
+    other = sorted((s, s + 700) for s in (rnd.uniform(0, 170000) for _ in range(60)))
+    assert series.judge(temps, other) is None
+    room = [(t, 21.0 + 0.2 * random.Random(int(t)).random()) for t, _ in temps]   # a room that does not care
+    assert series.judge(room, runs) is None
+    best = series.best_matches({"sensor.fridge": temps, "sensor.room": room}, {"1:27": runs, "1:30": other})
+    assert list(best) == ["1:27"] and best["1:27"][0] == "sensor.fridge"
+
+
+async def test_matched_series_names_the_runs_and_new_ones(hass, mock_han, tmp_path):
+    import time
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    runs, temps = _fridge()
+    shift = time.time() - 2 * 86400 - 600
+    for s, e in runs:
+        rt.store.add_cycle(Cycle(s + shift, e + shift, [0, 120.0, 0], [0, 40.0, 0], 1.0))
+    rt._names["sensor.kitchen_fridge_temperature"] = "Kylskåpet"
+    rules = await rt.async_match_series(temps={"sensor.kitchen_fridge_temperature": [(t + shift, v) for t, v in temps]})
+    assert [r["name"] for r in rules.values()] == ["Kylskåpet"]
+    assert rt.store.count("auto") == len(runs) and rt.store.count("new") == 0
+    await hass.async_add_executor_job(rt.refresh_stats)
+    assert "Kylskåpet" in rt.appliances() and rt.source("Kylskåpet") == "recognised"
+    assert rt._namer(Cycle(time.time(), None, [0, 118.0, 0], [0, 40.0, 0], 1.0)) == "Kylskåpet"   # the next run too
+    assert rt.store.load_series()

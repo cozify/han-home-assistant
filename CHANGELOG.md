@@ -32,6 +32,7 @@ The biggest update since the first release. Readings now arrive as a live stream
 - Appliances are told apart by the shape of their start (phase split, rise time, reactive power) and by their rhythm, not only by power; the steps of a wash or dish program count as one run.
 - What is always on is shown as its own part, with a table of the last 7 days and this month per appliance. Recognised guesses are marked with "?" and can be confirmed, renamed, merged or removed from the dashboard. Unknown events are named with one tap on a suggested name.
 - **Houses**: each HAN has a name and its own rooms (*Configure → House and rooms*); with several HANs the dashboard has one tab per house and a repair issue lists rooms that belong to no meter. Names of recognised appliances follow Home Assistant's language (sv, fi, en).
+- A temperature that follows one kind of run names it: a fridge with a sensor inside is found from its compressor runs over the last days (no model needed).
 - Everything stays in your Home Assistant. Nothing is sent anywhere.
 
 **Ready-made dashboard.** A dashboard that finds the meter's entities itself and follows the integration's updates. At the very top, the appliances that are running and a warning if the meter or the live stream stops. The normal layout is for everyday use: power, price, the busiest phase against the main fuse, phase gauges, price and power today, consumption per day and the recognised appliances as compact tiles. Switch on *Advanced* for the Technology and Diagnostics tabs: glass panels with status dots, and a *Needs attention* panel that glows red or green. In English, Finnish and Swedish, with glowing cards when `button-card` is installed; built-in cards otherwise.
@@ -47,7 +48,7 @@ The biggest update since the first release. Readings now arrive as a live stream
 
 ### Quality
 
-- 119 automated tests (pytest-homeassistant-custom-component) run on every change on GitHub, together with hassfest and the HACS validation, including a check that every entity from 1.0.14 keeps its unique id, entity id and name.
+- 122 automated tests (pytest-homeassistant-custom-component) run on every change on GitHub, together with hassfest and the HACS validation, including a check that every entity from 1.0.14 keeps its unique id, entity id and name.
 - In daily use on a real installation (firmware 1.0.1.17) since November 2026.
 
 <details>

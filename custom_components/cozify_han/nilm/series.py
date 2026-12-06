@@ -1,0 +1,89 @@
+"""Which temperature follows which appliance, from whole series instead of single events.
+
+A fridge compressor runs dozens of times a day and the fridge gets colder every time it does.
+One such event proves nothing, but if the temperature turns down after most of the starts of
+one kind of power step, and does not at other times, that step is the fridge. The same holds
+for a freezer, a water heater, floor heating or a heat pump against the room temperature.
+
+Pure Python without Home Assistant imports.
+"""
+from __future__ import annotations
+
+from bisect import bisect_right
+
+LAG_S = 300.0          # a temperature answers a few minutes after the power
+MIN_ON_S = 300.0       # shorter runs do not move a temperature measurably
+MAX_GAP_S = 1200.0     # a reading older than this is not used
+EFFECT_C = 0.2         # the temperature must turn by at least this much (°C) to count
+MIN_CYCLES = 10        # runs needed before a series is judged
+MIN_SHARE = 0.7        # share of the runs where the temperature turned the same way
+MIN_MARGIN = 0.3       # ... and how much more often than at other times
+SHIFTS_S = (2700.0, 5400.0, 9000.0)   # "other times": the same runs moved in time
+
+
+def temp_at(series: list[tuple[float, float]], ts: float) -> float | None:
+    """The latest reading at or before ts (series sorted by time)."""
+    i = bisect_right(series, (ts, float("inf"))) - 1
+    if i < 0 or ts - series[i][0] > MAX_GAP_S:
+        return None
+    return series[i][1]
+
+
+def effect(series: list[tuple[float, float]], start: float, end: float) -> float | None:
+    """How much more the temperature changed while the appliance ran than in the same time before."""
+    on = end - start
+    if on < MIN_ON_S:
+        return None
+    before, at_start, at_end = (temp_at(series, t) for t in (start + LAG_S - on, start + LAG_S, end + LAG_S))
+    if before is None or at_start is None or at_end is None:
+        return None
+    return (at_end - at_start) - (at_start - before)
+
+
+def _shares(series, runs) -> tuple[int, float, float, float]:
+    effects = [e for e in (effect(series, s, e) for s, e in runs) if e is not None]
+    if not effects:
+        return 0, 0.0, 0.0, 0.0
+    n = len(effects)
+    return (n, sum(1 for e in effects if e <= -EFFECT_C) / n, sum(1 for e in effects if e >= EFFECT_C) / n,
+            sum(effects) / n)
+
+
+def judge(series: list[tuple[float, float]], runs: list[tuple[float, float]]) -> dict | None:
+    """Does this temperature follow these runs? Returns direction, share, margin and size, or None."""
+    n, cool, heat, mean = _shares(series, runs)
+    if n < MIN_CYCLES:
+        return None
+    direction, share = ("cooling", cool) if cool >= heat else ("heating", heat)
+    chance = 0.0
+    for shift in SHIFTS_S:
+        _, c, h, _ = _shares(series, [(s + shift, e + shift) for s, e in runs])
+        chance = max(chance, c if direction == "cooling" else h)
+    if share < MIN_SHARE or share - chance < MIN_MARGIN:
+        return None
+    return {"direction": direction, "share": round(share, 2), "margin": round(share - chance, 2),
+            "mean_c": round(mean, 2), "runs": n}
+
+
+def best_matches(temps: dict[str, list[tuple[float, float]]],
+                 groups: dict[str, list[tuple[float, float]]]) -> dict[str, tuple[str, dict]]:
+    """group -> (sensor, verdict): each kind of run with the temperature that follows it best.
+
+    A sensor is given to one group only (the one it follows most clearly).
+    """
+    found: list[tuple[float, str, str, dict]] = []
+    for group, runs in groups.items():
+        if len(runs) < MIN_CYCLES:
+            continue
+        for sensor, series in temps.items():
+            verdict = judge(series, runs)
+            if verdict:
+                found.append((verdict["margin"] + verdict["share"], group, sensor, verdict))
+    out: dict[str, tuple[str, dict]] = {}
+    used: set[str] = set()
+    for _score, group, sensor, verdict in sorted(found, key=lambda x: -x[0]):
+        if group in out or sensor in used:
+            continue
+        out[group] = (sensor, verdict)
+        used.add(sensor)
+    return out

@@ -134,4 +134,6 @@ async def test_past_days_are_filled_from_history(recorder_mock, hass, mock_han, 
     assert rt.store.usage_days() <= {dt_util.now().date().isoformat()}
     rt.store.add_usage([("2026-01-01", "__total__", 30.0, None), ("2026-01-01", "Bastun", 6.0, 0.5)])
     rt.store.add_usage([("2026-01-01", "Bastun", 99.0, None)])            # stored days are left alone
-    assert rt.store.usage_since("2026-01-01")["Bastun"][0] == 6.0
+    assert rt.store.usage_since("2026-01-01")["Bastun"] == (6.0, 0.5)
+    rt.store.add_usage([("2026-01-02", "Bastun", 4.0, None)])             # a day without a known price
+    assert rt.store.usage_since("2026-01-01")["Bastun"] == (10.0, None)    # part of the cost is not shown as all of it
