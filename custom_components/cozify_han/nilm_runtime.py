@@ -175,6 +175,7 @@ class NilmRuntime:
         self._ready = False
         self.engine.judge = self._judge
         self.engine.library.skip = household.absent_seeds(entry.options)
+        self.engine.library.wrong = store.wrong_pairs()
         self.engine.library.add_models(entry.options.get(household.MODELS))     # models the household named
         describe.apply(self.engine.library, entry.options.get(describe.DESCRIBED))  # what the user described
         self.engine.local_hour = lambda ts: dt_util.as_local(dt_util.utc_from_timestamp(ts)).hour
@@ -855,6 +856,16 @@ class NilmRuntime:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_appliance")
         if name in self.metered_appliances() or name in self.thermal:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="measured_name")
+        if self.source(name) == "recognised":
+            # A wrong guess, not an appliance to forget: the events are asked about again and this
+            # starter is not guessed for this kind of cycle; it may still be right for another kind.
+            def wrong():
+                self.store.wrong_guess(name)
+                self.engine.library.wrong = self.store.wrong_pairs()
+            await self.hass.async_add_executor_job(wrong)
+            self.seen.pop(name, None)
+            await self.async_appliances_changed()
+            return
         def work():
             self.store.forget_label(name)
             self.store.rebuild_personal()

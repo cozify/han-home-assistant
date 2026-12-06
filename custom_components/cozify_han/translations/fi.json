@@ -190,10 +190,14 @@
       },
       "describe": {
         "title": "Kerro laitteesta",
-        "description": "Kirjoita vapaasti omin sanoin: mikä se on, miten ja milloin sitä käytetään sekä merkki ja malli, jos tiedät ne. Kaikki on valinnaista eikä mitään teknistä tarvita. Esimerkki: \"Kuivausrumpu, Bosch. Käy yleensä tunnin iltapäivällä pyykin jälkeen.\" Integraatio käyttää ymmärtämäänsä arvatakseen paremmin antamallasi nimellä ja säilyttää loput sellaisenaan.\n\nMuuttaaksesi kuvausta kirjoita sama nimi uudelleen. Poistaaksesi kirjoita nimi ja jätä kuvaus tyhjäksi.\n\nJo kuvatut:\n{list}",
+        "description": "Kirjoita vapaasti omin sanoin: mikä se on sekä miten ja milloin sitä käytetään. Kaikki on valinnaista eikä mitään teknistä tarvita. Esimerkki: nimi \"Kuivausrumpu\", merkki ja malli \"Miele TWE720 WP\", kuvaus \"Käy yleensä tunnin iltapäivällä pyykin jälkeen.\" Integraatio käyttää ymmärtämäänsä arvatakseen paremmin antamallasi nimellä ja säilyttää loput sellaisenaan.\n\nMuuttaaksesi kuvausta kirjoita sama nimi uudelleen. Poistaaksesi kirjoita vain nimi.\n\nJo kuvatut:\n{list}",
         "data": {
           "appliance_name": "Nimi",
+          "appliance_model": "Merkki ja malli",
           "appliance_text": "Kuvaus"
+        },
+        "data_description": {
+          "appliance_model": "Merkki ja malli tekevät kuvauksesta tarkan eikä epämääräisen: malli, jonka integraatio tuntee, saa heti oikeat luvut, ja tuntematon malli voidaan tarkistaa valmistajan dokumentaatiosta ja lisätä kaikille. Ne löytyvät arvokilvestä tai käyttöohjeesta."
         }
       }
     },

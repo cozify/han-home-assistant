@@ -12,7 +12,7 @@ import re
 
 from .nilm.signatures import LIB_DIR, Signature, load_models, _norm
 
-DESCRIBED = "described"         # option: [{"name": "Torktumlaren", "text": "..."}]
+DESCRIBED = "described"         # option: [{"name": "Torktumlaren", "model": "Miele TWE720 WP", "text": "..."}]
 NIGHT_BONUS = 0.12
 
 
@@ -26,6 +26,11 @@ def _words() -> dict:
 def _has(text: str, word: str) -> bool:
     """The word (or phrase) starts a word of the text: "torktumlare" in "torktumlaren går"."""
     return re.search(r"(?<![a-zåäö0-9])" + re.escape(word.lower()), text) is not None
+
+
+def _all(item: dict) -> str:
+    """The brand and model field and the free text together (the model is looked for in both)."""
+    return " ".join(x for x in ((item.get("model") or "").strip(), (item.get("text") or "").strip()) if x)
 
 
 def understand(name: str, text: str) -> dict:
@@ -70,7 +75,7 @@ def signatures(library, described: list[dict] | None) -> list[Signature]:
     fields = set(Signature.__dataclass_fields__)
     for item in described or []:
         name = (item.get("name") or "").strip()
-        got = understand(name, item.get("text") or "")
+        got = understand(name, _all(item))
         base = next((s for s in library.sigs if s.id == got["base"]), None)
         if not name or base is None:
             continue
@@ -93,11 +98,11 @@ def signatures(library, described: list[dict] | None) -> list[Signature]:
 def apply(library, described: list[dict] | None) -> None:
     """Add them, and stop the generic guess of the same kind (the user's name replaces it)."""
     for item in described or []:
-        model = understand(item.get("name") or "", item.get("text") or "")["model"]
+        model = understand(item.get("name") or "", _all(item))["model"]
         if model and model.get("skip_base") and model.get("base"):
             library.skip = set(library.skip) | {model["base"]}
     for sig in signatures(library, described):
-        base = understand(sig.name, next((d.get("text") or "" for d in described or []
+        base = understand(sig.name, next((_all(d) for d in described or []
                                           if (d.get("name") or "").strip() == sig.name), ""))["base"]
         library.add(sig)
         if base:
@@ -108,8 +113,9 @@ def summary(described: list[dict] | None) -> list[dict]:
     """For the export: what was written and what was made of it."""
     out = []
     for item in described or []:
-        got = understand(item.get("name") or "", item.get("text") or "")
-        out.append({"name": item.get("name"), "text": item.get("text"), "understood_as": got["base"],
+        got = understand(item.get("name") or "", _all(item))
+        out.append({"name": item.get("name"), "brand_model": item.get("model") or None, "text": item.get("text"),
+                    "understood_as": got["base"],
                     "model": f"{got['model']['brand']} {got['model']['model']}" if got["model"] else None,
                     "hours": sorted(k for k, v in got["hours"].items() if v > 0), "seconds": got["seconds"]})
     return out

@@ -157,6 +157,11 @@ class NilmEngine:
             else:                               # two different kinds fit about as well: power cannot tell
                 unsure = cyc.total_w >= BIG_W and any(
                     o.category != sig.category and v >= sc - CLOSE for o, v in top[1:])
+                # Two appliances this home is known to have (a named model, a description) that fit
+                # about as well: a dishwasher and a washing machine both heat at 2 kW. Ask, do not pick.
+                known = lambda x: x.source == "seed" and x.id.startswith(("model:", "desc:"))  # noqa: E731
+                if known(sig) and any(known(o) and o.name != sig.name and v >= sc - CLOSE for o, v in top[1:]):
+                    unsure = True
         label, src, status = None, None, "new"
         if self.model is not None:
             cls, pm = self.model.predict(cyc)
