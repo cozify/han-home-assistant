@@ -116,3 +116,22 @@ async def test_todays_charging_is_read_from_history(
     m = rt.meters.meters[charger.entity_id]
     assert m.role == "charger" and 5900 < m.wh < 6100 and m.peak == 6000
     assert rt.energy_kwh("Wallbox Left") == pytest.approx(6.0, abs=0.1)
+
+
+async def test_past_days_are_filled_from_history(recorder_mock, hass, mock_han, tmp_path, no_learning_setup_poll):
+    """1.15.6: the week and month views do not start empty."""
+    import time as _t
+    from custom_components.cozify_han.nilm.signatures import Cycle
+    mock_han()
+    hass.config.config_dir = str(tmp_path)
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_HOST: HOST}, options={"appliance_learning": True},
+                            entry_id="past_entry")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    await rt._async_history_usage()                       # nothing recorded yet: must not fail
+    assert rt.store.usage_days() <= {dt_util.now().date().isoformat()}
+    rt.store.add_usage([("2026-01-01", "__total__", 30.0, None), ("2026-01-01", "Bastun", 6.0, 0.5)])
+    rt.store.add_usage([("2026-01-01", "Bastun", 99.0, None)])            # stored days are left alone
+    assert rt.store.usage_since("2026-01-01")["Bastun"][0] == 6.0

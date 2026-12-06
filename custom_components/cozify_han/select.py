@@ -53,12 +53,12 @@ class EventSelect(NamingEntity, SelectEntity):
 
 
 class EditSelect(NamingEntity, SelectEntity):
-    """The appliance to rename, merge, confirm or remove."""
+    """The appliance picked on the dashboard: its details are shown, and it can be renamed,
+    merged, confirmed or removed."""
 
     @property
     def options(self) -> list[str]:
-        measured = set(self._rt.metered_appliances())
-        return [NONE, *sorted(n for n in self._rt.appliances() if n not in measured)]
+        return [NONE, *sorted(self._rt.appliances())]
 
     @property
     def current_option(self) -> str:
@@ -67,11 +67,30 @@ class EditSelect(NamingEntity, SelectEntity):
 
     @property
     def extra_state_attributes(self):
-        name = self._rt.editing.get("name")
-        return {"source": self._rt.source(name) if name in self._rt.appliances() else None}
+        rt, name = self._rt, self._rt.editing.get("name")
+        if name not in rt.appliances():
+            return {"source": None}
+        run = rt.runs.get(name) or {}
+        last = rt.seen.get(name) or {}
+        period = lambda key: next((r for r in ((rt.history or {}).get(key) or {}).get("appliances", [])  # noqa: E731
+                                   if r["name"] == name), {})
+        return {
+            "source": rt.source(name), "category": rt.appliances().get(name), "running": rt.running(name),
+            "power_w": rt.power_now(name) if rt.power_now(name) is not None else last.get("power_w"),
+            "measured": name in rt.metered_appliances(),
+            "today_kwh": rt.energy_kwh(name), "today_cost": rt.cost_of(name),
+            "runs_today": run.get("count", 0), "last_run_start": run.get("start") or last.get("start"),
+            "last_run_end": run.get("end") or last.get("end"),
+            "last_run_kwh": round(run.get("wh", 0.0) / 1000.0, 2) if run else None,
+            "week_kwh": period("week").get("kwh"), "week_cost": period("week").get("cost"),
+            "month_kwh": period("month").get("kwh"), "month_cost": period("month").get("cost"),
+            "currency": rt.currency() if rt.currency else None,
+        }
 
     async def async_select_option(self, option: str) -> None:
-        self._rt.async_edit(name=None if option == NONE else option, new="")
+        # picking the same appliance again closes its details
+        same = option == self._rt.editing.get("name")
+        self._rt.async_edit(name=None if option == NONE or same else option, new="")
 
 
 class CategorySelect(NamingEntity, SelectEntity):

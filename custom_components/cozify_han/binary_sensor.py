@@ -95,6 +95,7 @@ class CozifyApplianceSensor(CozifyBaseEntity, BinarySensorEntity):
             "last_end": ts(last.get("end")),
             "energy_today_kwh": self._rt.energy_kwh(self._name),
             "cost_today": self._rt.cost_of(self._name),
+            "appliance": self._name,
             "source": self._rt.source(self._name),
             "runs_today": (self._rt.runs.get(self._name) or {}).get("count", 0),
             "last_run_start": ts((self._rt.runs.get(self._name) or {}).get("start")),
