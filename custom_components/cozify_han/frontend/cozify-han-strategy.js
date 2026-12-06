@@ -49,7 +49,7 @@ const STR = {
     learning_n: "learning", mirror: "the meter itself", no_metered: "No metered devices found.",
     hints: "Hints", cycle_type: "Cycle type", hits: "Hits", phase_short: "phase",
     no_hints: "No hints yet. They appear when a device changes as a cycle starts.",
-    hint_rule: "Five hits and at least 80 % of cases: the cycle is named automatically.",
+    hint_rule: "A hint is a device in Home Assistant that changed at the same moment as the consumption did, with the number of times. After five times and at least 80 % of cases the consumption gets the device's name by itself. A hint that cannot be true (a fridge at 6 kW) is not counted.",
     from_170: "Shown from version 1.7.0.",
     connection: "Connection", voltage: "Voltage", current: "Current", energy: "Energy",
     import_total: "Imported", export_total: "Exported", peak_import: "Peak import", device_info: "Device",
@@ -113,7 +113,7 @@ const STR = {
     learning_n: "lär sig", mirror: "mätaren själv", no_metered: "Inga effektmätta enheter hittade.",
     hints: "Ledtrådar", cycle_type: "Cykeltyp", hits: "Träffar", phase_short: "fas",
     no_hints: "Inga ledtrådar ännu. De dyker upp när en enhet ändras samtidigt som en cykel startar.",
-    hint_rule: "Fem träffar och minst 80 % av fallen: cykeln döps automatiskt.",
+    hint_rule: "En ledtråd är en enhet i Home Assistant som ändrades i samma ögonblick som förbrukningen, med antalet gånger. Efter fem gånger och minst 80 % av fallen får förbrukningen enhetens namn av sig själv. En ledtråd som inte kan stämma (ett kylskåp på 6 kW) räknas inte.",
     from_170: "Visas från version 1.7.0.",
     connection: "Anslutning", voltage: "Spänning", current: "Ström", energy: "Energi",
     import_total: "Import totalt", export_total: "Export totalt", peak_import: "Maxeffekt import", device_info: "Enhet",
@@ -177,7 +177,7 @@ const STR = {
     learning_n: "oppii", mirror: "mittari itse", no_metered: "Tehoa mittaavia laitteita ei löytynyt.",
     hints: "Vihjeet", cycle_type: "Jakson tyyppi", hits: "Osumat", phase_short: "vaihe",
     no_hints: "Ei vielä vihjeitä. Ne syntyvät, kun laite muuttuu samaan aikaan kun jakso alkaa.",
-    hint_rule: "Viisi osumaa ja vähintään 80 % tapauksista: jakso nimetään automaattisesti.",
+    hint_rule: "Vihje on Home Assistantin laite, joka muuttui samalla hetkellä kuin kulutus, ja kertojen määrä. Viiden kerran ja vähintään 80 %:n jälkeen kulutus saa laitteen nimen itsestään. Vihjettä, joka ei voi pitää paikkaansa (jääkaappi 6 kW:n teholla), ei lasketa.",
     from_170: "Näkyy versiosta 1.7.0 alkaen.",
     connection: "Yhteys", voltage: "Jännite", current: "Virta", energy: "Energia",
     import_total: "Ostettu yhteensä", export_total: "Myyty yhteensä", peak_import: "Huipputeho", device_info: "Laite",
@@ -927,13 +927,6 @@ function luxTechView(m, e, l) {
       const rest = M.length - used.length;
       if (rest > 0) out += '<div style="padding-top:6px">' + muted('${T(l, "followed_more")}'.replace('{0}', rest)) + '</div>';
       return out;` }));
-    right.push(heading(T(l, "hints"), "mdi:lightbulb-on-outline"));
-    right.push(luxPanel({ entity: s, update: [s], rgbJs: "AMBER", htmlJs: `
-      const H = at('${s}', 'hints') || [];
-      if (!H.length) return muted('${T(l, "no_hints")}');
-      let out = '';
-      for (const x of H) out += line(x.count >= 5 ? GREEN : AMBER, x.name + '<br>' + muted(x.phases + '-${T(l, "phase_short")} ≈' + ((x.power_w || 0) / 1000).toFixed(1).replace('.', '${comma}') + ' kW'), x.count);
-      return out + '<div style="padding-top:6px">' + muted('${T(l, "hint_rule")}') + '</div>';` }));
   }
   const sections = [{ type: "grid", cards: left }];
   if (right.length) sections.push({ type: "grid", cards: right });
@@ -1063,12 +1056,6 @@ function techView(m, e, l, lux) {
       `{% for d in m[:15] %}| {{ d.name }} | {{ d.watts }} W | {{ (d.shares | join(' / ')) ~ ' %' if d.shares else '–' }} | ` +
       `{{ '${T(l, "mirror")}' if d.mirror else ('${T(l, "subtracting")}' if d.subtracted else '${T(l, "learning_n")} ' ~ ([d.observations, 6] | min) ~ '/6') }} |\n{% endfor %}` +
       `{% if m | length > 15 %}\n… +{{ m | length - 15 }}{% endif %}{% endif %}` });
-    right.push(heading(T(l, "hints"), "mdi:lightbulb-on-outline"));
-    right.push({ type: "markdown", content:
-      `{% set hs = state_attr('${s}', 'hints') or [] %}{% if not hs %}${T(l, "no_hints")}{% else %}` +
-      `| ${T(l, "device")} | ${T(l, "cycle_type")} | ${T(l, "hits")} |\n|---|---|---:|\n` +
-      `{% for x in hs %}| {{ x.name }} | {{ x.phases }}-${T(l, "phase_short")} ≈{{ ('%.1f' | format((x.power_w or 0) / 1000)) | replace('.', '${dc}') }} kW | {{ x.count }} |\n{% endfor %}` +
-      `\n${T(l, "hint_rule")}{% endif %}` });
   }
   const sections = [{ type: "grid", cards: left }];
   if (right.length) sections.push({ type: "grid", cards: right });

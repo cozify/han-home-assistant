@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from .detector import Event, StepDetector
 from .model import Model
-from .signatures import Cycle, Library, Signature
+from .signatures import Cycle, Library, Signature, name_fits
 from .meters import cycle_bucket
 from .store import Store, signature_id
 
@@ -217,7 +217,8 @@ class NilmEngine:
         shown up with this kind of cycle before, and it names the cycle automatically
         once it has done so at least AUTO_HINT_N times and in AUTO_HINT_SHARE of cases.
         """
-        entities = {e for e in entities if e not in self.unreliable or e in self.trusted_hints}
+        entities = {e for e in entities if (e not in self.unreliable or e in self.trusted_hints)
+                    and self.fits(e, cyc)}
         bucket = cycle_bucket(cyc.n_phases, cyc.total_w)
         if entities:
             self.store.add_assoc(bucket, entities)
@@ -234,6 +235,10 @@ class NilmEngine:
             return self.hint_name(entity), "context", "new"
         return None, None, "new"
 
+    def fits(self, entity: str, cyc: Cycle) -> bool:
+        """A hint must be possible: a device called Fridge does not explain 6 kW on three phases."""
+        return name_fits(self.library.sigs, self.hint_name(entity), cyc.n_phases, cyc.total_w)
+
     def late_hint(self, entity: str, ts: float, window: float = 180.0) -> int:
         """A hint that is only known after the fact (a temperature that began to rise at ts).
 
@@ -244,7 +249,7 @@ class NilmEngine:
         if entity in self.unreliable and entity not in self.trusted_hints:
             return 0
         for cid, cyc, row in self.store.cycles_near(ts, window):
-            if row["status"] not in ("new", "auto"):
+            if row["status"] not in ("new", "auto") or not self.fits(entity, cyc):
                 continue
             bucket = cycle_bucket(cyc.n_phases, cyc.total_w)
             self.store.add_assoc(bucket, {entity})
