@@ -84,3 +84,35 @@ async def test_learn_from_history_finds_past_cycle(
         DOMAIN, "learn_from_history", {"days": 1}, blocking=True, return_response=True)
     assert again["cycles_found"] == 0
     assert again["already_known"] == 1
+
+
+async def test_todays_charging_is_read_from_history(
+        recorder_mock, hass, mock_han, tmp_path, no_learning_setup_poll):
+    """1.13.2: after a restart, today's energy of a charger comes from the recorder."""
+    mock_han()
+    hass.config.config_dir = str(tmp_path)
+    reg = er.async_get(hass)
+    charger = reg.async_get_or_create("sensor", "wallbox", "left", suggested_object_id="left_charging_power",
+                                      original_device_class="power", original_name="Wallbox Left")
+    attrs = {"unit_of_measurement": "kW", "device_class": "power"}
+    now = dt_util.utcnow()
+    start = max(dt_util.start_of_local_day(), now - timedelta(hours=3))
+    # charging at 6 kW for one hour, then off
+    for offset, value in [(0, "6"), (3600, "0")]:
+        hass.states.async_set(charger.entity_id, value, attrs,
+                              timestamp=(start + timedelta(seconds=offset + 60)).timestamp())
+        await hass.async_block_till_done()
+    await async_wait_recording_done(hass)
+    if (now - start).total_seconds() < 3700:
+        pytest.skip("too close to midnight for a whole hour today")
+
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_HOST: HOST},
+                            options={"appliance_learning": True}, entry_id="fill_entry")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    await rt.async_backfill_today()
+    m = rt.meters.meters[charger.entity_id]
+    assert m.role == "charger" and 5900 < m.wh < 6100 and m.peak == 6000
+    assert rt.energy_kwh("Wallbox Left") == pytest.approx(6.0, abs=0.1)

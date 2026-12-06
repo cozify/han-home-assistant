@@ -243,6 +243,7 @@ class NilmRuntime:
                     m.wh, m.cost = self._daily.pop(e.entity_id)
                 if state is not None:
                     m.watts = self._watts(state) or 0.0
+                    m.peak = max(m.peak, m.watts)
         return picked
 
     @staticmethod
@@ -354,7 +355,7 @@ class NilmRuntime:
     def metered_appliances(self) -> dict:
         """Devices that measure their own power and are confirmed to be on this meter: name -> meter."""
         out: dict = {}
-        for m in self.meters.subtracted():
+        for m in self.meters.shown(self.engine.unreliable):
             out.setdefault(m.name, m)
         return out
 
@@ -367,12 +368,12 @@ class NilmRuntime:
             if sig.source != "personal":
                 continue
             # an EV charger you named from its events is now measured by the charger itself
-            if (sig.category or guess_category(sig.name)) == "ev" and "ev" in measured.values():
+            if "ev" in (sig.category, guess_category(sig.name)) and "ev" in measured.values():
                 continue
             out.setdefault(sig.name, sig.category)
         for name, category in measured.items():
             out.setdefault(name, category)
-        kinds = set(out.values())
+        kinds = set(out.values()) | {guess_category(n) for n in out}
         for name, category in self._auto_names.items():
             if category in SINGLE and category in kinds:
                 continue
@@ -596,6 +597,54 @@ class NilmRuntime:
             history.get_significant_states, self.hass, start, end, entity_ids,
             include_start_time_state=True, significant_changes_only=False,
             minimal_response=True, no_attributes=True))
+
+    async def async_backfill_today(self) -> None:
+        """Today's energy and cost of the measured devices from the recorder (after a restart or update)."""
+        if "recorder" not in self.hass.config.components or not self.meters.meters:
+            return
+        start = dt_util.start_of_local_day()
+        end = dt_util.utcnow()
+        ids = [eid for eid, m in self.meters.meters.items() if not m.mirror]
+        try:
+            states = await self._async_states(start, end, ids)
+        except Exception as err:  # noqa: BLE001 - the recorder may be busy or purged; live data still counts
+            _LOGGER.debug("No history for today's appliance energy: %s", err)
+            return
+        now = end.timestamp()
+        for eid, rows in (states or {}).items():
+            m = self.meters.meters.get(eid)
+            if m is None:
+                continue
+            points = []
+            for row in rows:
+                state = row.get("state") if isinstance(row, dict) else getattr(row, "state", None)
+                changed = row.get("last_changed") if isinstance(row, dict) else getattr(row, "last_changed", None)
+                if isinstance(changed, str):
+                    changed = dt_util.parse_datetime(changed)
+                value = to_float(state)
+                if changed is None or value is None:
+                    continue
+                unit = str((self.hass.states.get(eid).attributes.get("unit_of_measurement")
+                            if self.hass.states.get(eid) else "W") or "W").lower()
+                points.append((max(changed.timestamp(), start.timestamp()), value * 1000.0 if unit == "kw" else value))
+            wh = cost = peak = 0.0
+            for (t0, w), (t1, _) in zip(points, [*points[1:], (now, 0.0)]):
+                if w <= 0 or t1 <= t0:
+                    continue
+                part = w * (t1 - t0) / 3600.0
+                wh += part
+                peak = max(peak, w)
+                price = self.price_at(t0) if self.price_at else None
+                if price is not None:
+                    cost += part / 1000.0 * price / 100.0
+            if wh > m.wh:                      # the recorder saw the whole day; live counting only part of it
+                m.wh, m.cost = wh, max(m.cost, cost)
+            m.peak = max(m.peak, peak)
+        await self.hass.async_add_executor_job(self.save_daily)
+        if self.on_new_appliance:
+            self.on_new_appliance()
+        for ent in self.listeners:
+            ent.async_write_ha_state()
 
     async def async_learn_from_history(self, days: int = 7,
                                        phase_entities: list[str] | None = None) -> dict:

@@ -26,7 +26,7 @@ The biggest update since the first release. Readings now arrive as a live stream
 - Unknown events are named from a dashboard, one question at a time: when it happened, how many kW, how long it ran and, if a device changed at the same moment, what it probably was; then *Name it*, *Not now* or *Ignore*. Every named appliance gets its own on/off entity (for example `binary_sensor.cozify_han_sauna`) with today's energy.
 - It uses what Home Assistant already knows: plugs and EV chargers that measure their own power are subtracted from the HAN readings once their phases are learned, and switches, heat pumps and temperatures (a sauna warming up) become hints that learn to name events.
 - *Learn from history* finds events in the readings Home Assistant has already recorded, so there is something to name from the first day.
-- Devices that measure their own power become appliances by themselves once the meter is seen to follow them: an EV charger or a smart plug shows its power, energy and cost today. When a car and its charger both report the charging, it is counted once, as the charger (the car's own sensor also shows charging elsewhere). Appliances recognised at least five times in 30 days get a card too.
+- Devices that measure their own power become appliances by themselves once the meter is seen to follow them: an EV charger or a smart plug shows its power, energy and cost today, read from the recorded history after a restart. When a car and its charger both report the charging, it is counted once, as the charger (the car's own sensor also shows charging elsewhere). Appliances recognised at least five times in 30 days get a card too.
 - *Where the electricity went today* splits today's consumption into the appliances and the part not identified yet (a sankey chart when the `sankey-chart` card is installed, glowing bars otherwise).
 - Only devices that the meter actually answers are used as hints: a device in another building, or one with no load behind it, is left out automatically; rooms of other buildings can also be excluded under *Configure*. Temperature sensors of fridges, freezers and the sauna suggest their own name.
 - Everything stays in your Home Assistant. Nothing is sent anywhere.
@@ -44,7 +44,7 @@ The biggest update since the first release. Readings now arrive as a live stream
 
 ### Quality
 
-- 106 automated tests (pytest-homeassistant-custom-component) run on every change on GitHub, together with hassfest and the HACS validation, including a check that every entity from 1.0.14 keeps its unique id, entity id and name.
+- 108 automated tests (pytest-homeassistant-custom-component) run on every change on GitHub, together with hassfest and the HACS validation, including a check that every entity from 1.0.14 keeps its unique id, entity id and name.
 - In daily use on a real installation (firmware 1.0.1.17) since November 2026.
 
 <details>
