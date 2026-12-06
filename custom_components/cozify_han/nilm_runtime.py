@@ -174,6 +174,8 @@ class NilmRuntime:
         self._ready = False
         self.engine.judge = self._judge
         self.engine.library.skip = household.absent_seeds(entry.options)
+        self.engine.library.add_models(entry.options.get(household.MODELS))     # models the household named
+        self.engine.local_hour = lambda ts: dt_util.as_local(dt_util.utc_from_timestamp(ts)).hour
         self.engine.hint_name = lambda e: self._names.get(e, e)
         self.engine.trusted_hints = set(entry.options.get("appliance_context_entities") or [])
         # name earlier unknown cycles that match the user's own signatures

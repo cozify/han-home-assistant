@@ -16,6 +16,30 @@
         "data": {
           "name": "Ställets namn (valfritt)"
         }
+      },
+      "household_models": {
+        "title": "Märke och modell (frivilligt)",
+        "description": "Skriv märke och modell för de apparater du känner till, till exempel \"Harvia Kivi PI70\". En modell som integrationen känner till får direkt en exakt startpunkt. En modell den inte känner till än lärs in hos dig som förut, och namnet följer med exporterad data så att den kan läggas till i den gemensamma listan för alla. Lämna tomt det du inte vet.",
+        "data": {
+          "model_ev": "Bil eller laddare",
+          "model_sauna": "Bastuaggregat",
+          "model_air_heat_pump": "AC eller luftvärmepump",
+          "model_water_heater": "Varmvattenberedare",
+          "model_floor_heating": "Golvvärme",
+          "model_car_heater": "Motor- eller kupévärmare",
+          "model_dishwasher": "Diskmaskin",
+          "model_washer": "Tvättmaskin",
+          "model_dryer": "Torktumlare"
+        }
+      },
+      "home": {
+        "title": "Om ditt hem",
+        "description": "Tre frivilliga frågor. Med apparatinlärning på känner integrationen igen vad som drar el utifrån mätarens avläsningar, helt inne i Home Assistant. Svaren nedan gör att den inte gissar på sådant som hemmet inte har. Lämna allt tomt för att använda HAN bara som mätare; allt går att ändra senare under Konfigurera.",
+        "data": {
+          "appliance_learning": "Lär in vilka apparater som drar el (lokalt, experimentellt)",
+          "household_heating": "Hur hemmet värms",
+          "household_appliances": "Vad som finns i hemmet"
+        }
       }
     },
     "error": {
@@ -130,6 +154,21 @@
         "data": {
           "household_heating": "Hur hemmet värms",
           "household_appliances": "Vad som finns i hemmet"
+        }
+      },
+      "household_models": {
+        "title": "Märke och modell (frivilligt)",
+        "description": "Skriv märke och modell för de apparater du känner till, till exempel \"Harvia Kivi PI70\". En modell som integrationen känner till får direkt en exakt startpunkt. En modell den inte känner till än lärs in hos dig som förut, och namnet följer med exporterad data så att den kan läggas till i den gemensamma listan för alla. Lämna tomt det du inte vet.",
+        "data": {
+          "model_ev": "Bil eller laddare",
+          "model_sauna": "Bastuaggregat",
+          "model_air_heat_pump": "AC eller luftvärmepump",
+          "model_water_heater": "Varmvattenberedare",
+          "model_floor_heating": "Golvvärme",
+          "model_car_heater": "Motor- eller kupévärmare",
+          "model_dishwasher": "Diskmaskin",
+          "model_washer": "Tvättmaskin",
+          "model_dryer": "Torktumlare"
         }
       }
     },

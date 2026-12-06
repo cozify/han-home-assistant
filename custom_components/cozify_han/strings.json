@@ -16,6 +16,30 @@
         "data": {
           "name": "Name of this place (optional)"
         }
+      },
+      "household_models": {
+        "title": "Brand and model (optional)",
+        "description": "Write the brand and model of the appliances you know, for example \"Harvia Kivi PI70\". A model the integration knows gets an exact starting point at once. A model it does not know yet is learned in your home as before, and its name follows the exported data so that it can be added to the shared list for everyone. Leave empty what you do not know.",
+        "data": {
+          "model_ev": "Car or charger",
+          "model_sauna": "Sauna heater",
+          "model_air_heat_pump": "Air conditioner or air source heat pump",
+          "model_water_heater": "Water heater",
+          "model_floor_heating": "Floor heating",
+          "model_car_heater": "Engine or cabin heater",
+          "model_dishwasher": "Dishwasher",
+          "model_washer": "Washing machine",
+          "model_dryer": "Tumble dryer"
+        }
+      },
+      "home": {
+        "title": "About your home",
+        "description": "Three optional questions. With appliance learning on, the integration recognises what uses electricity from the meter readings, entirely inside Home Assistant. The answers below keep it from guessing things your home does not have. Leave everything empty to use the HAN as a meter only; all of it can be changed later under Configure.",
+        "data": {
+          "appliance_learning": "Learn which appliances use the electricity (local, experimental)",
+          "household_heating": "How the home is heated",
+          "household_appliances": "What the home has"
+        }
       }
     },
     "error": {
@@ -130,6 +154,21 @@
         "data": {
           "household_heating": "How the home is heated",
           "household_appliances": "What the home has"
+        }
+      },
+      "household_models": {
+        "title": "Brand and model (optional)",
+        "description": "Write the brand and model of the appliances you know, for example \"Harvia Kivi PI70\". A model the integration knows gets an exact starting point at once. A model it does not know yet is learned in your home as before, and its name follows the exported data so that it can be added to the shared list for everyone. Leave empty what you do not know.",
+        "data": {
+          "model_ev": "Car or charger",
+          "model_sauna": "Sauna heater",
+          "model_air_heat_pump": "Air conditioner or air source heat pump",
+          "model_water_heater": "Water heater",
+          "model_floor_heating": "Floor heating",
+          "model_car_heater": "Engine or cabin heater",
+          "model_dishwasher": "Dishwasher",
+          "model_washer": "Washing machine",
+          "model_dryer": "Tumble dryer"
         }
       }
     },

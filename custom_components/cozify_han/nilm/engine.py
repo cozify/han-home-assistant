@@ -23,6 +23,8 @@ AUTO_HINT_N = 5         # a discovered hint names cycles itself after this many 
 AUTO_HINT_SHARE = 0.8   # ... and when it accounts for at least this share of them
 MAX_OPEN_S = 12 * 3600  # an unmatched on-step older than this is dropped
 STAGGER_S = 60          # on-steps this close together may belong to one 3-phase load
+PARTIAL_S = 1200        # a heater that ended a cycle this recently is still running (between thermostat pulses)
+PARTIAL_TOL = 0.15      # one element's power, per phase
 OFF_STAGGER_S = 30      # off-steps this close together may be the phases of one load
 PAIR_TOL = 0.2          # relative tolerance for pairing on and off steps
 
@@ -49,6 +51,8 @@ class NilmEngine:
         self.offs: list[Event] = []         # recent off-steps that undid nothing by themselves
         self.model = model
         self.mask_pred = mask_pred          # callable(ts) -> bool, true while a known load runs (EV)
+        self.local_hour = None              # callable(timestamp) -> hour of the day where the home is
+        self.last_end: dict[str, float] = {}    # when each named appliance last ended a cycle
         self.judge = None                   # callable(signature, cycle) -> None (fine), "new" or "masked"
         self.namer = None                   # callable(cycle) -> name of a metered device, or None
         self.hint_name = lambda e: e        # entity id -> name to show for a hint
@@ -138,9 +142,14 @@ class NilmEngine:
                 cid = self.store.add_cycle(cyc, None, 1.0, name, "metered", "auto")
                 return Result(cid, cyc, None, 1.0, name, [], "auto", "metered")
         ctx = self.store.context_near(cyc.start)
-        top = self.library.match(cyc)
+        top = self.library.match(cyc, hour=self.local_hour(cyc.start) if self.local_hour else None)
         sig, sc = (top[0] if top else (None, 0.0))
         unsure = False
+        part = self._partial(cyc, sure=sig is not None and sc >= CONFIDENT)
+        if part is not None:                    # one or two elements of a heater that is running
+            cid = self.store.add_cycle(cyc, part.id, CONFIDENT, part.name, "auto:" + part.source, "auto")
+            self.last_end[part.name] = cyc.end or cyc.start
+            return Result(cid, cyc, part, CONFIDENT, part.name, top, "auto", "auto:" + part.source)
         if sig is not None and sig.source == "seed":
             mine = self.library.same_load(cyc)
             if mine is not None:                # the user's own appliance at this power: never a starter name
@@ -167,8 +176,33 @@ class NilmEngine:
                 label, src, status = sig.name, "auto:" + sig.source, "masked" if sig.mask else "auto"
         elif ctx:
             label, src, status = self._hint(cyc, {r["entity"] for r in ctx})
+        if label and status == "auto":
+            self.last_end[label] = cyc.end or cyc.start
         cid = self.store.add_cycle(cyc, sig.id if sig else None, sc, label, src, status)
         return Result(cid, cyc, sig, sc, label, top, status, src)
+
+    def _partial(self, cyc: Cycle, sure: bool) -> Signature | None:
+        """A heater with an element per phase (`elements` in the data) that is running now, and a
+        pulse of one element's power on one or two phases: the same heater.
+
+        Two phases at once is taken even over another match (little else does that); one phase
+        only when nothing else fits, since a kettle on that phase looks the same.
+        """
+        if cyc.n_phases not in (1, 2) or (sure and cyc.n_phases == 1):
+            return None
+        top = max(abs(x) for x in cyc.dp)
+        active = [abs(x) for x in cyc.dp if abs(x) >= 0.25 * top]
+        for s in sorted(self.library.sigs, key=lambda x: x.source != "personal"):
+            if not s.elements or s.phases != 3 or (s.source == "seed" and s.id in self.library.skip):
+                continue
+            last = self.last_end.get(s.name)
+            if last is None or not (0 <= cyc.start - last <= PARTIAL_S):
+                continue
+            per = s.power_w / 3.0
+            if all(abs(a - per) <= PARTIAL_TOL * per for a in active) \
+                    and (self.judge is None or self.judge(s, cyc) is None):
+                return s
+        return None
 
     def _hint(self, cyc: Cycle, entities: set[str]) -> tuple[str | None, str | None, str]:
         """Devices that changed when the cycle started.

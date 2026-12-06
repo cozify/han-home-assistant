@@ -1,0 +1,27 @@
+{
+  "_comment": "Known appliance models: facts from the manufacturer's documentation, checked against a real measurement where one exists. A model the user names under Configure -> Household gets its own, narrow starting signature. Add a model here (data only, no code) and every user who has it gets a better first guess. See docs/APPLIANCE_LEARNING.md.",
+  "version": 1,
+  "models": [
+    {
+      "id": "harvia_kivi_pi70",
+      "brand": "Harvia",
+      "model": "Kivi PI70",
+      "aliases": [
+        "PI70",
+        "PI70E",
+        "Kivi PI70E",
+        "Kivi"
+      ],
+      "kind": "sauna",
+      "base": "sauna_heater",
+      "phases": 3,
+      "power_w": 6900,
+      "power_tol": 0.08,
+      "element_w": 2300,
+      "elements": true,
+      "facts": "6.9 kW, three 2300 W elements (spare part ZRH-247), internal electronic power regulation.",
+      "measured": "6.8-7.1 kW on three phases; first heating 31 min, then pulses of 10-50 s; also pulses of two elements (2.3 kW on two phases). One home, 2026-12-06.",
+      "src": "Harvia, Instructions for Installation and Use PI70/PI90/PI70E/PI90E (Y05-0090)"
+    }
+  ]
+}

@@ -16,6 +16,30 @@
         "data": {
           "name": "Paikan nimi (valinnainen)"
         }
+      },
+      "household_models": {
+        "title": "Merkki ja malli (valinnainen)",
+        "description": "Kirjoita tuntemiesi laitteiden merkki ja malli, esimerkiksi \"Harvia Kivi PI70\". Malli, jonka integraatio tuntee, saa heti tarkan lähtökohdan. Malli, jota se ei vielä tunne, opitaan kotonasi kuten ennenkin, ja nimi kulkee viedyn datan mukana, jotta se voidaan lisätä yhteiseen luetteloon kaikille. Jätä tyhjäksi se, mitä et tiedä.",
+        "data": {
+          "model_ev": "Auto tai laturi",
+          "model_sauna": "Kiuas",
+          "model_air_heat_pump": "Ilmastointi tai ilmalämpöpumppu",
+          "model_water_heater": "Lämminvesivaraaja",
+          "model_floor_heating": "Lattialämmitys",
+          "model_car_heater": "Lohko- tai sisätilalämmitin",
+          "model_dishwasher": "Astianpesukone",
+          "model_washer": "Pyykinpesukone",
+          "model_dryer": "Kuivausrumpu"
+        }
+      },
+      "home": {
+        "title": "Kodistasi",
+        "description": "Kolme valinnaista kysymystä. Kun laitteiden oppiminen on päällä, integraatio tunnistaa mittarin lukemista, mikä kuluttaa sähköä, kokonaan Home Assistantin sisällä. Alla olevat vastaukset estävät sitä arvaamasta sellaista, mitä kodissasi ei ole. Jätä kaikki tyhjäksi, jos haluat käyttää HANia vain mittarina; kaiken voi muuttaa myöhemmin kohdasta Määritä.",
+        "data": {
+          "appliance_learning": "Opi, mitkä laitteet kuluttavat sähköä (paikallinen, kokeellinen)",
+          "household_heating": "Miten koti lämmitetään",
+          "household_appliances": "Mitä kodissa on"
+        }
       }
     },
     "error": {
@@ -130,6 +154,21 @@
         "data": {
           "household_heating": "Miten koti lämmitetään",
           "household_appliances": "Mitä kodissa on"
+        }
+      },
+      "household_models": {
+        "title": "Merkki ja malli (valinnainen)",
+        "description": "Kirjoita tuntemiesi laitteiden merkki ja malli, esimerkiksi \"Harvia Kivi PI70\". Malli, jonka integraatio tuntee, saa heti tarkan lähtökohdan. Malli, jota se ei vielä tunne, opitaan kotonasi kuten ennenkin, ja nimi kulkee viedyn datan mukana, jotta se voidaan lisätä yhteiseen luetteloon kaikille. Jätä tyhjäksi se, mitä et tiedä.",
+        "data": {
+          "model_ev": "Auto tai laturi",
+          "model_sauna": "Kiuas",
+          "model_air_heat_pump": "Ilmastointi tai ilmalämpöpumppu",
+          "model_water_heater": "Lämminvesivaraaja",
+          "model_floor_heating": "Lattialämmitys",
+          "model_car_heater": "Lohko- tai sisätilalämmitin",
+          "model_dishwasher": "Astianpesukone",
+          "model_washer": "Pyykinpesukone",
+          "model_dryer": "Kuivausrumpu"
         }
       }
     },

@@ -68,15 +68,20 @@ async def test_household_step_saves_and_reaches_the_learning(hass, mock_han, tmp
     flow = await hass.config_entries.options.async_init(entry.entry_id)
     flow = await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "household"})
     assert flow["type"] is FlowResultType.FORM and flow["step_id"] == "household"
-    done = await hass.config_entries.options.async_configure(
+    more = await hass.config_entries.options.async_configure(
         flow["flow_id"], {household.HEATING: "district", household.HAVE: ["sauna", "ev"]})
+    assert more["type"] is FlowResultType.FORM and more["step_id"] == "household_models"
+    done = await hass.config_entries.options.async_configure(more["flow_id"], {"model_sauna": "harvia kivi pi70e"})
     assert done["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
     assert entry.options["appliance_learning"] is True and entry.options[household.HAVE] == ["sauna", "ev"]
     rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
     assert "water_heater_3ph" in rt.engine.library.skip
     got = await hass.services.async_call(DOMAIN, "export_cycles", {}, blocking=True, return_response=True)
-    assert got["household"] == {"heating": "district", "appliances": ["ev", "sauna"], "answered": True}
+    assert got["household"] == {"heating": "district", "appliances": ["ev", "sauna"], "answered": True,
+                                "models": {"sauna": "harvia kivi pi70e"}, "known_models": ["sauna"]}
+    model = next(s for s in rt.engine.library.sigs if s.id == "model:harvia_kivi_pi70")
+    assert (model.power_w, model.power_tol, model.elements, model.model) == (6900, 0.08, True, "Harvia Kivi PI70")
 
 
 async def test_a_meter_seen_through_another_integration_is_not_a_load(hass, mock_han, tmp_path):
@@ -208,3 +213,27 @@ async def test_a_plug_that_switches_with_a_named_appliance_is_asked_about_and_it
     assert rt.store.get_cycle(old)[1]["label"] == "Jura E8 kaffemaskin"
     assert round(rt.store.usage_since("2026-12-05")["Jura E8 kaffemaskin"][0], 2) == 0.3
     assert ir.async_get(hass).async_get_issue(DOMAIN, key) is None
+
+
+def test_knowledge_is_data_elements_of_a_running_heater_and_the_time_of_day():
+    """1.20.0: what a sauna heater is like and when a dishwasher runs come from the data files."""
+    from custom_components.cozify_han.nilm.signatures import find_model
+    assert find_model("sauna", "Harvia PI70")["element_w"] == 2300 and find_model("sauna", "Tylö Sense") is None
+    assert find_model("dishwasher", "PI70") is None                     # the kind must be right as well
+    eng = _engine()
+    for i in range(3):
+        eng.label(eng.store.add_cycle(_sauna(1000.0 + i * 100)), "Bastun", "sauna")
+    two = Cycle(50000.0, 50010.0, [2284.0, 0.0, 2288.0], [0.0, 0.0, 0.0], 0.0)
+    assert eng._close(two).label is None                                # the sauna is not running: not the sauna
+    assert eng._close(_sauna(60000.0)).label == "Bastun"
+    r = eng._close(Cycle(60200.0, 60210.0, [2284.0, 0.0, 2288.0], [0.0, 0.0, 0.0], 0.0))
+    assert (r.label, r.source) == ("Bastun", "auto:personal")           # two of its elements, a minute later
+    kettle = eng._close(Cycle(60300.0, 60400.0, [0.0, 2100.0, 0.0], [0.0, 0.0, 0.0], 0.0))
+    assert kettle.label != "Bastun"                                     # one phase that something else explains
+    # a dishwasher on a timer runs at night, an oven does not (hours in seed.json)
+    lib = Library.load_seed("en")
+    step = Cycle(0.0, 900.0, [0.0, 2100.0, 0.0], [0.0, 0.0, 0.0], 0.0)
+    day = {s.id: v for s, v in lib.match(step, top=20, hour=14)}
+    night = {s.id: v for s, v in lib.match(step, top=20, hour=3)}
+    assert night["dishwasher_heat"] > day["dishwasher_heat"] and night["oven"] < day["oven"]
+    assert lib.match(step, top=1, hour=3)[0][0].id == "dishwasher_heat"
