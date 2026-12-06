@@ -29,6 +29,7 @@ TWIN_MIN_W = 300.0          # two devices both above this ...
 TWIN_TOL = 0.15             # ... within 15 % of each other ...
 TWIN_HITS = 3               # ... for this many minutes measure the same load (a car and its charger)
 RUNNING_W = 30.0            # a metered device counts as running above this ...
+SETTLE_S = 300.0            # readings this soon after start-up are the starting level, not changes
 STANDBY_MAX_W = 100.0       # below this, a level that stays the same ...
 STANDBY_AFTER_S = 1800.0    # ... this long is standby
 RUNNING_SHARE = 0.3         # ... and above this share of its highest power (standby does not count)
@@ -89,6 +90,7 @@ class Meters:
         self._prev_han: list[float] | None = None
         self._prev_dev: dict[str, float] = {}
         self._last_ts: float | None = None
+        self._born: float | None = None
         self._quiet: deque = deque(maxlen=BASE_MINUTES)   # the house without measured devices, per minute
         self.base_w: float | None = None                  # lowest ten-minute level today: what is always on
         self.price_at: Callable[[float], float | None] | None = None   # c/kWh at a time
@@ -111,8 +113,11 @@ class Meters:
             m.changes.append((ts, delta))
         m.watts = watts
         m.peak = max(m.peak, watts)
-        if not m.seen:
-            m.seen, m.ref = True, watts      # the level it had when we started watching: not a change
+        if self._born is None:
+            self._born = ts
+        if not m.seen or ts - self._born < SETTLE_S:
+            # the level it had when we started watching (devices report one by one after a restart)
+            m.seen, m.ref = True, watts
         elif abs(watts - m.ref) > max(10.0, 0.15 * m.ref):
             m.ref, m.ref_ts = watts, ts
 
