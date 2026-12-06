@@ -709,7 +709,7 @@ function detailSection(e, l) {
       ...(e.nilm_edit_name ? [{ type: "conditional", conditions: [{ condition: "state", entity: e.nilm_edit_name, state_not: "unavailable" }],
         card: { type: "entities", show_header_toggle: false, entities: [{ entity: e.nilm_edit_name, name: T(l, "fix_new") }] } }] : []),
       { type: "grid", columns: 2, square: false, cards: [
-        only(luxButton({ name: T(l, "fix_rename"), icon: "mdi:rename", rgb: "77,182,172", tap_action: press(e.nilm_rename) }), mine),
+        only(luxButton({ name: T(l, "fix_rename"), icon: "mdi:rename", rgb: "77,182,172", tap_action: press(e.nilm_rename) }), `(${mine} || ${src} === 'measured')`),
         only(luxButton({ name: T(l, "fix_remove"), icon: "mdi:delete-outline", rgb: "239,83,80", tap_action: press(e.nilm_forget, T(l, "fix_remove_q")) }), mine)] }] } });
   }
   return cards;

@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS series (
   bucket TEXT PRIMARY KEY, entity TEXT, name TEXT, direction TEXT, share REAL, margin REAL, runs INTEGER
 );
 CREATE TABLE IF NOT EXISTS peaks (entity TEXT PRIMARY KEY, peak REAL);
+CREATE TABLE IF NOT EXISTS meter_names (entity TEXT PRIMARY KEY, name TEXT);
 CREATE TABLE IF NOT EXISTS meters (
   entity TEXT PRIMARY KEY, sxx REAL, sxy1 REAL, sxy2 REAL, sxy3 REAL, n INTEGER
 );
@@ -251,6 +252,16 @@ class Store:
         return n
 
     @_locked
+    def meter_names(self) -> dict[str, str]:
+        """The user's own names for measured devices (a plug in front of the coffee machine)."""
+        return {r["entity"]: r["name"] for r in self.db.execute("SELECT entity, name FROM meter_names")}
+
+    @_locked
+    def name_meters(self, entities: list[str], name: str) -> None:
+        self.db.executemany("INSERT OR REPLACE INTO meter_names VALUES (?,?)", [(e, name) for e in entities])
+        self.db.commit()
+
+    @_locked
     def rejected(self) -> set[str]:
         return {r["name"] for r in self.db.execute("SELECT name FROM rejected")}
 
@@ -435,7 +446,7 @@ class Store:
             out.append(Signature(
                 id=r["id"], name=r["name"], category=r["category"], phases=r["phases"],
                 power_w=r["power_w"], power_tol=max(0.08, 0.3 / (r["n"] ** 0.5)),
-                dur_min_s=0.0 if thermo else r["dur_min"] * 0.5,
+                dur_min_s=0.0,      # any appliance with a thermostat also runs in short pulses
                 dur_max_s=1e9 if thermo else max(r["dur_max"] * 1.5, r["dur_min"] + 60),
                 source="personal", confidence=conf, n=r["n"],
                 split=None if r["s1"] is None else [r["s1"], r["s2"], r["s3"]],
