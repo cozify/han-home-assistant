@@ -60,7 +60,9 @@ def meters(hass: HomeAssistant) -> list[dict]:
                 continue
             key = e.unique_id[len(prefix):]
             if key.startswith("appliance_"):
-                appliances.append(e.entity_id)
+                state = hass.states.get(e.entity_id)
+                if state is None or state.state != "unavailable":    # an appliance that is no longer found
+                    appliances.append(e.entity_id)
             else:
                 ents[key] = e.entity_id
         options = entry.options

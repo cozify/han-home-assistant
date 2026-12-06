@@ -1,4 +1,4 @@
-"""One entity per appliance the user has named (appliance learning, opt-in).
+"""One entity per appliance: named by the user, measured by a device or recognised often (opt-in).
 
 binary_sensor.cozify_han_<name> is on while the appliance runs. Loads that
 pulse (a sauna or a heater switching every minute) stay on between pulses for
@@ -77,6 +77,10 @@ class CozifyApplianceSensor(CozifyBaseEntity, BinarySensorEntity):
         return ICONS.get(category, "mdi:power-plug")
 
     @property
+    def available(self) -> bool:
+        return super().available and self._name in self._rt.appliances()
+
+    @property
     def is_on(self) -> bool:
         return self._rt.running(self._name)
 
@@ -89,7 +93,9 @@ class CozifyApplianceSensor(CozifyBaseEntity, BinarySensorEntity):
             "last_power_w": last.get("power_w"),
             "last_start": ts(last.get("start")),
             "last_end": ts(last.get("end")),
-            "energy_today_kwh": self._rt.energy_today.get(self._name, 0.0),
-            "cost_today": self._rt.cost_today.get(self._name),
+            "energy_today_kwh": self._rt.energy_kwh(self._name),
+            "cost_today": self._rt.cost_of(self._name),
+            "source": self._rt.source(self._name),
+            "power_w": self._rt.power_now(self._name),
             "currency": self._rt.currency() if self._rt.currency else None,
         }

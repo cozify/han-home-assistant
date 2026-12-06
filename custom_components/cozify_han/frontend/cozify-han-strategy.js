@@ -64,6 +64,7 @@ const STR = {
     meter_down: "Meter not answering", stream_down: "Live stream down", small_events: "+{0} small events under 0.3 kW",
     pick_hint: "Pick an event, write what it was and press Name it. The same name for the same appliance, even if the power differs.",
     q_title: "What was it?", q_likely: "Probably", q_why: "A device changed at the same moment",
+    today_flow: "Where the electricity went today", flow_unknown: "Not identified", flow_known: "identified", flow_none: "No consumption measured yet today", flow_total: "Today",
     q_noclue: "No clue from your devices. What do you think it was?", q_none: "Nothing to ask about right now",
     q_waiting: "{0} more waiting", q_skip: "Not now", q_today: "Today", q_yesterday: "Yesterday", q_ran: "ran for", q_min: "min", q_name: "What was it called?",
     running_w: "Running", off_w: "Off", today_w: "today", needs_attention: "Needs attention", all_ok: "Everything works",
@@ -123,6 +124,7 @@ const STR = {
     meter_down: "Mätaren svarar inte", stream_down: "Liveströmmen nere", small_events: "+{0} små händelser under 0,3 kW",
     pick_hint: "Välj en händelse, skriv vad det var och tryck Döp. Samma namn för samma apparat, även om effekten skiljer sig.",
     q_title: "Vad var det?", q_likely: "Troligen", q_why: "En enhet ändrades samtidigt",
+    today_flow: "Vart elen gick i dag", flow_unknown: "Inte identifierat", flow_known: "identifierat", flow_none: "Ingen förbrukning uppmätt ännu i dag", flow_total: "I dag",
     q_noclue: "Inga ledtrådar från dina enheter. Vad tror du det var?", q_none: "Inget att fråga om just nu",
     q_waiting: "{0} till väntar", q_skip: "Inte nu", q_today: "Idag", q_yesterday: "Igår", q_ran: "pågick i", q_min: "min", q_name: "Vad heter den?",
     running_w: "Igång", off_w: "Av", today_w: "i dag", needs_attention: "Behöver åtgärd", all_ok: "Allt fungerar",
@@ -182,6 +184,7 @@ const STR = {
     meter_down: "Mittari ei vastaa", stream_down: "Livevirta katkennut", small_events: "+{0} pientä tapahtumaa alle 0,3 kW",
     pick_hint: "Valitse tapahtuma, kirjoita mikä se oli ja paina Nimeä. Sama nimi samalle laitteelle, vaikka teho vaihtelisi.",
     q_title: "Mikä se oli?", q_likely: "Todennäköisesti", q_why: "Laite muuttui samaan aikaan",
+    today_flow: "Mihin sähkö meni tänään", flow_unknown: "Tunnistamaton", flow_known: "tunnistettu", flow_none: "Kulutusta ei ole vielä mitattu tänään", flow_total: "Tänään",
     q_noclue: "Laitteistasi ei löytynyt vihjettä. Mikä se mielestäsi oli?", q_none: "Ei kysyttävää juuri nyt",
     q_waiting: "{0} odottaa vielä", q_skip: "Ei nyt", q_today: "Tänään", q_yesterday: "Eilen", q_ran: "kesti", q_min: "min", q_name: "Mikä sen nimi on?",
     running_w: "Päällä", off_w: "Pois", today_w: "tänään", needs_attention: "Vaatii huomiota", all_ok: "Kaikki toimii",
@@ -554,7 +557,51 @@ function shortName(hass, id) {
   return dn && n.startsWith(dn) ? n.slice(dn.length).trim() || n : n;
 }
 
-function luxAppliancesView(m, e, l, hass) {
+const FLOW_COLORS = ["#ffb300", "#4fc3f7", "#ff7043", "#66bb6a", "#ab47bc", "#26a69a", "#ec407a", "#9ccc65"];
+
+// Today's consumption split into appliances and the rest: a sankey chart when that card is
+// installed, glowing bars otherwise.
+function todayFlow(m, e, l, hass, lux, sankey) {
+  if (!e.nilm_today) return [];
+  const head = heading(T(l, "today_flow"), "mdi:chart-sankey");
+  if (sankey && m.appliances.length) {
+    return [head, full({
+      type: "custom:sankey-chart", show_names: true, show_icons: false, height: 260, round: 1, wide: true,
+      unit_prefix: "k", energy_date_selection: false, min_state: 0.01,
+      sections: [
+        { entities: [{ entity_id: e.nilm_today, name: T(l, "flow_total"), color: "#ffd54f",
+          children: [...m.appliances, "cozify_han_unknown"] }] },
+        { entities: [
+          ...m.appliances.map((id, i) => ({ entity_id: id, attribute: "energy_today_kwh", unit_of_measurement: "kWh",
+            name: shortName(hass, id), color: FLOW_COLORS[i % FLOW_COLORS.length] })),
+          { entity_id: "cozify_han_unknown", type: "remaining_parent_state", name: T(l, "flow_unknown"), color: "#78909c" }] },
+      ] })];
+  }
+  if (!lux) return [head, full({ type: "entities", entities: [{ entity: e.nilm_today, name: T(l, "flow_total") }] })];
+  const comma = l === "en" ? "." : ",";
+  return [head, luxPanel({ entity: e.nilm_today, update: [e.nilm_today], rgbJs: "AMBER", htmlJs: `
+    const a = entity.attributes, rows = a.appliances || [], total = Number(entity.state) || 0;
+    if (!total) return muted('${T(l, "flow_none")}');
+    const C = ${JSON.stringify(FLOW_COLORS)}, UNK = '#78909c';
+    const n = (v, d) => Number(v).toFixed(d).replace('.', '${comma}');
+    const cur = ${JSON.stringify(CURRENCY)}[a.currency] || a.currency || '';
+    const safe = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const parts = rows.map((r, i) => ({ name: safe(r.name), kwh: r.kwh, cost: r.cost, c: C[i % C.length] }));
+    if (a.unknown_kwh >= 0.01) parts.push({ name: '${T(l, "flow_unknown")}', kwh: a.unknown_kwh, c: UNK });
+    const pct = (v) => Math.max(0, Math.min(100, v / total * 100));
+    const bar = '<div style="display:flex;height:16px;border-radius:8px;overflow:hidden;margin:8px 0 10px;background:rgba(255,255,255,0.06)">' +
+      parts.map((x) => '<div style="width:' + pct(x.kwh) + '%;background:' + x.c + ';box-shadow:0 0 8px ' + x.c + '"></div>').join('') + '</div>';
+    const row = (x) => '<div style="padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.06)">' +
+      '<div style="display:flex;justify-content:space-between;gap:10px"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' +
+      '<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:' + x.c + ';box-shadow:0 0 6px ' + x.c + ';margin-right:8px"></span>' + x.name + '</span>' +
+      '<b style="white-space:nowrap">' + n(x.kwh, 1) + ' kWh' + (x.cost >= 0.005 ? ' · ' + n(x.cost, 2) + ' ' + cur : '') + '</b></div>' +
+      '<div style="height:4px;border-radius:2px;margin-top:4px;width:' + Math.max(2, pct(x.kwh)) + '%;background:' + x.c + ';opacity:0.85"></div></div>';
+    return '<div style="display:flex;justify-content:space-between;align-items:baseline">' +
+      '<span style="font-size:26px;font-weight:300">' + n(total, 1) + ' kWh</span>' +
+      muted(Math.round(pct(a.known_kwh)) + ' % ${T(l, "flow_known")}') + '</div>' + bar + parts.map(row).join('');` })];
+}
+
+function luxAppliancesView(m, e, l, hass, sankey) {
   const sections = [];
   const comma = l === "en" ? "." : ",";
   const named = m.appliances.length
@@ -564,10 +611,12 @@ function luxAppliancesView(m, e, l, hass) {
       onJs: "entity.state === 'on'",
       stJs: `(() => { const a = entity.attributes; const kwh = Number(a.energy_today_kwh) || 0; const c = Number(a.cost_today);
         const cost = c >= 0.005 ? ' · ' + c.toFixed(2).replace('.', '${comma}') + ' ' + (${JSON.stringify(CURRENCY)}[a.currency] || a.currency || '') : '';
-        if (entity.state === 'on') return '${T(l, "running_w")}' + cost;
+        if (entity.state === 'on') return (a.power_w >= 100 ? (a.power_w / 1000).toFixed(1).replace('.', '${comma}') + ' kW' : '${T(l, "running_w")}') + cost;
         return kwh > 0.05 ? kwh.toFixed(1).replace('.', '${comma}') + ' kWh' + (cost || ' ${T(l, "today_w")}') : '${T(l, "off_w")}'; })()` }))
     : [{ type: "markdown", content: T(l, "none_named") }];
   sections.push({ type: "grid", cards: [heading(T(l, "running"), "mdi:home-lightning-bolt"), ...named] });
+  const flow = todayFlow(m, e, l, hass, true, sankey);
+  if (flow.length) sections.push({ type: "grid", cards: flow });
 
   const naming = [];
   if (e.nilm_pick && e.nilm_unknown) {
@@ -607,8 +656,8 @@ function luxAppliancesView(m, e, l, hass) {
   return { title: T(l, "appliances"), path: "apparater", type: "sections", max_columns: 2, sections };
 }
 
-function appliancesView(m, e, l, lux, hass) {
-  if (lux && m.learning) return luxAppliancesView(m, e, l, hass);
+function appliancesView(m, e, l, lux, hass, sankey) {
+  if (lux && m.learning) return luxAppliancesView(m, e, l, hass, sankey);
   const sections = [];
   if (!m.learning) {
     sections.push({ type: "grid", cards: [heading(T(l, "learning_off"), "mdi:brain"),
@@ -929,12 +978,12 @@ class CozifyHanDashboardStrategy extends HTMLElement {
     const m = meters.find((x) => x.entry_id === config.entry_id) || meters[0];
     const e = m.entities || {};
     // wait for both custom cards at once (they load in parallel), at most 1.5 s
-    const [hasButton, hasApex] = config.luxury === false ? [false, false]
-      : await Promise.all([defined("button-card", 1500), defined("apexcharts-card", 1500)]);
+    const [hasButton, hasApex, hasSankey] = config.luxury === false ? [false, false, false]
+      : await Promise.all([defined("button-card", 1500), defined("apexcharts-card", 1500), defined("sankey-chart", 1500)]);
     const lux = hasButton;
     const apex = lux && hasApex;
     const fuse = parseFloat((hass.states[e.conf_fuse] || {}).state) || 25;
-    const views = [overview(m, e, l, lux, apex, fuse, hass, !!config.advanced), appliancesView(m, e, l, lux, hass)];
+    const views = [overview(m, e, l, lux, apex, fuse, hass, !!config.advanced), appliancesView(m, e, l, lux, hass, lux && hasSankey)];
     if (config.advanced) views.push(techView(m, e, l, lux), diagnosticsView(m, e, l, hass, lux, fuse));
     return { title: meters.length > 1 ? m.title : "Cozify HAN", views };
   }

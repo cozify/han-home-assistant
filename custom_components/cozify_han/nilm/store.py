@@ -28,12 +28,16 @@ CREATE INDEX IF NOT EXISTS ix_context_ts ON context(ts);
 CREATE TABLE IF NOT EXISTS assoc (
   bucket TEXT, entity TEXT, n INTEGER, PRIMARY KEY (bucket, entity)
 );
+CREATE TABLE IF NOT EXISTS daily (
+  day TEXT, entity TEXT, wh REAL, cost REAL, PRIMARY KEY (day, entity)
+);
 CREATE TABLE IF NOT EXISTS meters (
   entity TEXT PRIMARY KEY, sxx REAL, sxy1 REAL, sxy2 REAL, sxy3 REAL, n INTEGER
 );
 """
 
-SCHEMA_VERSION = 2          # 2: one personal signature per power level of a named appliance
+SCHEMA_VERSION = 3          # 2: one personal signature per power level of a named appliance
+                            # 3: phase shares relearned from one load at a time
 SAME_MODE_TOL = 0.3         # labelled cycles within this relative power share a signature
 
 
@@ -58,8 +62,12 @@ class Store:
         self.db = sqlite3.connect(self.path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
-        if self.db.execute("PRAGMA user_version").fetchone()[0] < SCHEMA_VERSION:
-            self.rebuild_personal()
+        version = self.db.execute("PRAGMA user_version").fetchone()[0]
+        if version < SCHEMA_VERSION:
+            if version < 2:
+                self.rebuild_personal()
+            if version < 3:
+                self.db.execute("DELETE FROM meters")
             self.db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
             self.db.commit()
 
@@ -140,6 +148,26 @@ class Store:
         for label, wh, _ in self.labelled_cycles(since):
             out[label] = out.get(label, 0.0) + wh
         return out
+
+    @_locked
+    def auto_labels(self, since: float) -> dict[str, int]:
+        """Names given automatically (library, hints) and how many cycles each has since a time."""
+        return {r["label"]: r["n"] for r in self.db.execute(
+            "SELECT label, COUNT(*) AS n FROM cycles WHERE status='auto' AND label IS NOT NULL"
+            " AND start>=? GROUP BY label", (since,))}
+
+    @_locked
+    def save_daily(self, day: str, rows: list[tuple[str, float, float]]) -> None:
+        self.db.executemany("INSERT INTO daily VALUES (?,?,?,?) ON CONFLICT(day, entity)"
+                            " DO UPDATE SET wh=excluded.wh, cost=excluded.cost",
+                            [(day, e, wh, cost) for e, wh, cost in rows])
+        self.db.execute("DELETE FROM daily WHERE day<>?", (day,))
+        self.db.commit()
+
+    @_locked
+    def load_daily(self, day: str) -> dict[str, tuple[float, float]]:
+        return {r["entity"]: (r["wh"], r["cost"])
+                for r in self.db.execute("SELECT entity, wh, cost FROM daily WHERE day=?", (day,))}
 
     # --- personal signatures -------------------------------------------
     @_locked

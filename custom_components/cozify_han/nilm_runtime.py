@@ -23,7 +23,7 @@ from .const import DOMAIN
 from .nilm import Model, NilmEngine, Store
 from .nilm.categories import guess_category
 from .nilm.history import context_changes, context_state, on_spans, resample, to_float
-from .nilm.meters import Meters, TrendTracker
+from .nilm.meters import RUNNING_W, Meters, TrendTracker
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -56,6 +56,18 @@ def _clean_sensor_name(name: str) -> str:
     return name or prev
 
 
+AUTO_APPLIANCE_N = 5    # a name given automatically becomes an appliance after this many cycles in 30 days
+# Integrations of fixed EV chargers, and of cars (whose own sensor also shows charging elsewhere).
+CHARGER_PLATFORMS = {"wallbox", "ocpp", "easee", "zaptec", "go_echarger", "goecharger", "tesla_wall_connector",
+                     "ohme", "myenergi", "evse_load_balancer", "openevse", "keba", "alfen_wallbox", "peblar",
+                     "charge_amps", "chargeamps", "garo", "webasto_unite", "v2c", "elli", "nrgkick"}
+VEHICLE_PLATFORMS = {"polestar", "polestar_api", "tesla_fleet", "teslemetry", "tessie", "tesla_custom",
+                     "volkswagen_we_connect_id", "volkswagencarnet", "cupra_we_connect", "myskoda", "audiconnect",
+                     "bmw_connected_drive", "mercedesme", "mbapi2020", "kia_uvo", "hyundai_kia_connect",
+                     "renault", "nissan_leaf", "volvo", "volvooncall", "ford", "fordpass", "toyota", "jlrincontrol",
+                     "smart", "byd", "mg_saic", "porsche", "zeekr"}
+SINGLE = {"sauna", "ev"}   # a recognised guess of these is not shown next to your own appliance of the same kind
+_SERIAL = re.compile(r",?\s*(SN|S/N|serial)\s*[:#]?\s*\w+$", re.I)
 LIST_MIN_W = 300            # unknown events smaller than this are counted, not listed for naming
 NAME_SUFFIXES = (" charging power", " power", " effekt", " teho", " current power")
 
@@ -87,7 +99,11 @@ class NilmRuntime:
         self.engine = NilmEngine(store, mask_pred=self._masked, model=model)
         # Metered devices (EV chargers, plugs) and temperature trends (1.6.0)
         self.meters = Meters(on_learned=self._save_meter)
+        self.meters.price_at = lambda ts: self.price_at(ts) if self.price_at else None
         self._meter_sums = store.load_meters()
+        self._daily = store.load_daily(dt_util.now().date().isoformat())   # metered energy so far today
+        self._auto_names: dict[str, str] = {}      # automatically recognised appliances: name -> category
+        self.total_today = None                    # set by the sensor platform: kWh imported today
         self.trends = TrendTracker()
         self._names: dict[str, str] = {}
         self._kind: dict[str, str] = {}
@@ -212,6 +228,7 @@ class NilmRuntime:
                 for suffix in NAME_SUFFIXES:
                     if name.lower().endswith(suffix):
                         name = name[: -len(suffix)]
+                name = _SERIAL.sub("", name).strip() or name
             else:
                 name = friendly
             self._names[e.entity_id] = name
@@ -219,7 +236,11 @@ class NilmRuntime:
             picked.append(e.entity_id)
             if kind == "power":
                 sums = self._meter_sums.get(e.entity_id)
-                m = self.meters.add(e.entity_id, name, *(sums or (0.0, None, 0)))
+                role = ("charger" if e.platform in CHARGER_PLATFORMS
+                        else "vehicle" if e.platform in VEHICLE_PLATFORMS else "")
+                m = self.meters.add(e.entity_id, name, *(sums or (0.0, None, 0)), role=role)
+                if e.entity_id in self._daily:
+                    m.wh, m.cost = self._daily.pop(e.entity_id)
                 if state is not None:
                     m.watts = self._watts(state) or 0.0
         return picked
@@ -279,6 +300,10 @@ class NilmRuntime:
         if _now() - self._reliability_at > 600:
             self._reliability_at = _now()
             self.refresh_reliability()
+            self.save_daily()
+        auto = {n: c for n, c in self.store.auto_labels(_now() - 30 * 86400).items() if c >= AUTO_APPLIANCE_N}
+        by_name = {sig.name: sig.category for sig in self.engine.library.sigs}
+        self._auto_names = {n: by_name.get(n) or guess_category(n) for n in auto}
         kinds: dict[str, int] = {}
         for k in self._kind.values():
             kinds[k] = kinds.get(k, 0) + 1
@@ -326,28 +351,91 @@ class NilmRuntime:
         self._stats_at = _now()
 
     # --- named appliances ------------------------------------------------------
+    def metered_appliances(self) -> dict:
+        """Devices that measure their own power and are confirmed to be on this meter: name -> meter."""
+        out: dict = {}
+        for m in self.meters.subtracted():
+            out.setdefault(m.name, m)
+        return out
+
     def appliances(self) -> dict[str, str]:
-        """Appliances the user has named: name -> category."""
+        """Appliances to show: named by the user, measured by a device, or recognised often: name -> category."""
+        measured = {name: ("ev" if m.role or "charg" in m.entity_id else guess_category(name))
+                    for name, m in self.metered_appliances().items()}
         out: dict[str, str] = {}
         for sig in self.engine.library.sigs:
-            if sig.source == "personal":
-                out.setdefault(sig.name, sig.category)
+            if sig.source != "personal":
+                continue
+            # an EV charger you named from its events is now measured by the charger itself
+            if (sig.category or guess_category(sig.name)) == "ev" and "ev" in measured.values():
+                continue
+            out.setdefault(sig.name, sig.category)
+        for name, category in measured.items():
+            out.setdefault(name, category)
+        kinds = set(out.values())
+        for name, category in self._auto_names.items():
+            if category in SINGLE and category in kinds:
+                continue
+            out.setdefault(name, category)
         return out
+
+    def source(self, name: str) -> str:
+        """named (by the user), measured (a device reports it) or recognised (automatic)."""
+        if any(sig.source == "personal" and sig.name == name for sig in self.engine.library.sigs):
+            return "named"
+        return "measured" if name in self.metered_appliances() else "recognised"
+
+    def power_now(self, name: str) -> float | None:
+        m = self.metered_appliances().get(name)
+        return round(m.watts) if m is not None else None
 
     def running(self, name: str, now: float | None = None) -> bool:
         """On while a matching on-step is open, and for HOLD_S after its last cycle.
 
         The hold keeps pulsing loads (a sauna or a heater switching every minute) on
-        between pulses instead of flickering.
+        between pulses instead of flickering. A measured device is on while it draws power.
         """
+        m = self.metered_appliances().get(name)
+        if m is not None:
+            return m.watts >= RUNNING_W
         now = now or _now()
         last = self.seen.get(name)
         if last and now - last["end"] < HOLD_S:
             return True
         for ev, sig, sc in self.engine.active_estimates():
-            if sig is not None and sig.source == "personal" and sig.name == name and sc >= 0.55:
+            if sig is not None and sig.name == name and sc >= 0.55:
                 return True
         return False
+
+    def energy_kwh(self, name: str) -> float:
+        """Energy today: from the device's own readings when it has them, else from its cycles."""
+        kwh = self.energy_today.get(name, 0.0)
+        m = self.metered_appliances().get(name)
+        return round(max(kwh, m.wh / 1000.0), 3) if m is not None else kwh
+
+    def cost_of(self, name: str) -> float | None:
+        cost = self.cost_today.get(name)
+        m = self.metered_appliances().get(name)
+        if m is not None and m.cost > (cost or 0.0):
+            cost = round(m.cost, 3)
+        return cost
+
+    def today(self) -> dict:
+        """Where today's electricity went: per appliance, and how much is not explained."""
+        rows = [{"name": n, "kwh": round(self.energy_kwh(n), 2), "cost": self.cost_of(n)} for n in self.appliances()]
+        rows = sorted((r for r in rows if r["kwh"] >= 0.01), key=lambda r: -r["kwh"])
+        known = sum(r["kwh"] for r in rows)
+        total = self.total_today() if self.total_today else None
+        if total is None or total < known:      # rough cycle estimates can add up to more than the meter
+            total = known
+        return {"total_kwh": round(total, 2), "known_kwh": round(known, 2),
+                "unknown_kwh": round(max(0.0, total - known), 2), "appliances": rows}
+
+    def save_daily(self) -> None:
+        """Executor: keep the measured devices' energy over a restart."""
+        rows = [(m.entity_id, m.wh, m.cost) for m in self.meters.meters.values() if m.wh > 0]
+        if rows:
+            self.store.save_daily(dt_util.now().date().isoformat(), rows)
 
     def refresh_energy(self) -> None:
         """Energy today per named appliance (run in the executor)."""
@@ -361,7 +449,10 @@ class NilmRuntime:
                 cost[label] = cost.get(label, 0.0) + wh / 1000.0 * price / 100.0
         self.energy_today = {k: round(v / 1000.0, 3) for k, v in energy.items()}
         self.cost_today = {k: round(v, 3) for k, v in cost.items()}
-        self._energy_day = dt_util.now().date().isoformat()
+        today = dt_util.now().date().isoformat()
+        if self._energy_day is not None and self._energy_day != today:
+            self.meters.reset_energy()
+        self._energy_day = today
 
     async def async_appliances_changed(self) -> None:
         """After labelling: refresh entities and add one for a new name."""
@@ -483,6 +574,8 @@ class NilmRuntime:
         if results or _now() - self._stats_at > 60:
             await self.hass.async_add_executor_job(self.refresh_stats)
             self.async_auto_pick()
+            if self.on_new_appliance:
+                self.on_new_appliance()      # measured and recognised appliances get their entity
             if not results:
                 for ent in self.listeners:
                     if getattr(ent, "is_status", False):

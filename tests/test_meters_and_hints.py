@@ -257,3 +257,103 @@ async def test_other_han_integrations_and_offered_power_are_not_followed(hass, m
     assert kettle.entity_id in followed
     assert copy.entity_id not in followed and offered.entity_id not in followed
     assert cpu.entity_id not in rt._kind
+
+
+# --- 1.13.0: measured devices are appliances; today's consumption split ---------------------
+
+def test_twins_are_counted_once_and_energy_is_measured():
+    m = Meters()
+    m.add("sensor.car_charging_power", "Polestar")
+    m.add("sensor.wallbox_charging_power", "Wallbox Left")
+    t = 0.0
+    for minute in range(30):                               # both report the same charging
+        w = [0, 6, 6, 3, 3, 9, 9, 0][minute % 8] * 1000.0
+        m.set_value("sensor.car_charging_power", t, w)
+        m.set_value("sensor.wallbox_charging_power", t, w * 0.98)
+        for _ in range(6):
+            m.han_sample(t, [300 + w / 3] * 3)
+            t += 10
+    assert [x.name for x in m.subtracted()] == ["Polestar"]        # not subtracted twice
+    assert abs(sum(m.meters["sensor.car_charging_power"].shares()) - 1.0) < 1e-6
+    left = m.residual([300 + 3000.0] * 3)                          # 9 kW charging at this moment?
+    m.set_value("sensor.car_charging_power", t, 9000.0)
+    assert all(abs(v - 300) < 200 for v in m.residual([300 + 3000.0] * 3)), left
+    wh = m.meters["sensor.car_charging_power"].wh
+    assert 2000 < wh < 2600                                        # 30 min at 4.5 kW on average
+    m.reset_energy()
+    assert m.meters["sensor.car_charging_power"].wh == 0
+
+
+async def test_measured_device_is_an_appliance_with_todays_energy(hass, mock_han, tmp_path):
+    mock_han()
+    hass.config.config_dir = str(tmp_path)
+    reg = er.async_get(hass)
+    car = reg.async_get_or_create("sensor", "polestar", "car-1", suggested_object_id="car_charging_power",
+                                  original_device_class="power", original_name="Elbilen")
+    hass.states.async_set(car.entity_id, "0", {"unit_of_measurement": "W", "device_class": "power"})
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_HOST: HOST},
+                            options={"appliance_learning": True}, entry_id="car_entry")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    name = rt.meters.meters[car.entity_id].name
+    assert name not in rt.appliances()                     # not until the meter is seen to follow it
+
+    start = (int(time.time()) // 60 + 1000) * 60 + 5
+    clock = count(start, 10)
+    with patch("custom_components.cozify_han.nilm_runtime._now", lambda: next(clock)):
+        for minute in range(30):
+            kw = [0, 6, 6, 3, 3, 9, 9, 0][minute % 8]
+            hass.states.async_set(car.entity_id, str(kw * 1000), {"unit_of_measurement": "W", "device_class": "power"})
+            await hass.async_block_till_done()
+            for _ in range(6):
+                p = 300 + kw * 1000 / 3
+                await rt.async_process({"realtime": {"pi": [3 * p, p, p, p], "pe": [0] * 4, "r": [0] * 4}})
+        hass.states.async_set(car.entity_id, "9000", {"unit_of_measurement": "W", "device_class": "power"})
+        await hass.async_block_till_done()
+        await rt.async_process({"realtime": {"pi": [9900, 3300, 3300, 3300], "pe": [0] * 4, "r": [0] * 4}})
+    await hass.async_block_till_done()
+
+    assert rt.appliances()[name] == "ev"                   # "charging" in the entity id
+    assert rt.running(name) and rt.source(name) == "measured" and rt.power_now(name) == 9000
+    rt.total_today = lambda: 10.0
+    today = rt.today()
+    assert today["appliances"][0]["name"] == name and today["appliances"][0]["kwh"] > 1.0   # the patched clock runs fast; the exact sum is tested above
+    assert today["total_kwh"] == 10.0 and abs(today["unknown_kwh"] - (10.0 - today["known_kwh"])) < 0.02
+    slug = name.lower().replace(" ", "_")
+    state = hass.states.get(f"binary_sensor.cozify_han_{slug}")
+    assert state is not None and state.attributes["source"] == "measured"
+    assert hass.states.get("sensor.cozify_han_consumption_today") is not None
+    rt.save_daily()
+    assert car.entity_id in rt.store.load_daily(__import__("homeassistant.util.dt", fromlist=["x"]).now().date().isoformat())
+
+
+def test_charger_stands_for_the_car_and_two_chargers_learn_apart():
+    """1.13.1: the charger is the appliance, not the car; two cars charging at once do not mix."""
+    m = Meters()
+    m.add("sensor.car", "Polestar 4", role="vehicle")
+    m.add("sensor.left", "Wallbox Left", role="charger")
+    m.add("sensor.right", "Wallbox Right", role="charger")
+    t = 0.0
+    def run(minutes, left_kw, right_kw):
+        nonlocal t
+        for minute in range(minutes):
+            l, r = left_kw(minute) * 1000.0, right_kw(minute) * 1000.0
+            m.set_value("sensor.car", t, l * 0.9)          # the car reports a little less
+            m.set_value("sensor.left", t, l)
+            m.set_value("sensor.right", t, r)
+            for _ in range(6):
+                m.han_sample(t, [300 + l / 3, 300 + l / 3 + r / 2, 300 + l / 3 + r / 2])
+                t += 10
+    steps = lambda i: [0, 6, 6, 3, 3, 9, 9, 0][i % 8]      # noqa: E731
+    run(40, steps, lambda i: 0)                              # left alone (with its car)
+    run(40, lambda i: 0, steps)                              # right alone, two phases
+    run(16, steps, lambda i: steps(i + 3))                   # both at once: not learned from
+    names = [x.name for x in m.subtracted()]
+    assert names == ["Wallbox Left", "Wallbox Right"]       # the car is not counted a second time
+    left = m.meters["sensor.left"].shares()
+    right = m.meters["sensor.right"].shares()
+    assert all(abs(v - 1 / 3) < 0.05 for v in left)
+    assert right[0] < 0.05 and abs(right[1] - 0.5) < 0.05
+    assert not m.present(m.meters["sensor.car"]) and m.present(m.meters["sensor.left"])
