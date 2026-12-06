@@ -64,6 +64,8 @@ const STR = {
     meter_down: "Meter not answering", stream_down: "Live stream down", small_events: "+{0} small events under 0.3 kW",
     pick_hint: "Pick an event, write what it was and press Name it. The same name for the same appliance, even if the power differs.",
     q_title: "What was it?", q_likely: "Probably", q_why: "A device changed at the same moment",
+    flow_base: "Always on", period_title: "Last 7 days and this month", p_week: "7 days", p_month: "Month", p_none: "Collected from today on. Come back tomorrow.", per_total: "Total", fix_title: "Change or remove an appliance", fix_help: "Pick an appliance. Write a new name to rename it; the name of another appliance merges the two. A guess marked with ? can be confirmed.", fix_new: "New name", fix_rename: "Rename", fix_confirm: "It is right", fix_remove: "Remove", fix_remove_q: "Remove this appliance? Its events are asked about again.", misplaced: "The meter never reacts to {0} devices. Are they in the right rooms? (Configure → House and rooms)",
+    q_started: "something started that drew", q_for: "for", q_times: "This has happened {0} times lately. Name it once and all of them are named.", q_tap: "Tap what it was:", q_other: "Something else? Write its name", q_save: "Save name", q_later: "Ask me later", q_never: "Never ask about this", q_done: "All caught up. New events show up here when something unknown starts.", q_phase1: "one phase", q_phaseN: "{0} phases",
     today_flow: "Where the electricity went today", flow_unknown: "Not identified", flow_known: "identified", flow_none: "No consumption measured yet today", flow_total: "Today",
     q_noclue: "No clue from your devices. What do you think it was?", q_none: "Nothing to ask about right now",
     q_waiting: "{0} more waiting", q_skip: "Not now", q_today: "Today", q_yesterday: "Yesterday", q_ran: "ran for", q_min: "min", q_name: "What was it called?",
@@ -124,6 +126,8 @@ const STR = {
     meter_down: "Mätaren svarar inte", stream_down: "Liveströmmen nere", small_events: "+{0} små händelser under 0,3 kW",
     pick_hint: "Välj en händelse, skriv vad det var och tryck Döp. Samma namn för samma apparat, även om effekten skiljer sig.",
     q_title: "Vad var det?", q_likely: "Troligen", q_why: "En enhet ändrades samtidigt",
+    flow_base: "Alltid på", period_title: "Senaste 7 dagarna och den här månaden", p_week: "7 dagar", p_month: "Månad", p_none: "Samlas in från och med i dag. Titta igen i morgon.", per_total: "Totalt", fix_title: "Ändra eller ta bort en apparat", fix_help: "Välj en apparat. Skriv ett nytt namn för att byta namn; en annan apparats namn slår ihop de två. En gissning märkt med ? kan bekräftas.", fix_new: "Nytt namn", fix_rename: "Byt namn", fix_confirm: "Den stämmer", fix_remove: "Ta bort", fix_remove_q: "Ta bort den här apparaten? Dess händelser frågas om igen.", misplaced: "Mätaren reagerar aldrig på {0} enheter. Ligger de i rätt rum? (Konfigurera → Hus och rum)",
+    q_started: "startade något som drog", q_for: "i", q_times: "Det här har hänt {0} gånger på sistone. Döp det en gång, så får alla namnet.", q_tap: "Tryck på vad det var:", q_other: "Något annat? Skriv namnet", q_save: "Spara namn", q_later: "Fråga senare", q_never: "Fråga aldrig om detta", q_done: "Allt är besvarat. Nya händelser visas här när något okänt startar.", q_phase1: "en fas", q_phaseN: "{0} faser",
     today_flow: "Vart elen gick i dag", flow_unknown: "Inte identifierat", flow_known: "identifierat", flow_none: "Ingen förbrukning uppmätt ännu i dag", flow_total: "I dag",
     q_noclue: "Inga ledtrådar från dina enheter. Vad tror du det var?", q_none: "Inget att fråga om just nu",
     q_waiting: "{0} till väntar", q_skip: "Inte nu", q_today: "Idag", q_yesterday: "Igår", q_ran: "pågick i", q_min: "min", q_name: "Vad heter den?",
@@ -184,6 +188,8 @@ const STR = {
     meter_down: "Mittari ei vastaa", stream_down: "Livevirta katkennut", small_events: "+{0} pientä tapahtumaa alle 0,3 kW",
     pick_hint: "Valitse tapahtuma, kirjoita mikä se oli ja paina Nimeä. Sama nimi samalle laitteelle, vaikka teho vaihtelisi.",
     q_title: "Mikä se oli?", q_likely: "Todennäköisesti", q_why: "Laite muuttui samaan aikaan",
+    flow_base: "Aina päällä", period_title: "Viimeiset 7 päivää ja tämä kuukausi", p_week: "7 päivää", p_month: "Kuukausi", p_none: "Kerätään tästä päivästä alkaen. Katso huomenna uudelleen.", per_total: "Yhteensä", fix_title: "Muuta tai poista laite", fix_help: "Valitse laite. Kirjoita uusi nimi nimetäksesi sen uudelleen; toisen laitteen nimi yhdistää ne. ?-merkityn arvauksen voi vahvistaa.", fix_new: "Uusi nimi", fix_rename: "Nimeä uudelleen", fix_confirm: "Se on oikein", fix_remove: "Poista", fix_remove_q: "Poistetaanko tämä laite? Sen tapahtumista kysytään uudelleen.", misplaced: "Mittari ei koskaan reagoi {0} laitteeseen. Ovatko ne oikeissa huoneissa? (Määritä → Talo ja huoneet)",
+    q_started: "käynnistyi jotain, joka otti", q_for: "", q_times: "Tämä on tapahtunut {0} kertaa viime aikoina. Nimeä kerran, niin kaikki saavat nimen.", q_tap: "Napauta, mikä se oli:", q_other: "Jokin muu? Kirjoita nimi", q_save: "Tallenna nimi", q_later: "Kysy myöhemmin", q_never: "Älä kysy tästä enää", q_done: "Kaikkeen on vastattu. Uudet tapahtumat näkyvät tässä, kun jotain tuntematonta käynnistyy.", q_phase1: "yksi vaihe", q_phaseN: "{0} vaihetta",
     today_flow: "Mihin sähkö meni tänään", flow_unknown: "Tunnistamaton", flow_known: "tunnistettu", flow_none: "Kulutusta ei ole vielä mitattu tänään", flow_total: "Tänään",
     q_noclue: "Laitteistasi ei löytynyt vihjettä. Mikä se mielestäsi oli?", q_none: "Ei kysyttävää juuri nyt",
     q_waiting: "{0} odottaa vielä", q_skip: "Ei nyt", q_today: "Tänään", q_yesterday: "Eilen", q_ran: "kesti", q_min: "min", q_name: "Mikä sen nimi on?",
@@ -570,10 +576,12 @@ function todayFlow(m, e, l, hass, lux, sankey) {
       unit_prefix: "k", energy_date_selection: false, min_state: 0.01,
       sections: [
         { entities: [{ entity_id: e.nilm_today, name: T(l, "flow_total"), color: "#ffd54f",
-          children: [...m.appliances, "cozify_han_unknown"] }] },
+          children: [...m.appliances, ...(e.nilm_base ? [e.nilm_base] : []), "cozify_han_unknown"] }] },
         { entities: [
           ...m.appliances.map((id, i) => ({ entity_id: id, attribute: "energy_today_kwh", unit_of_measurement: "kWh",
-            name: shortName(hass, id), color: FLOW_COLORS[i % FLOW_COLORS.length] })),
+            name: shortName(hass, id) + guessMark(hass, id), color: FLOW_COLORS[i % FLOW_COLORS.length] })),
+          ...(e.nilm_base ? [{ entity_id: e.nilm_base, attribute: "energy_today_kwh", unit_of_measurement: "kWh",
+            name: T(l, "flow_base"), color: "#5c6bc0" }] : []),
           { entity_id: "cozify_han_unknown", type: "remaining_parent_state", name: T(l, "flow_unknown"), color: "#78909c" }] },
       ] })];
   }
@@ -587,6 +595,7 @@ function todayFlow(m, e, l, hass, lux, sankey) {
     const cur = ${JSON.stringify(CURRENCY)}[a.currency] || a.currency || '';
     const safe = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const parts = rows.map((r, i) => ({ name: safe(r.name), kwh: r.kwh, cost: r.cost, c: C[i % C.length] }));
+    if (a.base_kwh >= 0.01) parts.push({ name: '${T(l, "flow_base")}' + (a.base_w ? ' (' + a.base_w + ' W)' : ''), kwh: a.base_kwh, c: '#5c6bc0' });
     if (a.unknown_kwh >= 0.01) parts.push({ name: '${T(l, "flow_unknown")}', kwh: a.unknown_kwh, c: UNK });
     const pct = (v) => Math.max(0, Math.min(100, v / total * 100));
     const bar = '<div style="display:flex;height:16px;border-radius:8px;overflow:hidden;margin:8px 0 10px;background:rgba(255,255,255,0.06)">' +
@@ -601,12 +610,54 @@ function todayFlow(m, e, l, hass, lux, sankey) {
       muted(Math.round(pct(a.known_kwh)) + ' % ${T(l, "flow_known")}') + '</div>' + bar + parts.map(row).join('');` })];
 }
 
+const guessMark = (hass, id) => (((hass.states[id] || {}).attributes || {}).source === "recognised" ? " ?" : "");
+
+// The last 7 days and this month per appliance, as one compact table.
+function periodPanel(e, l) {
+  if (!e.nilm_today) return [];
+  const comma = l === "en" ? "." : ",";
+  return [heading(T(l, "period_title"), "mdi:calendar-range"), luxPanel({ entity: e.nilm_today, update: [e.nilm_today], rgbJs: "BLUE", htmlJs: `
+    const a = entity.attributes, w = a.week, mo = a.month;
+    if (!w || !mo || !(mo.total_kwh > 0)) return muted('${T(l, "p_none")}');
+    const safe = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const n = (v) => (v == null ? '–' : Number(v).toFixed(1).replace('.', '${comma}'));
+    const cur = ${JSON.stringify(CURRENCY)}[a.currency] || a.currency || '';
+    const names = [...new Set([...mo.appliances, ...w.appliances].map((r) => r.name))];
+    const get = (p, name) => (p.appliances.find((r) => r.name === name) || {});
+    const row = (name, wk, m, cost, bold) => '<tr style="' + (bold ? 'font-weight:600;' : '') + '"><td style="padding:4px 6px 4px 0;overflow-wrap:anywhere">' + name +
+      '</td><td style="text-align:right;white-space:nowrap;padding:4px 6px">' + wk + '</td><td style="text-align:right;white-space:nowrap;padding:4px 0 4px 6px">' + m +
+      (cost ? '<br>' + muted(cost) : '') + '</td></tr>';
+    const money = (c) => (c >= 0.005 ? Number(c).toFixed(2).replace('.', '${comma}') + ' ' + cur : '');
+    let rest = (p) => Math.max(0, p.total_kwh - p.base_kwh - p.appliances.reduce((x, r) => x + r.kwh, 0));
+    return '<table style="width:100%;border-collapse:collapse;font-size:14px"><tr style="color:var(--secondary-text-color);font-size:12px"><td></td>' +
+      '<td style="text-align:right;padding:0 6px">${T(l, "p_week")} kWh</td><td style="text-align:right">${T(l, "p_month")} kWh</td></tr>' +
+      names.map((x) => row(safe(x), n(get(w, x).kwh), n(get(mo, x).kwh), money(get(mo, x).cost))).join('') +
+      row('${T(l, "flow_base")}', n(w.base_kwh), n(mo.base_kwh)) + row('${T(l, "flow_unknown")}', n(rest(w)), n(rest(mo))) +
+      row('${T(l, "per_total")}', n(w.total_kwh), n(mo.total_kwh), '', true) + '</table>';` })];
+}
+
+// Rename, merge, confirm or remove an appliance.
+function fixSection(e, l) {
+  if (!e.nilm_edit || !e.nilm_rename) return [];
+  const press = (id, confirmation) => ({ action: "perform-action", perform_action: "button.press", target: { entity_id: id },
+    ...(confirmation ? { confirmation: { text: confirmation } } : {}) });
+  const picked = { condition: "state", entity: e.nilm_edit, state_not: "–" };
+  return [heading(T(l, "fix_title"), "mdi:pencil"),
+    { type: "markdown", content: T(l, "fix_help") },
+    { type: "entities", show_header_toggle: false, entities: [{ entity: e.nilm_edit, name: T(l, "fix_title") },
+      ...(e.nilm_edit_name ? [{ entity: e.nilm_edit_name, name: T(l, "fix_new") }] : [])] },
+    { type: "conditional", conditions: [picked], card: { type: "grid", columns: 3, square: false, cards: [
+      luxButton({ name: T(l, "fix_rename"), icon: "mdi:rename", rgb: "77,182,172", tap_action: press(e.nilm_rename) }),
+      luxButton({ name: T(l, "fix_confirm"), icon: "mdi:check-decagram", rgb: "102,187,106", tap_action: press(e.nilm_confirm) }),
+      luxButton({ name: T(l, "fix_remove"), icon: "mdi:delete-outline", rgb: "239,83,80", tap_action: press(e.nilm_forget, T(l, "fix_remove_q")) })] } }];
+}
+
 function luxAppliancesView(m, e, l, hass, sankey) {
   const sections = [];
   const comma = l === "en" ? "." : ",";
   const named = m.appliances.length
     ? m.appliances.map((id) => luxTile({
-      entity: id, name: shortName(hass, id),
+      entity: id, name: shortName(hass, id) + guessMark(hass, id),
       rgbJs: "(['heating', 'sauna'].includes(entity.attributes.category) ? '255,112,67' : '255,179,0')",
       onJs: "entity.state === 'on'",
       stJs: `(() => { const a = entity.attributes; const kwh = Number(a.energy_today_kwh) || 0; const c = Number(a.cost_today);
@@ -620,39 +671,52 @@ function luxAppliancesView(m, e, l, hass, sankey) {
 
   const naming = [];
   if (e.nilm_pick && e.nilm_unknown) {
-    const s = e.nilm_status;
+    const s = e.nilm_status, pick = e.nilm_pick;
     naming.push(heading(T(l, "q_title"), "mdi:help-circle-outline"));
-    naming.push(luxPanel({ entity: e.nilm_pick, update: [e.nilm_unknown, e.nilm_pick, e.nilm_name, s].filter(Boolean),
-      rgbJs: `(at('${e.nilm_pick}', 'cycle_id') != null ? AMBER : GREEN)`, htmlJs: `
-      const id = at('${e.nilm_pick}', 'cycle_id');
-      const ev = at('${e.nilm_unknown}', 'events') || [];
+    naming.push(luxPanel({ entity: pick, update: [e.nilm_unknown, pick, s].filter(Boolean),
+      rgbJs: `(entity.attributes.cycle_id != null ? AMBER : GREEN)`, htmlJs: `
+      const x = entity.attributes;
       const small = ${s ? `at('${s}', 'unknown_small') || 0` : "0"};
-      const x = ev.find((v) => v.id === id);
-      const tail = (n) => (n > 0 ? '${T(l, "q_waiting")}'.replace('{0}', n) : '') +
-        (small ? (n > 0 ? ' · ' : '') + '${T(l, "small_events")}'.replace('{0}', small) : '');
-      if (!x) return '<b>✓ ${T(l, "q_none")}</b>' + (tail(0) ? '<br>' + muted(tail(0)) : '');
+      if (x.cycle_id == null) return '<b>✓ ${T(l, "q_done")}</b>';
       const d = new Date(x.start * 1000), now = new Date(), p = (n) => String(n).padStart(2, '0');
       const midnight = (t) => new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
       const age = Math.round((midnight(now) - midnight(d)) / 86400000);
       const day = age === 0 ? '${T(l, "q_today")}' : age === 1 ? '${T(l, "q_yesterday")}' : d.getDate() + '.' + (d.getMonth() + 1) + '.';
       const kw = (x.power_w / 1000).toFixed(1).replace('.', '${comma}');
       const mins = Math.max(1, Math.round(((x.end || x.start) - x.start) / 60));
-      const sug = at('${e.nilm_pick}', 'suggestion');
-      return '<div style="font-size:15px">' + day + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + '</div>' +
-        '<div style="font-size:28px;font-weight:300;line-height:1.2">' + kw + ' kW</div>' +
-        muted(x.phases + '-${T(l, "phase_short")} · ${T(l, "q_ran")} ' + mins + ' ${T(l, "q_min")}') +
-        '<div style="padding-top:8px">' + (sug ? '${T(l, "q_likely")}: <b>' + sug + '</b><br>' + muted('${T(l, "q_why")}') : muted('${T(l, "q_noclue")}')) + '</div>' +
-        (tail(ev.length - 1) ? '<div style="padding-top:6px">' + muted(tail(ev.length - 1)) + '</div>' : '');` }));
+      const ph = x.phases === 1 ? '${T(l, "q_phase1")}' : '${T(l, "q_phaseN")}'.replace('{0}', x.phases);
+      return '<div style="font-size:16px;line-height:1.45">' + day + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) +
+        ' ${T(l, "q_started")} <b style="font-size:20px">' + kw + ' kW</b> ${T(l, "q_for")} <b>' + mins + ' ${T(l, "q_min")}</b> ' + muted('(' + ph + ')') + '</div>' +
+        (x.similar > 1 ? '<div style="padding-top:6px">' + muted('${T(l, "q_times")}'.replace('{0}', x.similar)) + '</div>' : '') +
+        ((x.choices || []).length ? '<div style="padding-top:10px;font-weight:600">${T(l, "q_tap")}</div>' : '') +
+        (x.waiting ? '<div style="padding-top:4px">' + muted('${T(l, "q_waiting")}'.replace('{0}', x.waiting)) + '</div>' : '');` }));
     const press = (id) => ({ action: "perform-action", perform_action: "button.press", target: { entity_id: id } });
-    const ask = { condition: "state", entity: e.nilm_pick, state_not: "–" };
+    const ask = { condition: "state", entity: pick, state_not: "–" };
+    const choice = (i) => {
+      const id = e["nilm_choice_" + (i + 1)];
+      const has = `(states['${pick}'] && (states['${pick}'].attributes.choices || [])[${i}])`;
+      const card = luxButton({ nameJs: `${has} || ''`, icon: "mdi:tag-check", rgb: "77,182,172", tap_action: press(id) });
+      card.triggers_update = [pick];
+      card.styles.card.push({ display: `[[[ return ${has} ? 'block' : 'none'; ]]]` });
+      card.styles.name.push({ "white-space": "normal" }, { "text-align": "left" });
+      return card;
+    };
+    const choices = [0, 1, 2].filter((i) => e["nilm_choice_" + (i + 1)]).map(choice);
+    if (choices.length) naming.push({ type: "conditional", conditions: [ask],
+      card: { type: "grid", columns: 1, square: false, cards: choices } });
     naming.push({ type: "conditional", conditions: [ask], card: { type: "entities", show_header_toggle: false,
-      entities: [{ entity: e.nilm_name, name: T(l, "q_name") }] } });
-    naming.push({ type: "conditional", conditions: [ask], card: { type: "grid", columns: 3, square: false, cards: [
-      luxButton({ name: T(l, "do_name"), icon: "mdi:tag-check", rgb: "77,182,172", tap_action: press(e.nilm_label) }),
-      ...(e.nilm_skip ? [luxButton({ name: T(l, "q_skip"), icon: "mdi:skip-next", rgb: "255,179,0", tap_action: press(e.nilm_skip) })] : []),
-      luxButton({ name: T(l, "do_ignore"), icon: "mdi:eye-off", rgb: "144,164,174", tap_action: press(e.nilm_ignore) })] } });
+      entities: [{ entity: e.nilm_name, name: T(l, "q_other") }] } });
+    naming.push({ type: "conditional", conditions: [ask, { condition: "state", entity: e.nilm_name, state_not: "" }],
+      card: luxButton({ name: T(l, "q_save"), icon: "mdi:content-save", rgb: "77,182,172", tap_action: press(e.nilm_label) }) });
+    naming.push({ type: "conditional", conditions: [ask], card: { type: "grid", columns: 2, square: false, cards: [
+      ...(e.nilm_skip ? [luxButton({ name: T(l, "q_later"), icon: "mdi:clock-outline", rgb: "255,179,0", tap_action: press(e.nilm_skip) })] : []),
+      luxButton({ name: T(l, "q_never"), icon: "mdi:eye-off", rgb: "144,164,174", tap_action: press(e.nilm_ignore) })] } });
   }
   if (naming.length) sections.push({ type: "grid", cards: naming });
+  const period = periodPanel(e, l);
+  if (period.length) sections.push({ type: "grid", cards: period });
+  const fix = fixSection(e, l);
+  if (fix.length) sections.push({ type: "grid", cards: fix });
   return { title: T(l, "appliances"), path: "apparater", type: "sections", max_columns: 2, sections };
 }
 
@@ -815,7 +879,9 @@ function luxDiagnosticsView(m, e, l, fuse) {
     ['max_i_0', 'max_i_1', 'max_i_2'].forEach((k, i) => { const v = num(st(E[k])); if (v !== null && v >= ${fuse} * 0.9) out.push('${T(l, "near_fuse")}'.replace('{0}', 'L' + (i + 1)).replace('{1}', v.toFixed(1).replace('.', '${comma}')).replace('{2}', ${fuse})); });`;
   const left = [heading(T(l, "needs_attention"), "mdi:alert-circle-outline"),
     luxPanel({ entity: watch[0], update: watch, rgbJs: `(() => { ${issues} return out.length ? RED : GREEN; })()`, htmlJs: `${issues}
-      return out.length ? out.map((t) => line(RED, t, '')).join('') : line(GREEN, '${T(l, "all_ok")}', '');` })];
+      const lost = (at(E.nilm_status, 'unreliable') || []).length;
+      return (out.length ? out.map((t) => line(RED, t, '')).join('') : line(GREEN, '${T(l, "all_ok")}', '')) +
+        (lost ? line(AMBER, '${T(l, "misplaced")}'.replace('{0}', lost), '') : '');` })];
   const conn = ["conf_online", "conf_v", "ip_address", "conf_wifi_ssid"].filter((k) => e[k]);
   if (conn.length) {
     left.push(heading(T(l, "connection"), "mdi:lan-connect"));
@@ -975,17 +1041,42 @@ class CozifyHanDashboardStrategy extends HTMLElement {
     if (!meters.length) {
       return { title: "Cozify HAN", views: [{ title: T(l, "overview"), cards: [{ type: "markdown", content: T(l, "no_meter") }] }] };
     }
-    const m = meters.find((x) => x.entry_id === config.entry_id) || meters[0];
-    const e = m.entities || {};
-    // wait for both custom cards at once (they load in parallel), at most 1.5 s
+    // wait for the custom cards at once (they load in parallel), at most 1.5 s
     const [hasButton, hasApex, hasSankey] = config.luxury === false ? [false, false, false]
       : await Promise.all([defined("button-card", 1500), defined("apexcharts-card", 1500), defined("sankey-chart", 1500)]);
     const lux = hasButton;
     const apex = lux && hasApex;
-    const fuse = parseFloat((hass.states[e.conf_fuse] || {}).state) || 25;
-    const views = [overview(m, e, l, lux, apex, fuse, hass, !!config.advanced), appliancesView(m, e, l, lux, hass, lux && hasSankey)];
-    if (config.advanced) views.push(techView(m, e, l, lux), diagnosticsView(m, e, l, hass, lux, fuse));
-    return { title: meters.length > 1 ? m.title : "Cozify HAN", views };
+    const build = (m) => {
+      const e = m.entities || {};
+      const fuse = parseFloat((hass.states[e.conf_fuse] || {}).state) || 25;
+      const views = [overview(m, e, l, lux, apex, fuse, hass, !!config.advanced), appliancesView(m, e, l, lux, hass, lux && hasSankey)];
+      if (config.advanced) views.push(techView(m, e, l, lux), diagnosticsView(m, e, l, hass, lux, fuse));
+      return views;
+    };
+    const picked = meters.find((x) => x.entry_id === config.entry_id);
+    if (picked || meters.length === 1) {
+      const m = picked || meters[0];
+      return { title: meters.length > 1 ? m.title : "Cozify HAN", views: build(m) };
+    }
+    // Several houses: one tab per house (its overview); the house's other views open from buttons on it.
+    const slug = (t, i) => (String(t).toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "han") + "-" + (i + 1);
+    const go = (path) => ({ action: "navigate", navigation_path: `/${window.location.pathname.split("/")[1]}/${path}` });
+    const views = [];
+    meters.forEach((m, i) => {
+      const own = build(m), prefix = slug(m.title, i);
+      const links = own.slice(1).map((v) => ({ title: v.title, path: `${prefix}-${v.path}`, icon: v.path === "apparater" ? "mdi:home-lightning-bolt" : v.path === "teknik" ? "mdi:chip" : "mdi:stethoscope" }));
+      own.forEach((v, k) => {
+        v.path = k === 0 ? prefix : `${prefix}-${v.path}`;
+        if (k === 0) { v.title = m.title; v.icon = undefined; } else { v.subview = true; v.title = `${m.title}: ${v.title}`; v.back_path = `/${window.location.pathname.split("/")[1]}/${prefix}`; }
+      });
+      const nav = { type: "grid", column_span: 2, cards: [{ type: "grid", columns: links.length, square: false,
+        grid_options: { columns: "full", rows: "auto" },
+        cards: links.map((x) => (lux ? luxButton({ name: x.title, icon: x.icon, rgb: "100,181,246", tap_action: go(x.path) })
+          : { type: "button", name: x.title, icon: x.icon, tap_action: go(x.path) })) }] };
+      own[0].sections = [nav, ...(own[0].sections || [])];
+      views.push(...own);
+    });
+    return { title: "Cozify HAN", views };
   }
 
   static async getConfigElement() {

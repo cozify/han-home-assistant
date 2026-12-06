@@ -6,12 +6,16 @@
         "title": "Cozify HAN",
         "description": "Ange IP-adressen till din Cozify HAN. Oftast behövs det inte: Home Assistant hittar mätaren i nätverket själv.",
         "data": {
-          "host": "IP-adress"
+          "host": "IP-adress",
+          "name": "Ställets namn (valfritt)"
         }
       },
       "discovery_confirm": {
         "title": "Cozify HAN",
-        "description": "Hittade {name} på {host}. Vill du lägga till den?"
+        "description": "Hittade {name} på {host}. Vill du lägga till den?",
+        "data": {
+          "name": "Ställets namn (valfritt)"
+        }
       }
     },
     "error": {
@@ -28,7 +32,8 @@
         "title": "Cozify HAN",
         "menu_options": {
           "general": "Integrationen: uppdateringsintervall, liveström, appinlärning",
-          "pricing": "Pris och tariffer: marginal, överföring, skatt, avgifter"
+          "pricing": "Pris och tariffer: marginal, överföring, skatt, avgifter",
+          "house": "Hus och rum: namn, vilka rum den här mätaren mäter"
         }
       },
       "general": {
@@ -40,13 +45,11 @@
           "appliance_mask_entities": "Kända laster att maska (t.ex. laddarens status)",
           "appliance_context_entities": "Enheter som ger ledtrådar (brytare, uttag, sensorer)",
           "appliance_auto_hints": "Använd husets enheter automatiskt (brytare, uttag, laddare, värmepumpar, temperaturer)",
-          "appliance_exclude_areas": "Områden som INTE mäts av den här mätaren (andra byggnader)",
           "appliance_exclude_entities": "Enheter att utesluta"
         },
         "data_description": {
           "prefer_sse": "Läser mätvärdena från mätarens Server-Sent Events (GET /sse). Om firmwaren saknar /sse eller strömmen stannar pollar integrationen som förut.",
           "appliance_auto_hints": "Effektsensorer dras av från HAN-värdena när det är klart vilka faser de använder, och namnger cykler direkt. Brytare, värmepumpar och temperaturtrender blir ledtrådar och namnger cykler själva när de har sammanfallit med samma slags cykel tillräckligt ofta. Allt stannar lokalt.",
-          "appliance_exclude_areas": "Till exempel ett annat hus eller sommarstuga i samma Home Assistant: dess enheter mäts inte av den här HAN-mätaren.",
           "appliance_exclude_entities": "Till exempel en andra mätare för hela huset, som annars skulle dölja allt."
         }
       },
@@ -110,6 +113,14 @@
           "cheap_hours": "Billig el nu är på under så här många av dygnets billigaste timmar.",
           "price_low": "Prisets färger på dashboarden."
         }
+      },
+      "house": {
+        "title": "Hus och rum",
+        "description": "Ge stället ett namn (Hemma, Stugan) och kryssa i de rum som mätaren mäter. Lägg varje enhet i ett rum i Home Assistant och ge varje byggnad egna rum, så kopplar integrationen själv rätt förbrukning till rätt hus. Ett rum hör bara till en mätare. Lämna listan tom för att använda alla rum.",
+        "data": {
+          "house_name": "Ställets namn",
+          "appliance_areas": "Rum som den här mätaren mäter"
+        }
       }
     },
     "error": {
@@ -135,11 +146,17 @@
           "water": "Varmvattenberedare",
           "ev": "Elbil"
         }
+      },
+      "nilm_edit": {
+        "name": "Apparat att ändra"
       }
     },
     "text": {
       "nilm_name": {
         "name": "Apparatens namn"
+      },
+      "nilm_edit_name": {
+        "name": "Apparatens nya namn"
       }
     },
     "button": {
@@ -151,6 +168,24 @@
       },
       "nilm_skip": {
         "name": "Hoppa över händelse"
+      },
+      "nilm_choice_1": {
+        "name": "Föreslaget namn 1"
+      },
+      "nilm_choice_2": {
+        "name": "Föreslaget namn 2"
+      },
+      "nilm_choice_3": {
+        "name": "Föreslaget namn 3"
+      },
+      "nilm_rename": {
+        "name": "Byt namn på apparat"
+      },
+      "nilm_confirm": {
+        "name": "Bekräfta apparat"
+      },
+      "nilm_forget": {
+        "name": "Ta bort apparat"
       }
     },
     "sensor": {
@@ -171,6 +206,18 @@
     },
     "enter_name": {
       "message": "Skriv först ett namn på apparaten."
+    },
+    "pick_appliance": {
+      "message": "Välj en apparat först."
+    },
+    "measured_name": {
+      "message": "En enhet som mäter sin egen effekt får sitt namn från enheten i Home Assistant. Byt namn på enheten där."
+    }
+  },
+  "issues": {
+    "unassigned_areas": {
+      "title": "Rum som inte hör till någon Cozify HAN",
+      "description": "De här rummen har enheter men hör inte till någon Cozify HAN: {rooms}. Öppna Konfigurera → Hus och rum för rätt mätare och kryssa i dem, så räknas förbrukningen till rätt hus."
     }
   }
 }

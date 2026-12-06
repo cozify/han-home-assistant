@@ -320,7 +320,7 @@ async def test_measured_device_is_an_appliance_with_todays_energy(hass, mock_han
     rt.total_today = lambda: 10.0
     today = rt.today()
     assert today["appliances"][0]["name"] == name and today["appliances"][0]["kwh"] > 1.0   # the patched clock runs fast; the exact sum is tested above
-    assert today["total_kwh"] == 10.0 and abs(today["unknown_kwh"] - (10.0 - today["known_kwh"])) < 0.02
+    assert today["total_kwh"] == 10.0 and abs(today["unknown_kwh"] + today["base_kwh"] - (10.0 - today["known_kwh"])) < 0.02
     slug = name.lower().replace(" ", "_")
     state = hass.states.get(f"binary_sensor.cozify_han_{slug}")
     assert state is not None and state.attributes["source"] == "measured"
@@ -370,4 +370,19 @@ def test_charger_is_shown_at_once_but_a_car_only_when_followed():
     m.set_value("sensor.car", 0, 5600.0)
     m.set_value("sensor.plug", 0, 40.0)
     assert [x.name for x in m.shown()] == ["Wallbox Left"]          # the car needs proof, the plug more power
-    assert m.shown({"sensor.left"}) == []                           # never answered by the meter: not shown
+
+
+def test_standby_is_not_running_and_a_charger_start_is_not_another_appliance():
+    """1.13.3: a plug idling at 54 W is off; an on-step a charger explains is not shown as the sauna."""
+    m = Meters()
+    m.add("sensor.tv", "TV-skåpet")
+    m.set_value("sensor.tv", 0, 250.0)
+    assert m.running(m.meters["sensor.tv"])
+    m.set_value("sensor.tv", 60, 54.0)
+    assert not m.running(m.meters["sensor.tv"])
+    m.add("sensor.right", "Wallbox Right", role="charger")
+    m.set_value("sensor.right", 1090, 4800.0)              # reported 90 s after the meter saw the step
+    assert m.match(1000.0, 4898.0) is None                   # too late for naming the finished cycle
+    assert m.match(1000.0, 4898.0, 150.0) == "Wallbox Right"
+    m.mark("sensor.right", 2000.0)                           # the charger went unavailable
+    assert m.charger_busy(2030.0) and not m.charger_busy(3000.0)
