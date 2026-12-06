@@ -227,8 +227,8 @@ class NilmRuntime:
                 continue
             if (x.device_class or x.original_device_class) != "energy":
                 continue
-            st = self.hass.states.get(x.entity_id)
-            if st is not None and st.attributes.get("state_class") == "total_increasing":
+            # from the registry: at start-up the other integrations have no states yet
+            if (x.capabilities or {}).get("state_class") == "total_increasing":
                 energy_of.setdefault(x.device_id, x.entity_id)
         for e in list(ents.entities.values()):
             if len(picked) >= MAX_AUTO_ENTITIES:

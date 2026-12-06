@@ -58,6 +58,7 @@ class Meter:
     peak: float = 0.0           # highest power seen
     ref: float = 0.0            # the level the power has stayed at ...
     ref_ts: float = 0.0         # ... since this time (0: since before we started watching)
+    seen: bool = False          # a reading has arrived
     role: str = ""              # "charger" (fixed EV charger), "vehicle" (a car's own sensor) or ""
     wh: float = 0.0             # energy today
     cost: float = 0.0           # cost today (main currency unit)
@@ -110,7 +111,9 @@ class Meters:
             m.changes.append((ts, delta))
         m.watts = watts
         m.peak = max(m.peak, watts)
-        if abs(watts - m.ref) > max(10.0, 0.15 * m.ref):
+        if not m.seen:
+            m.seen, m.ref = True, watts      # the level it had when we started watching: not a change
+        elif abs(watts - m.ref) > max(10.0, 0.15 * m.ref):
             m.ref, m.ref_ts = watts, ts
 
     def han_sample(self, ts: float, p: list[float]) -> None:
