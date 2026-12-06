@@ -1,0 +1,331 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Cozify HAN",
+        "description": "Ange IP-adressen till din Cozify HAN. Oftast behövs det inte: Home Assistant hittar mätaren i nätverket själv.",
+        "data": {
+          "host": "IP-adress",
+          "name": "Ställets namn (valfritt)"
+        }
+      },
+      "discovery_confirm": {
+        "title": "Cozify HAN",
+        "description": "Hittade {name} på {host}. Vill du lägga till den?",
+        "data": {
+          "name": "Ställets namn (valfritt)"
+        }
+      },
+      "household_models": {
+        "title": "Märke och modell (frivilligt)",
+        "description": "Skriv märke och modell för de apparater du känner till, till exempel \"Harvia Kivi PI70\". En modell som integrationen känner till får direkt en exakt startpunkt. En modell den inte känner till än lärs in hos dig som förut, och namnet följer med exporterad data så att den kan läggas till i den gemensamma listan för alla. Lämna tomt det du inte vet.",
+        "data": {
+          "model_ev": "Bil eller laddare",
+          "model_sauna": "Bastuaggregat",
+          "model_air_heat_pump": "AC eller luftvärmepump",
+          "model_water_heater": "Varmvattenberedare",
+          "model_floor_heating": "Golvvärme",
+          "model_car_heater": "Motor- eller kupévärmare",
+          "model_dishwasher": "Diskmaskin",
+          "model_washer": "Tvättmaskin",
+          "model_dryer": "Torktumlare"
+        }
+      },
+      "home": {
+        "title": "Om ditt hem",
+        "description": "Tre frivilliga frågor. Med apparatinlärning på känner integrationen igen vad som drar el utifrån mätarens avläsningar, helt inne i Home Assistant. Svaren nedan gör att den inte gissar på sådant som hemmet inte har. Lämna allt tomt för att använda HAN bara som mätare; allt går att ändra senare under Konfigurera.",
+        "data": {
+          "appliance_learning": "Lär in vilka apparater som drar el (lokalt, experimentellt)",
+          "household_heating": "Hur hemmet värms",
+          "household_appliances": "Vad som finns i hemmet"
+        }
+      },
+      "more": {
+        "title": "Mer du kan göra",
+        "description": "HAN är klar. Resten är frivilligt och finns under Inställningar → Enheter och tjänster → Cozify HAN → Konfigurera:\n\n- **Berätta om en apparat**: beskriv med egna ord vad en apparat är, hur och när den används och dess märke och modell. Inlärningen gissar den då under ditt namn från första gången.\n- **Pris och tariffer**: din marginal, skatt, månadsavgifter och överföringstariff (fast, dag/natt eller säsong) ger priset du verkligen betalar, kostnaden i dag och den här månaden, och en sensor för billiga timmar att använda i automationer.\n- **Hus och rum**: med flera HAN (hemma, stugan), vilka rum var och en mäter. En HAN på testbänken kan markeras som testenhet.\n- **Hushållet**: uppvärmning, stora apparater och deras märke och modell kan ändras när som helst.\n- **Integrationen**: liveström eller avläsning, uppdateringsintervall och vilka enheter som hjälper apparatinlärningen.\n\n**Färdig dashboard**: lägg till den under Inställningar → Dashboards → Lägg till dashboard → Cozify HAN. Där namnger du det som inlärningen frågar om, byter namn på eller slår ihop apparater, och slår på det avancerade läget med teknik- och diagnostiksidor i dashboardens egna inställningar.\n\nFör den nyfikne: tjänsterna *Learn from history* (läser de inspelade dagarna direkt) och *Export appliance events* (för att träna en modell utanför Home Assistant) finns under Utvecklarverktyg → Åtgärder."
+      }
+    },
+    "error": {
+      "cannot_connect": "Kunde inte ansluta. Kontrollera IP-adressen och att mätaren är i nätverket."
+    },
+    "abort": {
+      "already_configured": "Den här mätaren är redan tillagd.",
+      "cannot_connect": "Hittade en Cozify HAN men kunde inte ansluta till den."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Cozify HAN",
+        "menu_options": {
+          "general": "Integrationen: uppdateringsintervall, liveström, appinlärning",
+          "pricing": "Pris och tariffer: marginal, överföring, skatt, avgifter",
+          "house": "Hus och rum: namn, vilka rum den här mätaren mäter",
+          "household": "Hushållet: uppvärmning och de stora apparater du har",
+          "guide": "Kom igång-guide: börja här",
+          "describe": "Berätta om en apparat: vad, hur, när, märke"
+        }
+      },
+      "general": {
+        "title": "Cozify HAN",
+        "data": {
+          "update_interval": "Uppdateringsintervall (s)",
+          "prefer_sse": "Liveström (SSE) när mätaren stöder det, annars polling (experimentellt)",
+          "appliance_learning": "Appinlärning (experimentell)",
+          "appliance_mask_entities": "Kända laster att maska (t.ex. laddarens status)",
+          "appliance_context_entities": "Enheter som ger ledtrådar (brytare, uttag, sensorer)",
+          "appliance_auto_hints": "Använd husets enheter automatiskt (brytare, uttag, laddare, värmepumpar, temperaturer)",
+          "appliance_exclude_entities": "Enheter att utesluta"
+        },
+        "data_description": {
+          "prefer_sse": "Läser mätvärdena från mätarens Server-Sent Events (GET /sse). Om firmwaren saknar /sse eller strömmen stannar pollar integrationen som förut.",
+          "appliance_auto_hints": "Effektsensorer dras av från HAN-värdena när det är klart vilka faser de använder, och namnger cykler direkt. Brytare, värmepumpar och temperaturtrender blir ledtrådar och namnger cykler själva när de har sammanfallit med samma slags cykel tillräckligt ofta. Allt stannar lokalt.",
+          "appliance_exclude_entities": "Till exempel en andra mätare för hela huset, som annars skulle dölja allt."
+        }
+      },
+      "pricing": {
+        "title": "Pris och tariffer (1/4)",
+        "description": "Cozify HAN visar energipriset (spot eller fast) med moms. Fyll i resten av din räkning här, moms inkluderad, så ser du det verkliga priset och kostnaden. Använd komma eller punkt som decimaltecken; lämna 0 om något inte gäller.",
+        "data": {
+          "price_margin": "Elbolagets marginal på spotpriset (c/kWh)",
+          "fee_energy_month": "Månadsavgift för elavtalet",
+          "electricity_tax": "Elskatt (c/kWh)",
+          "fee_transfer_month": "Månadsavgift för överföringen"
+        },
+        "data_description": {
+          "price_margin": "Läggs på varje spotpris. Används inte med fast pris."
+        }
+      },
+      "tariff": {
+        "title": "Överföringstariff (2/4)",
+        "description": "Vilken sorts överföringspris har ditt elnätsbolag?",
+        "menu_options": {
+          "tariff_flat": "Fast: ett pris hela tiden",
+          "tariff_day_night": "Dag och natt: två priser efter klockslag",
+          "tariff_season": "Säsong: vinterdag och övrig tid"
+        }
+      },
+      "tariff_flat": {
+        "title": "Överföringspris (3/4)",
+        "data": {
+          "transfer_price": "Överföringspris (c/kWh)"
+        }
+      },
+      "tariff_day_night": {
+        "title": "Överföring dag och natt (3/4)",
+        "data": {
+          "transfer_price": "Dagpris (c/kWh)",
+          "transfer_price_other": "Nattpris (c/kWh)",
+          "transfer_day_start": "Dagen börjar (timme)",
+          "transfer_day_end": "Dagen slutar (timme)"
+        }
+      },
+      "tariff_season": {
+        "title": "Säsongsöverföring (3/4)",
+        "description": "Vinterdag är vintersäsongen, måndag till lördag, under dagtimmarna. Allt annat är övrig tid.",
+        "data": {
+          "transfer_price": "Pris vinterdag (c/kWh)",
+          "transfer_price_other": "Pris övrig tid (c/kWh)",
+          "transfer_day_start": "Dagen börjar (timme)",
+          "transfer_day_end": "Dagen slutar (timme)",
+          "transfer_winter_start": "Vintersäsongen börjar (dag.månad)",
+          "transfer_winter_end": "Vintersäsongen slutar (dag.månad)"
+        }
+      },
+      "limits": {
+        "title": "Billiga timmar och färger (4/4)",
+        "data": {
+          "cheap_hours": "Billiga timmar per dygn",
+          "price_low": "Priset är lågt under (c/kWh)",
+          "price_high": "Priset är högt från (c/kWh)"
+        },
+        "data_description": {
+          "cheap_hours": "Billig el nu är på under så här många av dygnets billigaste timmar.",
+          "price_low": "Prisets färger på dashboarden."
+        }
+      },
+      "house": {
+        "title": "Hus och rum",
+        "description": "Ge stället ett namn (Hemma, Stugan) och kryssa i de rum som mätaren mäter. Lägg varje enhet i ett rum i Home Assistant och ge varje byggnad egna rum, så kopplar integrationen själv rätt förbrukning till rätt hus. Ett rum hör bara till en mätare. Lämna listan tom för att använda alla rum.",
+        "data": {
+          "house_name": "Ställets namn",
+          "appliance_areas": "Rum som den här mätaren mäter",
+          "test_device": "Testenhet: visa inte som hus"
+        }
+      },
+      "household": {
+        "title": "Ditt hushåll",
+        "description": "Några svar hjälper inlärningen. Det du lämnar okryssat gissas aldrig (med fjärrvärme föreslås ingen varmvattenberedare), och det du kryssar får förtur när en händelse passar flera apparater. Ett namn du själv skriver gäller alltid, så elementet i uteförrådet går fortfarande att namnge.",
+        "data": {
+          "household_heating": "Hur hemmet värms",
+          "household_appliances": "Vad som finns i hemmet"
+        }
+      },
+      "household_models": {
+        "title": "Märke och modell (frivilligt)",
+        "description": "Skriv märke och modell för de apparater du känner till, till exempel \"Harvia Kivi PI70\". En modell som integrationen känner till får direkt en exakt startpunkt. En modell den inte känner till än lärs in hos dig som förut, och namnet följer med exporterad data så att den kan läggas till i den gemensamma listan för alla. Lämna tomt det du inte vet.",
+        "data": {
+          "model_ev": "Bil eller laddare",
+          "model_sauna": "Bastuaggregat",
+          "model_air_heat_pump": "AC eller luftvärmepump",
+          "model_water_heater": "Varmvattenberedare",
+          "model_floor_heating": "Golvvärme",
+          "model_car_heater": "Motor- eller kupévärmare",
+          "model_dishwasher": "Diskmaskin",
+          "model_washer": "Tvättmaskin",
+          "model_dryer": "Torktumlare"
+        }
+      },
+      "more": {
+        "title": "Mer du kan göra",
+        "description": "HAN är klar. Resten är frivilligt och finns under Inställningar → Enheter och tjänster → Cozify HAN → Konfigurera:\n\n- **Berätta om en apparat**: beskriv med egna ord vad en apparat är, hur och när den används och dess märke och modell. Inlärningen gissar den då under ditt namn från första gången.\n- **Pris och tariffer**: din marginal, skatt, månadsavgifter och överföringstariff (fast, dag/natt eller säsong) ger priset du verkligen betalar, kostnaden i dag och den här månaden, och en sensor för billiga timmar att använda i automationer.\n- **Hus och rum**: med flera HAN (hemma, stugan), vilka rum var och en mäter. En HAN på testbänken kan markeras som testenhet.\n- **Hushållet**: uppvärmning, stora apparater och deras märke och modell kan ändras när som helst.\n- **Integrationen**: liveström eller avläsning, uppdateringsintervall och vilka enheter som hjälper apparatinlärningen.\n\n**Färdig dashboard**: lägg till den under Inställningar → Dashboards → Lägg till dashboard → Cozify HAN. Där namnger du det som inlärningen frågar om, byter namn på eller slår ihop apparater, och slår på det avancerade läget med teknik- och diagnostiksidor i dashboardens egna inställningar.\n\nFör den nyfikne: tjänsterna *Learn from history* (läser de inspelade dagarna direkt) och *Export appliance events* (för att träna en modell utanför Home Assistant) finns under Utvecklarverktyg → Åtgärder."
+      },
+      "guide": {
+        "title": "Kom igång-guide",
+        "description": "Några frivilliga frågor om ditt hem, och en sista sida om vad integrationen mer kan göra. Med apparatinlärning på känner integrationen igen vad som drar el utifrån mätarens avläsningar, helt inne i Home Assistant.",
+        "data": {
+          "appliance_learning": "Lär in vilka apparater som drar el (lokalt, experimentellt)"
+        }
+      },
+      "describe": {
+        "title": "Berätta om en apparat",
+        "description": "Skriv fritt, med egna ord: vad det är, hur och när den används, och märke och modell om du vet. Allt är frivilligt och inget tekniskt behövs. Exempel: \"Torktumlare, en Bosch. Går oftast en timme på eftermiddagen efter tvätten.\" Integrationen använder det den förstår för att gissa bättre, under det namn du ger, och sparar resten som det står.\n\nVill du ändra en beskrivning skriver du samma namn igen. Vill du ta bort en skriver du namnet och lämnar beskrivningen tom.\n\nRedan beskrivna:\n{list}",
+        "data": {
+          "appliance_name": "Namn",
+          "appliance_text": "Beskrivning"
+        }
+      }
+    },
+    "error": {
+      "invalid_number": "Skriv ett tal, till exempel 2,5 eller 2.5",
+      "invalid_date": "Skriv datumet som dag.månad, till exempel 1.11",
+      "low_not_below_high": "Måste vara högre än det låga priset"
+    }
+  },
+  "entity": {
+    "select": {
+      "nilm_pick": {
+        "name": "Händelse att döpa"
+      },
+      "nilm_category": {
+        "name": "Apparatens kategori",
+        "state": {
+          "other": "Övrigt",
+          "heating": "Uppvärmning",
+          "sauna": "Bastu",
+          "kitchen": "Kök",
+          "laundry": "Tvätt",
+          "cooling": "Kyl eller frys",
+          "water": "Varmvattenberedare",
+          "ev": "Elbil"
+        }
+      },
+      "nilm_edit": {
+        "name": "Apparat att ändra"
+      }
+    },
+    "text": {
+      "nilm_name": {
+        "name": "Apparatens namn"
+      },
+      "nilm_edit_name": {
+        "name": "Apparatens nya namn"
+      }
+    },
+    "button": {
+      "nilm_label": {
+        "name": "Döp händelsen"
+      },
+      "nilm_ignore": {
+        "name": "Ignorera händelsen"
+      },
+      "nilm_skip": {
+        "name": "Hoppa över händelse"
+      },
+      "nilm_choice_1": {
+        "name": "Föreslaget namn 1"
+      },
+      "nilm_choice_2": {
+        "name": "Föreslaget namn 2"
+      },
+      "nilm_choice_3": {
+        "name": "Föreslaget namn 3"
+      },
+      "nilm_rename": {
+        "name": "Byt namn på apparat"
+      },
+      "nilm_confirm": {
+        "name": "Bekräfta apparat"
+      },
+      "nilm_forget": {
+        "name": "Ta bort apparat"
+      }
+    },
+    "sensor": {
+      "tariff": {
+        "state": {
+          "flat": "Allmän",
+          "day": "Dag",
+          "night": "Natt",
+          "winter_day": "Vinterdag",
+          "other_time": "Övrig tid"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "pick_event": {
+      "message": "Välj först vilken händelse du vill döpa."
+    },
+    "enter_name": {
+      "message": "Skriv först ett namn på apparaten."
+    },
+    "pick_appliance": {
+      "message": "Välj en apparat först."
+    },
+    "measured_name": {
+      "message": "En enhet som mäts får sitt namn från enheten eller sensorn i Home Assistant och kan inte tas bort här. Byt namn på enheten där, eller lämna dess rum utanför under Hus och rum."
+    },
+    "nothing_to_confirm": {
+      "message": "Den här apparaten är redan bekräftad: den är namngiven av dig eller mäts av en enhet. Bara en gissning märkt med ? behöver bekräftas."
+    }
+  },
+  "issues": {
+    "unassigned_areas": {
+      "title": "Rum som inte hör till någon Cozify HAN",
+      "description": "De här rummen har enheter men hör inte till någon Cozify HAN: {rooms}. Öppna Konfigurera → Hus och rum för rätt mätare och kryssa i dem, så räknas förbrukningen till rätt hus."
+    },
+    "household_unanswered": {
+      "title": "Kör kom igång-guiden för {house}",
+      "description": "Cozify HAN har en kort kom igång-guide som inte har körts för {house}: några frivilliga frågor om ditt hem (apparatinlärning, uppvärmning, stora apparater, märke och modell) och en sida om vad integrationen mer kan göra. Öppna Inställningar → Enheter och tjänster → Cozify HAN → Konfigurera → Kom igång-guide. Du kan lämna alla frågor tomma; när guiden är klar försvinner det här meddelandet."
+    },
+    "same_appliance": {
+      "title": "Är {device} samma som {appliance}?",
+      "description": "Den mätta enheten {device} slår till och från samtidigt och med samma effekt som {appliance}. Om det är en plugg framför den apparaten: öppna apparatsidan i Cozify HAN-dashboarden, välj {device}, skriv {appliance} som nytt namn och tryck Byt namn. De två blir en, exakt mätt. Är det olika saker kan du ignorera detta."
+    }
+  },
+  "selector": {
+    "household_heating": {
+      "options": {
+        "district": "Fjärrvärme",
+        "electric": "Direktverkande el",
+        "heat_pump": "Värmepump",
+        "other": "Annat (ved, olja, gas)"
+      }
+    },
+    "household_appliances": {
+      "options": {
+        "ev": "Elbil som laddas hemma",
+        "sauna": "Elbastu",
+        "air_heat_pump": "AC eller luftvärmepump",
+        "water_heater": "Elektrisk varmvattenberedare",
+        "floor_heating": "Elektrisk golvvärme",
+        "car_heater": "Motor- eller kupévärmare",
+        "dishwasher": "Diskmaskin",
+        "washer": "Tvättmaskin",
+        "dryer": "Torktumlare"
+      }
+    }
+  }
+}

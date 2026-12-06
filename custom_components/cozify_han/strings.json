@@ -1,20 +1,331 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
         "title": "Cozify HAN",
-        "description": "Syötä Cozify HAN -laitteesi IP-osoite. Laite löytyy yleensä osoitteesta 192.168.x.x.",
+        "description": "Enter the IP address of your Cozify HAN. Usually you do not need to: Home Assistant finds the HAN on your network by itself.",
         "data": {
-          "host": "IP-osoite"
+          "host": "IP address",
+          "name": "Name of this place (optional)"
+        }
+      },
+      "discovery_confirm": {
+        "title": "Cozify HAN",
+        "description": "Found {name} at {host}. Add it?",
+        "data": {
+          "name": "Name of this place (optional)"
+        }
+      },
+      "household_models": {
+        "title": "Brand and model (optional)",
+        "description": "Write the brand and model of the appliances you know, for example \"Harvia Kivi PI70\". A model the integration knows gets an exact starting point at once. A model it does not know yet is learned in your home as before, and its name follows the exported data so that it can be added to the shared list for everyone. Leave empty what you do not know.",
+        "data": {
+          "model_ev": "Car or charger",
+          "model_sauna": "Sauna heater",
+          "model_air_heat_pump": "Air conditioner or air source heat pump",
+          "model_water_heater": "Water heater",
+          "model_floor_heating": "Floor heating",
+          "model_car_heater": "Engine or cabin heater",
+          "model_dishwasher": "Dishwasher",
+          "model_washer": "Washing machine",
+          "model_dryer": "Tumble dryer"
+        }
+      },
+      "home": {
+        "title": "About your home",
+        "description": "Three optional questions. With appliance learning on, the integration recognises what uses electricity from the meter readings, entirely inside Home Assistant. The answers below keep it from guessing things your home does not have. Leave everything empty to use the HAN as a meter only; all of it can be changed later under Configure.",
+        "data": {
+          "appliance_learning": "Learn which appliances use the electricity (local, experimental)",
+          "household_heating": "How the home is heated",
+          "household_appliances": "What the home has"
+        }
+      },
+      "more": {
+        "title": "More you can do",
+        "description": "The HAN is ready. The rest is optional and found under Settings → Devices & services → Cozify HAN → Configure:\n\n- **Tell about an appliance**: describe in your own words what an appliance is, how and when it is used and its brand and model. The learning then guesses it under your name from the first time.\n- **Price and tariffs**: your margin, tax, monthly fees and transfer tariff (flat, day/night or seasonal) give the price you really pay, the cost of today and this month, and a sensor for cheap hours to use in automations.\n- **House and rooms**: with several HANs (home, summer cottage), which rooms each one measures. A HAN on the test bench can be marked as a test device.\n- **Household**: heating, big appliances and their brand and model can be changed at any time.\n- **Integration**: live stream or polling, update interval, and which devices help the appliance learning.\n\n**Ready-made dashboard**: add it under Settings → Dashboards → Add dashboard → Cozify HAN. There you name what the learning asks about, rename or merge appliances, and switch on the advanced layout with the technical and diagnostics pages from the dashboard's own settings.\n\nFor the curious: the services *Learn from history* (reads the recorded days at once) and *Export appliance events* (for training a model outside Home Assistant) are under Developer tools → Actions."
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect. Check the IP address and that the HAN is on the network."
+    },
+    "abort": {
+      "already_configured": "This HAN is already set up.",
+      "cannot_connect": "Found a Cozify HAN, but could not connect to it."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Cozify HAN",
+        "menu_options": {
+          "general": "Integration: update interval, live stream, appliance learning",
+          "pricing": "Price and tariffs: margin, transfer, tax, fees",
+          "house": "House and rooms: name, which rooms this meter measures",
+          "household": "Household: heating and the big appliances you have",
+          "guide": "Setup guide: start here",
+          "describe": "Tell about an appliance: what, how, when, brand"
+        }
+      },
+      "general": {
+        "title": "Cozify HAN",
+        "data": {
+          "update_interval": "Update interval (s)",
+          "prefer_sse": "Live stream (SSE) when the HAN supports it, polling as fallback (experimental)",
+          "appliance_learning": "Appliance learning (experimental)",
+          "appliance_mask_entities": "Known loads to mask (e.g. EV charger status)",
+          "appliance_context_entities": "Devices that give hints (switches, plugs, sensors)",
+          "appliance_auto_hints": "Use devices around the house automatically (switches, plugs, chargers, heat pumps, temperatures)",
+          "appliance_exclude_entities": "Devices to leave out"
+        },
+        "data_description": {
+          "prefer_sse": "Uses the HAN's server-sent events (GET /sse) for the readings. If the firmware has no /sse or the stream stops, the integration polls as before.",
+          "appliance_auto_hints": "Power sensors are subtracted from the HAN readings once it is clear which phases they use, and name cycles directly. Switches, heat pumps and temperature trends become hints, and name cycles automatically once they have matched the same kind of cycle often enough. Everything stays local.",
+          "appliance_exclude_entities": "For example a second whole-house meter, which would hide everything."
+        }
+      },
+      "pricing": {
+        "title": "Price and tariffs (1/4)",
+        "description": "The Cozify HAN reports the energy price (spot or fixed) with VAT. Enter the rest of your bill here, VAT included, to see the real price and cost. Use a comma or a point for decimals; leave a field at 0 if it does not apply.",
+        "data": {
+          "price_margin": "Seller's margin on the spot price (c/kWh)",
+          "fee_energy_month": "Monthly fee of the electricity contract",
+          "electricity_tax": "Electricity tax (c/kWh)",
+          "fee_transfer_month": "Monthly fee of the transfer"
+        },
+        "data_description": {
+          "price_margin": "Added to every spot price. Not used with a fixed price."
+        }
+      },
+      "tariff": {
+        "title": "Transfer tariff (2/4)",
+        "description": "Which kind of transfer price does your grid company use?",
+        "menu_options": {
+          "tariff_flat": "Flat: one price all the time",
+          "tariff_day_night": "Day and night: two prices by the hours",
+          "tariff_season": "Seasonal: winter day and other time"
+        }
+      },
+      "tariff_flat": {
+        "title": "Transfer price (3/4)",
+        "data": {
+          "transfer_price": "Transfer price (c/kWh)"
+        }
+      },
+      "tariff_day_night": {
+        "title": "Day and night transfer (3/4)",
+        "data": {
+          "transfer_price": "Day price (c/kWh)",
+          "transfer_price_other": "Night price (c/kWh)",
+          "transfer_day_start": "Daytime starts (hour)",
+          "transfer_day_end": "Daytime ends (hour)"
+        }
+      },
+      "tariff_season": {
+        "title": "Seasonal transfer (3/4)",
+        "description": "Winter day is the winter season, Monday to Saturday, in the daytime hours. Everything else is other time.",
+        "data": {
+          "transfer_price": "Winter day price (c/kWh)",
+          "transfer_price_other": "Other time price (c/kWh)",
+          "transfer_day_start": "Daytime starts (hour)",
+          "transfer_day_end": "Daytime ends (hour)",
+          "transfer_winter_start": "Winter season starts (day.month)",
+          "transfer_winter_end": "Winter season ends (day.month)"
+        }
+      },
+      "limits": {
+        "title": "Cheap hours and colours (4/4)",
+        "data": {
+          "cheap_hours": "Cheap hours per day",
+          "price_low": "Price is low below (c/kWh)",
+          "price_high": "Price is high from (c/kWh)"
+        },
+        "data_description": {
+          "cheap_hours": "Cheap Electricity Now is on during this many of the day's cheapest hours.",
+          "price_low": "The colours of the price on the dashboard."
+        }
+      },
+      "house": {
+        "title": "House and rooms",
+        "description": "Give this place a name (Home, Cottage) and tick the rooms its meter measures. Put every device in a room in Home Assistant and give each building its own rooms; the integration then connects the right consumption to the right house by itself. A room belongs to one meter only. Leave the list empty to use all rooms.",
+        "data": {
+          "house_name": "Name of this place",
+          "appliance_areas": "Rooms measured by this meter",
+          "test_device": "Test device: do not show as a house"
+        }
+      },
+      "household": {
+        "title": "Your household",
+        "description": "A few answers help the learning. What you leave unticked is never guessed (with district heating no water heater is suggested), and what you tick is preferred when an event fits several appliances. A name you type yourself always counts, so the heater in the shed can still be named.",
+        "data": {
+          "household_heating": "How the home is heated",
+          "household_appliances": "What the home has"
+        }
+      },
+      "household_models": {
+        "title": "Brand and model (optional)",
+        "description": "Write the brand and model of the appliances you know, for example \"Harvia Kivi PI70\". A model the integration knows gets an exact starting point at once. A model it does not know yet is learned in your home as before, and its name follows the exported data so that it can be added to the shared list for everyone. Leave empty what you do not know.",
+        "data": {
+          "model_ev": "Car or charger",
+          "model_sauna": "Sauna heater",
+          "model_air_heat_pump": "Air conditioner or air source heat pump",
+          "model_water_heater": "Water heater",
+          "model_floor_heating": "Floor heating",
+          "model_car_heater": "Engine or cabin heater",
+          "model_dishwasher": "Dishwasher",
+          "model_washer": "Washing machine",
+          "model_dryer": "Tumble dryer"
+        }
+      },
+      "more": {
+        "title": "More you can do",
+        "description": "The HAN is ready. The rest is optional and found under Settings → Devices & services → Cozify HAN → Configure:\n\n- **Tell about an appliance**: describe in your own words what an appliance is, how and when it is used and its brand and model. The learning then guesses it under your name from the first time.\n- **Price and tariffs**: your margin, tax, monthly fees and transfer tariff (flat, day/night or seasonal) give the price you really pay, the cost of today and this month, and a sensor for cheap hours to use in automations.\n- **House and rooms**: with several HANs (home, summer cottage), which rooms each one measures. A HAN on the test bench can be marked as a test device.\n- **Household**: heating, big appliances and their brand and model can be changed at any time.\n- **Integration**: live stream or polling, update interval, and which devices help the appliance learning.\n\n**Ready-made dashboard**: add it under Settings → Dashboards → Add dashboard → Cozify HAN. There you name what the learning asks about, rename or merge appliances, and switch on the advanced layout with the technical and diagnostics pages from the dashboard's own settings.\n\nFor the curious: the services *Learn from history* (reads the recorded days at once) and *Export appliance events* (for training a model outside Home Assistant) are under Developer tools → Actions."
+      },
+      "guide": {
+        "title": "Setup guide",
+        "description": "A few optional questions about your home, and a last page about what else the integration can do. With appliance learning on, the integration recognises what uses electricity from the meter readings, entirely inside Home Assistant.",
+        "data": {
+          "appliance_learning": "Learn which appliances use the electricity (local, experimental)"
+        }
+      },
+      "describe": {
+        "title": "Tell about an appliance",
+        "description": "Write freely, in your own words: what it is, how and when it is used, and the brand and model if you know them. Everything is optional and nothing technical is needed. Example: \"Tumble dryer, a Bosch. Usually an hour in the afternoon after the laundry.\" The integration uses what it understands to guess better, under the name you give, and keeps the rest as written.\n\nTo change a description, write the same name again. To remove one, write its name and leave the description empty.\n\nAlready described:\n{list}",
+        "data": {
+          "appliance_name": "Name",
+          "appliance_text": "Description"
         }
       }
     },
     "error": {
-      "cannot_connect": "Yhteyden muodostaminen epäonnistui. Tarkista IP-osoite ja varmista, että laite on verkossa."
-    },
-    "abort": {
-      "already_configured": "Tämä laite on jo määritetty."
+      "invalid_number": "Write a number, for example 2.5 or 2,5",
+      "invalid_date": "Write the date as day.month, for example 1.11",
+      "low_not_below_high": "Must be higher than the low price"
     }
   },
-  "title": "Cozify HAN"
+  "entity": {
+    "select": {
+      "nilm_pick": {
+        "name": "Event to name"
+      },
+      "nilm_category": {
+        "name": "Appliance category",
+        "state": {
+          "other": "Other",
+          "heating": "Heating",
+          "sauna": "Sauna",
+          "kitchen": "Kitchen",
+          "laundry": "Laundry",
+          "cooling": "Fridge or freezer",
+          "water": "Water heater",
+          "ev": "Electric car"
+        }
+      },
+      "nilm_edit": {
+        "name": "Appliance to change"
+      }
+    },
+    "text": {
+      "nilm_name": {
+        "name": "Appliance name"
+      },
+      "nilm_edit_name": {
+        "name": "New appliance name"
+      }
+    },
+    "button": {
+      "nilm_label": {
+        "name": "Name event"
+      },
+      "nilm_ignore": {
+        "name": "Ignore event"
+      },
+      "nilm_skip": {
+        "name": "Skip event"
+      },
+      "nilm_choice_1": {
+        "name": "Suggested name 1"
+      },
+      "nilm_choice_2": {
+        "name": "Suggested name 2"
+      },
+      "nilm_choice_3": {
+        "name": "Suggested name 3"
+      },
+      "nilm_rename": {
+        "name": "Rename appliance"
+      },
+      "nilm_confirm": {
+        "name": "Confirm appliance"
+      },
+      "nilm_forget": {
+        "name": "Remove appliance"
+      }
+    },
+    "sensor": {
+      "tariff": {
+        "state": {
+          "flat": "Flat",
+          "day": "Day",
+          "night": "Night",
+          "winter_day": "Winter day",
+          "other_time": "Other time"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "pick_event": {
+      "message": "Pick the event to name first."
+    },
+    "enter_name": {
+      "message": "Write a name for the appliance first."
+    },
+    "pick_appliance": {
+      "message": "Pick an appliance first."
+    },
+    "measured_name": {
+      "message": "A device that is measured takes its name from the device or sensor in Home Assistant, and cannot be removed here. Rename the device there, or leave its room out under House and rooms."
+    },
+    "nothing_to_confirm": {
+      "message": "This appliance is already confirmed: it is named by you or measured by a device. Only a guess marked with ? needs confirming."
+    }
+  },
+  "issues": {
+    "unassigned_areas": {
+      "title": "Rooms not assigned to a Cozify HAN",
+      "description": "These rooms have devices but belong to no Cozify HAN: {rooms}. Open Configure → House and rooms for the right meter and tick them, so their consumption is counted in the right house."
+    },
+    "household_unanswered": {
+      "title": "Run the setup guide for {house}",
+      "description": "Cozify HAN has a short setup guide that has not been run for {house}: a few optional questions about your home (appliance learning, heating, big appliances, brand and model) and a page about what else the integration can do. Open Settings → Devices & services → Cozify HAN → Configure → Setup guide. You can leave every question empty; finishing the guide removes this message."
+    },
+    "same_appliance": {
+      "title": "Is {device} the same as {appliance}?",
+      "description": "The measured device {device} switches at the same time and at the same power as {appliance}. If it is a plug in front of that appliance: open the appliances page of the Cozify HAN dashboard, pick {device}, type {appliance} as the new name and press Rename. The two become one, measured exactly. If they are different things, ignore this."
+    }
+  },
+  "selector": {
+    "household_heating": {
+      "options": {
+        "district": "District heating",
+        "electric": "Direct electric heating",
+        "heat_pump": "Heat pump",
+        "other": "Other (wood, oil, gas)"
+      }
+    },
+    "household_appliances": {
+      "options": {
+        "ev": "Electric car charged at home",
+        "sauna": "Electric sauna",
+        "air_heat_pump": "Air conditioning or air source heat pump",
+        "water_heater": "Electric water heater",
+        "floor_heating": "Electric floor heating",
+        "car_heater": "Engine or cabin heater for a car",
+        "dishwasher": "Dishwasher",
+        "washer": "Washing machine",
+        "dryer": "Tumble dryer"
+      }
+    }
+  }
 }
