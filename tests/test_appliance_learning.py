@@ -149,3 +149,25 @@ async def test_named_appliance_gets_its_own_entity(hass, mock_han, tmp_path):
         await hass.async_block_till_done()
     # the entity comes back after a restart, from the stored signatures
     assert hass.states.get("binary_sensor.cozify_han_luftavfuktare") is not None
+
+
+async def test_export_cycles_returns_events_for_training(hass, mock_han, tmp_path):
+    """1.17.0: the stored events can be read through a service, so a model can be trained elsewhere."""
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    unknown = async_capture_events(hass, EVENT_UNKNOWN)
+    await _feed(hass, entry, [(30, (200, 100, 100)), (90, (200, 100, 740)), (30, (200, 100, 100))])
+    cid = unknown[0].data["cycle_id"]
+    await hass.services.async_call(DOMAIN, "label_cycle",
+                                   {"cycle_id": cid, "name": "Luftavfuktare"}, blocking=True)
+
+    result = await hass.services.async_call(DOMAIN, "export_cycles", {}, blocking=True, return_response=True)
+    assert result["total"] == 1 and result["offset"] == 0
+    row = dict(zip(result["columns"], result["rows"][0]))
+    assert row["id"] == cid and row["label"] == "Luftavfuktare" and row["label_src"] == "user"
+    assert row["dp3"] > 500 and row["end"] > row["start"]
+
+    # Paging past the end gives the total and no rows; exporting changes nothing.
+    rest = await hass.services.async_call(DOMAIN, "export_cycles", {"offset": 1, "limit": 10},
+                                          blocking=True, return_response=True)
+    assert rest["total"] == 1 and rest["rows"] == []

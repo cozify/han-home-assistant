@@ -66,3 +66,39 @@ learn_from_history:
           multiple: true
           domain: sensor
           device_class: power
+export_cycles:
+  name: Export appliance events
+  description: >-
+    Return the appliance events the learning has stored (power steps, times, names and how
+    each got its name), for training a model on another computer. Read only: nothing is
+    changed and nothing leaves Home Assistant except as the answer to this call.
+  fields:
+    days:
+      name: Days
+      description: How many days back to export. Leave empty for everything stored.
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 3650
+          unit_of_measurement: days
+    offset:
+      name: Offset
+      description: Skip this many events, to read a long list in parts.
+      required: false
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 100000000
+          mode: box
+    limit:
+      name: Limit
+      description: At most this many events in one answer.
+      required: false
+      default: 500
+      selector:
+        number:
+          min: 1
+          max: 2000
+          mode: box

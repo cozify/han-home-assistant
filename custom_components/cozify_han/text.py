@@ -36,6 +36,12 @@ class NewNameText(NamingEntity, TextEntity):
     _attr_native_max = 40
 
     @property
+    def available(self) -> bool:
+        """Only an appliance known from its events can be renamed; a device keeps its own name."""
+        name = self._rt.editing.get("name")
+        return super().available and (not name or self._rt.source(name) in ("named", "recognised"))
+
+    @property
     def native_value(self) -> str:
         return self._rt.editing.get("new") or ""
 
