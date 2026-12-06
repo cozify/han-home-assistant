@@ -97,7 +97,7 @@ STEP_C = 0.05          # a 5-minute change smaller than this is "no change"
 MIN_DROP_C = 0.4       # a run cools at least this much ...
 MIN_RUN_S = 600.0      # ... and lasts at least this long
 MIN_PHASES = 6         # runs needed to trust the power found for them
-POWER_RANGE_W = (30.0, 500.0)
+POWER_RANGE_W = (20.0, 500.0)
 
 
 def cooling_runs(series: list[tuple[float, float]], step_s: float = 300.0) -> list[tuple[float, float]]:
@@ -127,18 +127,23 @@ def _mean(series: list[tuple[float, float]], a: float, b: float) -> float | None
     return sum(values) / len(values) if values else None
 
 
-def run_power(power: list[tuple[float, float]], runs: list[tuple[float, float]]) -> float | None:
-    """What the house draws more while the appliance runs than just before: the median over the runs."""
+def run_power(power: list[tuple[float, float]], runs: list[tuple[float, float]], detail: dict | None = None) -> float | None:
+    """What the house draws more while the appliance runs than just before and after: the median over the runs."""
     diffs = []
     for s, e in runs:
         s, e = s - LAG_S, e - LAG_S          # the compressor starts before the air turns
-        on, before = _mean(power, s, e), _mean(power, s - (e - s), s)
-        if on is not None and before is not None and abs(on - before) < POWER_RANGE_W[1]:
-            diffs.append(on - before)
-    if len(diffs) < MIN_PHASES:
-        return None
+        on = _mean(power, s, e)
+        around = [v for v in (_mean(power, s - (e - s), s), _mean(power, e, e + (e - s))) if v is not None]
+        if on is None or not around:
+            continue
+        diff = on - min(around)        # the quieter neighbour: the other may hold a charger or a kettle
+        if abs(diff) < POWER_RANGE_W[1]:
+            diffs.append(diff)
     diffs.sort()
-    median = diffs[len(diffs) // 2]
-    if sum(1 for d in diffs if d > 0) / len(diffs) < 0.6 or not POWER_RANGE_W[0] <= median <= POWER_RANGE_W[1]:
+    median = diffs[len(diffs) // 2] if diffs else None
+    share = sum(1 for d in diffs if d > 0) / len(diffs) if diffs else 0.0
+    if detail is not None:
+        detail.update(valid=len(diffs), median=round(median) if median is not None else None, share=round(share, 2))
+    if len(diffs) < MIN_PHASES or share < 0.6 or not POWER_RANGE_W[0] <= median <= POWER_RANGE_W[1]:
         return None
     return median

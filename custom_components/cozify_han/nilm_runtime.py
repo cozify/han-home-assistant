@@ -85,7 +85,7 @@ VEHICLE_PLATFORMS = {"polestar", "polestar_api", "tesla_fleet", "teslemetry", "t
 SINGLE = {"sauna", "ev"}   # a recognised guess of these is not shown next to your own appliance of the same kind
 _SERIAL = re.compile(r",?\s*(SN|S/N|serial)\s*[:#]?\s*\w+$", re.I)
 EDIT_OPEN_S = 300       # the details of a picked appliance close after this long
-COOL_WORDS = re.compile(r"fridge|freezer|kyl|frys|jääkaappi|jaakaappi|pakastin", re.I)
+COOL_WORDS = re.compile(r"fridge|freezer|kylskåp|kyl/frys|\bkyl(en)?\b|\bfrys(en)?\b|frysbox|jääkaappi|jaakaappi|pakastin", re.I)
 THERMAL_EVERY_S = 600   # how often the temperature series of fridges and freezers are read again
 CHOICES = 3             # one-tap names offered for an unknown event
 LIST_MIN_W = 300            # unknown events smaller than this are counted, not listed for naming
@@ -1006,8 +1006,9 @@ class NilmRuntime:
         for eid, name in sensors.items():
             temps = rows(eid)
             runs = series_mod.cooling_runs(temps)
-            watts = series_mod.run_power(power, runs)
-            notes.append(f"{name}: {len(temps)} readings, {len(runs)} runs, {round(watts) if watts else 'no clear'} W")
+            detail: dict = {}
+            watts = series_mod.run_power(power, runs, detail)
+            notes.append(f"{name}: {len(temps)} readings, {len(runs)} runs, {detail}")
             if watts is None or name in self._rejected or name in found:
                 continue
             kwh = cost = 0.0
