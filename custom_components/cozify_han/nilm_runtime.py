@@ -167,6 +167,7 @@ class NilmRuntime:
         self._kind: dict[str, str] = {}
         self.engine.namer = self._namer
         self._meter_names: dict[str, str] = store.meter_names()
+        self.period_rows: dict[str, dict] = {}
         self._ready = False
         self.engine.judge = self._judge
         self.engine.library.skip = household.absent_seeds(entry.options)
@@ -611,6 +612,8 @@ class NilmRuntime:
                 continue
             if longest is not None and now - ev.ts > max(longest, 600.0):
                 continue                      # it never runs this long: something else started
+            if sig.source == "seed" and now - ev.ts > sig.dur_max_s:
+                continue                      # nor does this kind of appliance (its off-step was missed)
             if sc >= (0.45 if recent else 0.55):
                 return True
         return False
@@ -741,6 +744,7 @@ class NilmRuntime:
                            for n, (k, c) in got.items() if k >= 0.05), key=lambda r: -r["kwh"])
             known = sum(r["kwh"] for r in rows)
             out[key] = {"total_kwh": round(max(total, known), 1), "base_kwh": round(base, 1), "appliances": rows[:10]}
+            self.period_rows[key] = {r["name"]: r for r in rows}     # every appliance, for its own details
         return out
 
     def save_daily(self) -> None:
@@ -1120,6 +1124,10 @@ class NilmRuntime:
         except Exception as err:  # noqa: BLE001 - past days are a bonus; today still counts live
             _LOGGER.warning("Past days could not be read from history: %s", err)
         await self.hass.async_add_executor_job(self.save_daily)
+        try:
+            await self._async_mask_charged()
+        except Exception as err:  # noqa: BLE001 - a bonus
+            _LOGGER.warning("Old charger events could not be checked: %s", err)
         self._ready = True
         self._drop_stale()
         if self.on_new_appliance:
@@ -1374,6 +1382,65 @@ class NilmRuntime:
             unit = str(state.attributes.get("unit_of_measurement") or "kWh").lower()
             value = float(rows[0]["state"])            # the hour that ended at midnight
             self._counter_base[eid] = value / 1000.0 if unit == "wh" else value * 1000.0 if unit == "mwh" else value
+
+    def usage_runs(self, since: float, limit: int = 2000) -> list[list]:
+        """Executor: one row per use of a named appliance: the pulses of one use grouped together.
+
+        [name, start, end, pulses, on_seconds, wh]. The energy is the sum over the pulses
+        (power times its own time), not the power times the whole span.
+        """
+        runs: dict[str, list] = {}
+        out: list[list] = []
+        for r in self.store.named_cycles(since):
+            name = self._alias.get(r["label"], r["label"])
+            on = r["end"] - r["start"]
+            wh = (abs(r["dp1"]) + abs(r["dp2"]) + abs(r["dp3"])) * on / 3600.0
+            run = runs.get(name)
+            if run is not None and r["start"] - run[2] <= self._hold(name):
+                run[2], run[3], run[4], run[5] = max(run[2], r["end"]), run[3] + 1, run[4] + on, run[5] + wh
+            else:
+                run = runs[name] = [name, r["start"], r["end"], 1, on, wh]
+                out.append(run)
+        return [[n, round(a, 1), round(b, 1), k, round(on), round(wh, 1)] for n, a, b, k, on, wh in out[-limit:]]
+
+    async def _async_mask_charged(self) -> None:
+        """Old unknown events of 3 kW or more that happened while a measured charger was drawing
+        about that much (from its recorded power) are the charger's: do not ask about them."""
+        chargers = {eid: m for eid, m in self.meters.meters.items() if m.role == "charger"}
+        if not chargers or "recorder" not in self.hass.config.components:
+            return
+        rows = await self.hass.async_add_executor_job(self.store.unknown, 500)
+        big = [r for r in rows if abs(r["dp1"]) + abs(r["dp2"]) + abs(r["dp3"]) >= BIG_W]
+        if not big:
+            return
+        from homeassistant.components.recorder import get_instance
+        from homeassistant.components.recorder.statistics import statistics_during_period
+
+        first = dt_util.utc_from_timestamp(min(r["start"] for r in big) - 600)
+        try:
+            got = await get_instance(self.hass).async_add_executor_job(partial(
+                statistics_during_period, self.hass, first, None, set(chargers), "5minute", None, {"mean", "max"}))
+        except Exception as err:  # noqa: BLE001 - a bonus
+            _LOGGER.debug("No statistics for the chargers: %s", err)
+            return
+        series: dict[str, list[tuple[float, float]]] = {}
+        for eid, stats in (got or {}).items():
+            state = self.hass.states.get(eid)
+            kw = str((state.attributes.get("unit_of_measurement") if state else None) or "W").lower() == "kw"
+            series[eid] = [(float(s["start"]), (s.get("max") or s.get("mean") or 0.0) * (1000.0 if kw else 1.0))
+                           for s in stats]
+        done = 0
+        for r in big:
+            watts = abs(r["dp1"]) + abs(r["dp2"]) + abs(r["dp3"])
+            for eid, points in series.items():
+                near = [w for t, w in points if t - 300 <= r["start"] <= t + 600]      # this and the next reading
+                if near and max(near) >= 0.6 * watts:
+                    await self.hass.async_add_executor_job(self.store.mask, r["id"], chargers[eid].name)
+                    done += 1
+                    break
+        if done:
+            _LOGGER.info("%s old events were a measured charger's own", done)
+            await self.hass.async_add_executor_job(self.refresh_stats)
 
     async def _async_peaks(self, ids: list[str]) -> None:
         """The highest power of each measured device in the last two weeks (from the statistics),
@@ -1655,6 +1722,8 @@ async def async_setup_nilm(hass: HomeAssistant, entry) -> NilmRuntime | None:
             cur.store.export_cycles, since, call.data["offset"], call.data["limit"])
         return {"total": total, "offset": call.data["offset"], "columns": list(cur.store.EXPORT_COLS),
                 "rows": rows, "household": household.summary(cur.entry.options),
+                "run_columns": ["name", "start", "end", "pulses", "on_seconds", "wh"],
+                "runs": await hass.async_add_executor_job(cur.usage_runs, since),
                 "measured": sorted(cur.metered_appliances())}
 
     if not hass.services.has_service(DOMAIN, "label_cycle"):

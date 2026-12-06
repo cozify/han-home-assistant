@@ -78,6 +78,14 @@ class _PhaseTracker:
                 return None
         self.trans.append((ts, x))
         n = len(self.trans)
+        if n >= 3 and all(abs(v - self.pre) < self.thr for _, v in self.trans):
+            # the level drifted a little (less than a step) and stayed: follow it, so the
+            # next real step or pulse is measured from where the level is now
+            self.hist.clear()
+            self.hist.extend(v for _, v in self.trans[-3:])
+            self.base = median(self.hist)
+            self.trans = None
+            return None
         settled = n >= 3 and abs(self.trans[-1][1] - self.trans[-2][1]) < self.settle \
             and abs(self.trans[-2][1] - self.trans[-3][1]) < self.settle
         if not settled and n < self.max_samples:

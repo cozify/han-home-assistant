@@ -72,8 +72,7 @@ class EditSelect(NamingEntity, SelectEntity):
             return {"source": None}
         run = rt.runs.get(name) or {}
         last = rt.seen.get(name) or {}
-        period = lambda key: next((r for r in ((rt.history or {}).get(key) or {}).get("appliances", [])  # noqa: E731
-                                   if r["name"] == name), {})
+        period = lambda key: (rt.period_rows.get(key) or {}).get(name) or {}  # noqa: E731
         return {
             "source": rt.source(name), "category": rt.appliances().get(name), "running": rt.running(name),
             "power_w": rt.power_now(name) if rt.power_now(name) is not None else last.get("power_w"),

@@ -58,3 +58,21 @@ def test_a_plug_that_pulses_is_not_subtracted_and_stays_running_between_pulses()
     assert m.running(plug)                                           # 5 W between pulses is still one coffee
     m.han_sample(t + 600, [500.0, 200.0, 200.0])
     assert not m.running(plug)
+
+
+def test_a_pulse_after_a_small_drift_and_phases_that_fall_a_reading_apart():
+    """Seen live 2026-12-06 10:23 UTC: a 2 kW hob pulse was lost after the level had drifted 50 W,
+    and a two-phase pulse left its on-step open (shown as running for hours)."""
+    det = StepDetector()
+    out = []
+    for i, w in enumerate([475, 481, 525, 548, 527, 2627, 2596, 1681, 532, 538, 537, 539, 523]):
+        out += det.feed(i * 10.0, [float(w), 100.0, 100.0])
+    assert [round(e.total, -2) for e in out] == [2100.0, -2100.0]
+    eng = NilmEngine(Store(":memory:"), Library.load_seed("sv"))
+    two = [(240, 240), (240, 240), (260, 262), (274, 274), (263, 264), (1313, 1314), (1298, 1298),
+           (1149, 266), (266, 266), (269, 269), (268, 269), (270, 269), (268, 268)]
+    for i, (a, b) in enumerate(two):
+        eng.feed(i * 10.0, [float(a), float(b), 100.0])
+    assert not eng.open                                   # nothing is left "running"
+    (row,) = eng.store.db.execute("SELECT * FROM cycles").fetchall()
+    assert 20 <= row["end"] - row["start"] <= 30 and round(abs(row["dp1"]) + abs(row["dp2"]), -2) == 2100

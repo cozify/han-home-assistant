@@ -23,6 +23,7 @@ AUTO_HINT_N = 5         # a discovered hint names cycles itself after this many 
 AUTO_HINT_SHARE = 0.8   # ... and when it accounts for at least this share of them
 MAX_OPEN_S = 12 * 3600  # an unmatched on-step older than this is dropped
 STAGGER_S = 60          # on-steps this close together may belong to one 3-phase load
+OFF_STAGGER_S = 30      # off-steps this close together may be the phases of one load
 PAIR_TOL = 0.2          # relative tolerance for pairing on and off steps
 
 
@@ -45,6 +46,7 @@ class NilmEngine:
         self.library = library or Library.load_seed()
         self.detector = StepDetector(threshold_w=threshold_w)
         self.open: list[Event] = []
+        self.offs: list[Event] = []         # recent off-steps that undid nothing by themselves
         self.model = model
         self.mask_pred = mask_pred          # callable(ts) -> bool, true while a known load runs (EV)
         self.judge = None                   # callable(signature, cycle) -> None (fine), "new" or "masked"
@@ -102,6 +104,21 @@ class NilmEngine:
                     for e in combo:
                         self.open.remove(e)
                     return self._close(Cycle(merged.ts, ev.ts, merged.dp, merged.dq, merged.rise_s))
+        # The phases of one load may also fall a reading apart (one was read across its edge):
+        # undo one recent on-step with two or three off-steps taken together.
+        self.offs = [e for e in self.offs if ev.ts - e.ts <= OFF_STAGGER_S] + [ev]
+        for k in (2, 3):
+            for combo in combinations(self.offs, k):
+                if ev not in combo:
+                    continue
+                merged = Event(ts=max(e.ts for e in combo),
+                               dp=[sum(e.dp[i] for e in combo) for i in range(3)],
+                               dq=[sum(e.dq[i] for e in combo) for i in range(3)])
+                for i in range(len(self.open) - 1, -1, -1):
+                    if self._pairs(self.open[i], merged):
+                        on = self.open.pop(i)
+                        self.offs = [e for e in self.offs if e not in combo]
+                        return self._close(Cycle(on.ts, merged.ts, on.dp, on.dq, on.rise_s))
         return None   # off-step without a known start (e.g. before start-up)
 
     def _close(self, cyc: Cycle) -> Result | None:
