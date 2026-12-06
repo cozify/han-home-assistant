@@ -588,6 +588,28 @@ class Store:
         return removed, len(sugg)
 
     @_locked
+    def purge_impossible(self, fits) -> tuple[int, int]:
+        """Drop hint counts and hint names that cannot be true; fits(entity or name, phases, watts, is_entity)."""
+        removed = cleared = 0
+        for r in self.db.execute("SELECT bucket, entity FROM assoc").fetchall():
+            phases, _, b = r["bucket"].partition(":")
+            try:
+                ok = fits(r["entity"], int(phases), 1.2 ** int(b), True)
+            except ValueError:
+                continue
+            if not ok:
+                removed += self.db.execute("DELETE FROM assoc WHERE bucket=? AND entity=?",
+                                           (r["bucket"], r["entity"])).rowcount
+        for r in self.db.execute("SELECT id, label FROM cycles WHERE label IS NOT NULL"
+                                 " AND label_src IN ('context', 'auto:hint')").fetchall():
+            got = self.get_cycle(r["id"])
+            if got and not fits(r["label"], got[0].n_phases, got[0].total_w, False):
+                self.db.execute("UPDATE cycles SET label=NULL, label_src=NULL, status='new' WHERE id=?", (r["id"],))
+                cleared += 1
+        self.db.commit()
+        return removed, cleared
+
+    @_locked
     def top_assoc(self, limit: int = 10) -> list[tuple[str, str, int]]:
         return [(r["bucket"], r["entity"], r["n"]) for r in self.db.execute(
             "SELECT bucket, entity, n FROM assoc ORDER BY n DESC LIMIT ?", (limit,))]

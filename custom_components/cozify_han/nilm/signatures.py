@@ -98,6 +98,31 @@ def find_model(kind: str, text: str) -> dict | None:
     return None
 
 
+STRICT_NAMES = ("cooling", "sauna", "ev")   # names whose power is known well enough to rule a cycle out
+
+
+def name_fits(sigs, name: str, phases: int, total_w: float) -> bool:
+    """Can a device called this draw a cycle like this? A fridge is not 6 kW on three phases.
+
+    Only for names that mean a fridge or freezer, a sauna or a charger; the starter signatures
+    of that kind give the range (twice their tolerance). Any other name: not known, so yes.
+    """
+    from .categories import guess_category
+    cat = guess_category(name or "")
+    if cat not in STRICT_NAMES:
+        return True
+    mine = [s for s in sigs if s.source == "seed" and cat in (s.category, s.kind)]
+    if not mine:
+        return True
+    for s in mine:
+        lo, hi = s.power_w * (1 - 2 * s.power_tol), s.power_w * (1 + 2 * s.power_tol)
+        if phases == s.phases and lo <= total_w <= hi:
+            return True
+        if s.elements and s.phases == 3 and phases in (1, 2) and phases * lo / 3 <= total_w <= phases * hi / 3:
+            return True
+    return False
+
+
 def _gauss(rel_err: float, tol: float) -> float:
     return math.exp(-0.5 * (rel_err / max(tol, 1e-6)) ** 2)
 

@@ -28,6 +28,7 @@ from . import describe, household
 from .nilm.history import context_changes, context_state, on_spans, resample, to_float
 from .nilm import series as series_mod
 from .nilm.meters import LATE_WINDOW_S, Meters, TrendTracker, cycle_bucket
+from .nilm.signatures import name_fits
 from .nilm.store import signature_id
 
 _LOGGER = logging.getLogger(__name__)
@@ -461,6 +462,22 @@ class NilmRuntime:
         if state == "heating" or state == "cooling":
             self.engine.late_hint(eid, onset)
 
+    def hint_rows(self) -> list[dict]:
+        """What changed together with which kind of consumption, and how often (for fault finding)."""
+        hints, shown = [], set()
+        for bucket, entity, n in self.store.top_assoc(30):
+            if (bucket, self._names.get(entity, entity)) in shown or len(hints) >= 10:
+                continue                    # two sensors of one device are one row
+            shown.add((bucket, self._names.get(entity, entity)))
+            phases, _, b = bucket.partition(":")
+            try:
+                approx = round(1.2 ** int(b))
+            except ValueError:
+                approx = None
+            hints.append({"name": self._names.get(entity, entity), "entity": entity,
+                          "phases": int(phases) if phases.isdigit() else None, "power_w": approx, "count": n})
+        return hints
+
     # --- what the learning is doing (for the Teknik view) ----------------------
     def refresh_reliability(self) -> None:
         """Executor: hints only from devices the meter answers (checked over the last 30 days)."""
@@ -501,15 +518,7 @@ class NilmRuntime:
                 "shares": [round(v * 100) for v in s] if s else None,
                 "observations": m.n, "subtracted": bool(s), "mirror": m.mirror,
             })
-        hints = []
-        for bucket, entity, n in self.store.top_assoc(10):
-            phases, _, b = bucket.partition(":")
-            try:
-                approx = round(1.2 ** int(b))
-            except ValueError:
-                approx = None
-            hints.append({"name": self._names.get(entity, entity), "entity": entity,
-                          "phases": int(phases) if phases.isdigit() else None, "power_w": approx, "count": n})
+        hints = self.hint_rows()
         # The newest unknown events worth naming: small ones (fridges, standby) are many
         # and drown the rest, so they are only counted.
         recent = [
@@ -1694,6 +1703,13 @@ class NilmRuntime:
         if removed or cleared:
             _LOGGER.info("Forgot %s hint counts and %s suggestions from devices no longer followed",
                          removed, cleared)
+        # ... and hints that cannot be true (a fridge at 6 kW on three phases), from before 1.21.4
+        sigs = self.engine.library.sigs
+        removed, cleared = self.store.purge_impossible(
+            lambda who, phases, watts, is_entity: name_fits(
+                sigs, self._names.get(who, who) if is_entity else who, phases, watts))
+        if removed or cleared:
+            _LOGGER.info("Forgot %s hint counts and %s names from hints that cannot be true", removed, cleared)
 
     async def async_stop(self) -> None:
         for u in self._unsub:
@@ -1771,7 +1787,8 @@ async def async_setup_nilm(hass: HomeAssistant, entry) -> NilmRuntime | None:
                 "described": describe.summary(cur.entry.options.get(describe.DESCRIBED)),
                 "run_columns": ["name", "start", "end", "pulses", "on_seconds", "wh"],
                 "runs": await hass.async_add_executor_job(cur.usage_runs, since),
-                "measured": sorted(cur.metered_appliances())}
+                "measured": sorted(cur.metered_appliances()),
+                "hints": await hass.async_add_executor_job(cur.hint_rows)}
 
     if not hass.services.has_service(DOMAIN, "label_cycle"):
         hass.services.async_register(DOMAIN, "label_cycle", _label, SERVICE_LABEL)
