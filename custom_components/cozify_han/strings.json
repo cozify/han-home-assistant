@@ -211,7 +211,10 @@
       "message": "Pick an appliance first."
     },
     "measured_name": {
-      "message": "A device that measures its own power takes its name from the device in Home Assistant. Rename the device there."
+      "message": "A device that is measured takes its name from the device or sensor in Home Assistant, and cannot be removed here. Rename the device there, or leave its room out under House and rooms."
+    },
+    "nothing_to_confirm": {
+      "message": "This appliance is already confirmed: it is named by you or measured by a device. Only a guess marked with ? needs confirming."
     }
   },
   "issues": {

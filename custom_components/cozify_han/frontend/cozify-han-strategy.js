@@ -64,6 +64,7 @@ const STR = {
     meter_down: "Meter not answering", stream_down: "Live stream down", small_events: "+{0} small events under 0.3 kW",
     pick_hint: "Pick an event, write what it was and press Name it. The same name for the same appliance, even if the power differs.",
     q_title: "What was it?", q_likely: "Probably", q_why: "A device changed at the same moment",
+    u_title: "How it is used", u_runs: "Runs about {0} times a day", u_runs_rare: "Has run {0} times in two weeks", u_len: "for about {0} each time", u_every: "about every {0}", u_power: "draws about {0}", u_phase1: "on one phase", u_phaseN: "on {0} phases", u_instant: "starts at full power at once", u_ramps: "ramps up slowly", u_resistive: "pure heat (no motor)", u_motor: "has a motor or compressor", u_part_night: "mostly at night", u_part_morning: "mostly in the morning", u_part_day: "mostly in the daytime", u_part_evening: "mostly in the evening", u_last: "Latest starts", u_none: "Not enough runs yet to describe how it is used.", u_min: "min", u_h: "h", u_use: "Consumption",
     d_title: "Details", d_tap: "Tap an appliance for its consumption and cost.", d_now: "Now", d_today: "Today", d_week: "7 days", d_month: "This month", d_runs: "Runs today", d_last: "Last run", d_measured: "Measured by the device itself", d_named: "Named by you", d_guess: "A guess: confirm it if it is right", d_close: "Close",
     flow_base: "Always on", period_title: "Last 7 days and this month", p_week: "7 days", p_month: "Month", p_none: "Collected from today on. Come back tomorrow.", per_total: "Total", fix_title: "Change or remove an appliance", fix_help: "Pick an appliance. Write a new name to rename it; the name of another appliance merges the two. A guess marked with ? can be confirmed.", fix_new: "New name", fix_rename: "Rename", fix_confirm: "It is right", fix_remove: "Remove", fix_remove_q: "Remove this appliance? Its events are asked about again.", misplaced: "The meter never reacts to {0} devices. Are they in the right rooms? (Configure → House and rooms)",
     q_started: "something started that drew", q_for: "for", q_times: "This has happened {0} times lately. Name it once and all of them are named.", q_tap: "Tap what it was:", q_other: "Something else? Write its name", q_save: "Save name", q_later: "Ask me later", q_never: "Never ask about this", q_done: "All caught up. New events show up here when something unknown starts.", q_phase1: "one phase", q_phaseN: "{0} phases",
@@ -127,6 +128,7 @@ const STR = {
     meter_down: "Mätaren svarar inte", stream_down: "Liveströmmen nere", small_events: "+{0} små händelser under 0,3 kW",
     pick_hint: "Välj en händelse, skriv vad det var och tryck Döp. Samma namn för samma apparat, även om effekten skiljer sig.",
     q_title: "Vad var det?", q_likely: "Troligen", q_why: "En enhet ändrades samtidigt",
+    u_title: "Så används den", u_runs: "Går ungefär {0} gånger per dygn", u_runs_rare: "Har gått {0} gånger på två veckor", u_len: "i ungefär {0} åt gången", u_every: "ungefär var {0}", u_power: "drar ungefär {0}", u_phase1: "på en fas", u_phaseN: "på {0} faser", u_instant: "startar på full effekt direkt", u_ramps: "ökar långsamt", u_resistive: "ren värme (ingen motor)", u_motor: "har motor eller kompressor", u_part_night: "mest på natten", u_part_morning: "mest på morgonen", u_part_day: "mest på dagen", u_part_evening: "mest på kvällen", u_last: "Senaste starter", u_none: "För få körningar ännu för att beskriva hur den används.", u_min: "min", u_h: "h", u_use: "Förbrukning",
     d_title: "Detaljer", d_tap: "Tryck på en apparat för att se förbrukning och kostnad.", d_now: "Nu", d_today: "I dag", d_week: "7 dagar", d_month: "Den här månaden", d_runs: "Körningar i dag", d_last: "Senaste körning", d_measured: "Mäts av enheten själv", d_named: "Namngiven av dig", d_guess: "En gissning: bekräfta om den stämmer", d_close: "Stäng",
     flow_base: "Alltid på", period_title: "Senaste 7 dagarna och den här månaden", p_week: "7 dagar", p_month: "Månad", p_none: "Samlas in från och med i dag. Titta igen i morgon.", per_total: "Totalt", fix_title: "Ändra eller ta bort en apparat", fix_help: "Välj en apparat. Skriv ett nytt namn för att byta namn; en annan apparats namn slår ihop de två. En gissning märkt med ? kan bekräftas.", fix_new: "Nytt namn", fix_rename: "Byt namn", fix_confirm: "Den stämmer", fix_remove: "Ta bort", fix_remove_q: "Ta bort den här apparaten? Dess händelser frågas om igen.", misplaced: "Mätaren reagerar aldrig på {0} enheter. Ligger de i rätt rum? (Konfigurera → Hus och rum)",
     q_started: "startade något som drog", q_for: "i", q_times: "Det här har hänt {0} gånger på sistone. Döp det en gång, så får alla namnet.", q_tap: "Tryck på vad det var:", q_other: "Något annat? Skriv namnet", q_save: "Spara namn", q_later: "Fråga senare", q_never: "Fråga aldrig om detta", q_done: "Allt är besvarat. Nya händelser visas här när något okänt startar.", q_phase1: "en fas", q_phaseN: "{0} faser",
@@ -190,6 +192,7 @@ const STR = {
     meter_down: "Mittari ei vastaa", stream_down: "Livevirta katkennut", small_events: "+{0} pientä tapahtumaa alle 0,3 kW",
     pick_hint: "Valitse tapahtuma, kirjoita mikä se oli ja paina Nimeä. Sama nimi samalle laitteelle, vaikka teho vaihtelisi.",
     q_title: "Mikä se oli?", q_likely: "Todennäköisesti", q_why: "Laite muuttui samaan aikaan",
+    u_title: "Näin sitä käytetään", u_runs: "Käy noin {0} kertaa vuorokaudessa", u_runs_rare: "On käynyt {0} kertaa kahdessa viikossa", u_len: "noin {0} kerrallaan", u_every: "noin {0} välein", u_power: "ottaa noin {0}", u_phase1: "yhdellä vaiheella", u_phaseN: "{0} vaiheella", u_instant: "käynnistyy heti täydellä teholla", u_ramps: "teho nousee hitaasti", u_resistive: "pelkkää lämpöä (ei moottoria)", u_motor: "siinä on moottori tai kompressori", u_part_night: "enimmäkseen yöllä", u_part_morning: "enimmäkseen aamulla", u_part_day: "enimmäkseen päivällä", u_part_evening: "enimmäkseen illalla", u_last: "Viimeisimmät käynnistykset", u_none: "Käyttökertoja on vielä liian vähän käytön kuvaamiseen.", u_min: "min", u_h: "h", u_use: "Kulutus",
     d_title: "Tiedot", d_tap: "Napauta laitetta nähdäksesi kulutuksen ja kustannuksen.", d_now: "Nyt", d_today: "Tänään", d_week: "7 päivää", d_month: "Tämä kuukausi", d_runs: "Käyttökertoja tänään", d_last: "Viimeisin käyttö", d_measured: "Laite mittaa itse", d_named: "Sinun nimeämäsi", d_guess: "Arvaus: vahvista, jos se on oikein", d_close: "Sulje",
     flow_base: "Aina päällä", period_title: "Viimeiset 7 päivää ja tämä kuukausi", p_week: "7 päivää", p_month: "Kuukausi", p_none: "Kerätään tästä päivästä alkaen. Katso huomenna uudelleen.", per_total: "Yhteensä", fix_title: "Muuta tai poista laite", fix_help: "Valitse laite. Kirjoita uusi nimi nimetäksesi sen uudelleen; toisen laitteen nimi yhdistää ne. ?-merkityn arvauksen voi vahvistaa.", fix_new: "Uusi nimi", fix_rename: "Nimeä uudelleen", fix_confirm: "Se on oikein", fix_remove: "Poista", fix_remove_q: "Poistetaanko tämä laite? Sen tapahtumista kysytään uudelleen.", misplaced: "Mittari ei koskaan reagoi {0} laitteeseen. Ovatko ne oikeissa huoneissa? (Määritä → Talo ja huoneet)",
     q_started: "käynnistyi jotain, joka otti", q_for: "", q_times: "Tämä on tapahtunut {0} kertaa viime aikoina. Nimeä kerran, niin kaikki saavat nimen.", q_tap: "Napauta, mikä se oli:", q_other: "Jokin muu? Kirjoita nimi", q_save: "Tallenna nimi", q_later: "Kysy myöhemmin", q_never: "Älä kysy tästä enää", q_done: "Kaikkeen on vastattu. Uudet tapahtumat näkyvät tässä, kun jotain tuntematonta käynnistyy.", q_phase1: "yksi vaihe", q_phaseN: "{0} vaihetta",
@@ -672,20 +675,41 @@ function detailSection(e, l) {
     let out = '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font-size:18px;overflow-wrap:anywhere">' +
       safe(loc(entity.state)) + (a.source === 'recognised' ? ' ?' : '') + '</b>' + muted(src) + '</div>';
     out += line(a.running ? AMBER : GREY, '${T(l, "d_now")}', now);
-    out += line(BLUE, '${T(l, "d_today")}', use(a.today_kwh, a.today_cost));
-    out += line(BLUE, '${T(l, "d_week")}', use(a.week_kwh, a.week_cost));
-    out += line(BLUE, '${T(l, "d_month")}', use(a.month_kwh, a.month_cost));
-    if (!a.measured && a.runs_today) out += line(GREEN, '${T(l, "d_runs")}', a.runs_today);
-    if (!a.measured && a.last_run_start) out += line(GREEN, '${T(l, "d_last")}', hm(a.last_run_start) + '–' + hm(a.last_run_end) +
-      (a.last_run_kwh ? ' · ' + n(a.last_run_kwh, 2) + ' kWh' : ''));
+    // how it is used: what a person recognises the appliance by
+    const u = a.pattern, span = (m) => (m >= 90 ? n(m / 60, 1) + ' ${T(l, "u_h")}' : Math.round(m) + ' ${T(l, "u_min")}');
+    const day = (t) => { const d = new Date(t * 1000); return d.getDate() + '.' + (d.getMonth() + 1) + '. ' + hm(t); };
+    out += '<div style="padding:8px 0 2px;font-weight:600">${T(l, "u_title")}</div>';
+    if (!u) out += muted('${T(l, "u_none")}');
+    else {
+      const bits = [];
+      let first = (u.per_day >= 1 ? '${T(l, "u_runs")}'.replace('{0}', n(u.per_day, u.per_day < 10 ? 1 : 0)) : '${T(l, "u_runs_rare")}'.replace('{0}', u.runs));
+      if (u.every_min) first += ', ' + '${T(l, "u_every")}'.replace('{0}', span(u.every_min));
+      if (u.minutes) first += ', ' + '${T(l, "u_len")}'.replace('{0}', span(u.minutes));
+      bits.push(first + '.');
+      const shape = [];
+      if (u.power_w) shape.push('${T(l, "u_power")}'.replace('{0}', u.power_w >= 1000 ? n(u.power_w / 1000, 1) + ' kW' : u.power_w + ' W'));
+      if (u.phases) shape.push(u.phases === 1 ? '${T(l, "u_phase1")}' : '${T(l, "u_phaseN")}'.replace('{0}', u.phases));
+      if (u.instant != null) shape.push(u.instant ? '${T(l, "u_instant")}' : '${T(l, "u_ramps")}');
+      if (u.resistive != null) shape.push(u.resistive ? '${T(l, "u_resistive")}' : '${T(l, "u_motor")}');
+      if (shape.length) bits.push(shape.join(', ').replace(/^./, (c) => c.toUpperCase()) + '.');
+      if (u.part) bits.push('${T(l, "u_part_night")}|${T(l, "u_part_morning")}|${T(l, "u_part_day")}|${T(l, "u_part_evening")}'.split('|')[['night', 'morning', 'day', 'evening'].indexOf(u.part)].replace(/^./, (c) => c.toUpperCase()) + '.');
+      out += '<div style="line-height:1.5">' + bits.join(' ') + '</div>';
+      if ((u.last || []).length) out += '<div style="padding-top:4px">' + muted('${T(l, "u_last")}: ' + u.last.map(day).join(' · ')) + '</div>';
+    }
+    out += '<div style="padding-top:8px">' + muted('${T(l, "u_use")}: ${T(l, "d_today")} ' + use(a.today_kwh, a.today_cost) +
+      ' · ${T(l, "d_week")} ' + use(a.week_kwh, a.week_cost) + ' · ${T(l, "d_month")} ' + use(a.month_kwh, a.month_cost)) + '</div>';
     return out;` }) }];
   if (e.nilm_rename) {
-    cards.push({ type: "conditional", conditions: [picked], card: { type: "entities", show_header_toggle: false,
-      entities: [...(e.nilm_edit_name ? [{ entity: e.nilm_edit_name, name: T(l, "fix_new") }] : [])] } });
-    cards.push({ type: "conditional", conditions: [picked], card: { type: "grid", columns: 3, square: false, cards: [
-      luxButton({ name: T(l, "fix_rename"), icon: "mdi:rename", rgb: "77,182,172", tap_action: press(e.nilm_rename) }),
-      luxButton({ name: T(l, "fix_confirm"), icon: "mdi:check-decagram", rgb: "102,187,106", tap_action: press(e.nilm_confirm) }),
-      luxButton({ name: T(l, "fix_remove"), icon: "mdi:delete-outline", rgb: "239,83,80", tap_action: press(e.nilm_forget, T(l, "fix_remove_q")) })] } });
+    const src = `(states['${e.nilm_edit}'] ? states['${e.nilm_edit}'].attributes.source : null)`;
+    const only = (card, when) => { card.triggers_update = [e.nilm_edit];
+      card.styles.card.push({ display: `[[[ return ${when} ? 'block' : 'none'; ]]]` }); return card; };
+    const mine = `(${src} === 'named' || ${src} === 'recognised')`;       // not measured by a device
+    cards.push({ type: "conditional", conditions: [picked], card: { type: "vertical-stack", cards: [
+      only(luxButton({ name: T(l, "fix_confirm"), icon: "mdi:check-decagram", rgb: "102,187,106", tap_action: press(e.nilm_confirm) }), `${src} === 'recognised'`),
+      ...(e.nilm_edit_name ? [{ type: "entities", show_header_toggle: false, entities: [{ entity: e.nilm_edit_name, name: T(l, "fix_new") }] }] : []),
+      { type: "grid", columns: 2, square: false, cards: [
+        only(luxButton({ name: T(l, "fix_rename"), icon: "mdi:rename", rgb: "77,182,172", tap_action: press(e.nilm_rename) }), mine),
+        only(luxButton({ name: T(l, "fix_remove"), icon: "mdi:delete-outline", rgb: "239,83,80", tap_action: press(e.nilm_forget, T(l, "fix_remove_q")) }), mine)] }] } });
   }
   return cards;
 }

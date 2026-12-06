@@ -71,3 +71,15 @@ def test_fridge_is_found_in_its_own_temperature_and_power():
     assert watts is not None and 70 < watts < 150
     flat = [(t, 400 + rnd.uniform(-60, 60)) for t in range(0, 86400, 300)]   # a sensor in another building
     assert series.run_power(flat, found) is None
+
+
+def test_usage_pattern_describes_a_fridge_and_a_sauna():
+    """1.16.4: the details describe how an appliance is used, which is what a person recognises it by."""
+    runs, _ = _fridge(days=2)
+    hour = lambda ts: int(ts // 3600) % 24                  # noqa: E731
+    fridge = series.usage_pattern(runs, hour, [110.0] * len(runs))
+    assert fridge["per_day"] > 25 and 35 <= fridge["every_min"] <= 50 and 10 <= fridge["minutes"] <= 15
+    assert fridge["part"] is None and fridge["power_w"] == 110 and len(fridge["last"]) == 3
+    sauna = series.usage_pattern([(d * 86400 + 19 * 3600, d * 86400 + 20.5 * 3600) for d in range(0, 14, 3)], hour)
+    assert sauna["part"] == "evening" and sauna["every_min"] is None and sauna["minutes"] == 90 and sauna["per_day"] < 1
+    assert series.usage_pattern([(0, 600)], hour) is None
