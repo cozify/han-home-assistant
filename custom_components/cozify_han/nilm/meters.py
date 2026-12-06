@@ -29,6 +29,8 @@ TWIN_MIN_W = 300.0          # two devices both above this ...
 TWIN_TOL = 0.15             # ... within 15 % of each other ...
 TWIN_HITS = 3               # ... for this many minutes measure the same load (a car and its charger)
 RUNNING_W = 30.0            # a metered device counts as running above this ...
+STANDBY_MAX_W = 100.0       # below this, a level that stays the same ...
+STANDBY_AFTER_S = 1800.0    # ... this long is standby
 RUNNING_SHARE = 0.3         # ... and above this share of its highest power (standby does not count)
 LATE_WINDOW_S = 150.0       # a cloud sensor may report a change this long after the meter saw it
 BASE_MINUTES = 10           # the always-on level is the lowest average over this many minutes
@@ -54,6 +56,8 @@ class Meter:
     # Another device that measures the same load: entity id -> minutes seen equal.
     twins: dict = field(default_factory=dict)
     peak: float = 0.0           # highest power seen
+    ref: float = 0.0            # the level the power has stayed at ...
+    ref_ts: float = 0.0         # ... since this time (0: since before we started watching)
     role: str = ""              # "charger" (fixed EV charger), "vehicle" (a car's own sensor) or ""
     wh: float = 0.0             # energy today
     cost: float = 0.0           # cost today (main currency unit)
@@ -106,6 +110,8 @@ class Meters:
             m.changes.append((ts, delta))
         m.watts = watts
         m.peak = max(m.peak, watts)
+        if abs(watts - m.ref) > max(10.0, 0.15 * m.ref):
+            m.ref, m.ref_ts = watts, ts
 
     def han_sample(self, ts: float, p: list[float]) -> None:
         """Feed every HAN reading; learns phase shares from minute averages."""
@@ -266,7 +272,11 @@ class Meters:
 
     def running(self, m: Meter) -> bool:
         """Drawing real power, not only standby (a TV cabinet idling at 50 W is off)."""
-        return m.watts >= max(RUNNING_W, RUNNING_SHARE * m.peak)
+        if m.watts < max(RUNNING_W, RUNNING_SHARE * m.peak):
+            return False
+        # a small load that has not changed for half an hour is standby, not something running
+        steady = (self._last_ts or 0.0) - m.ref_ts
+        return not (m.watts < STANDBY_MAX_W and steady > STANDBY_AFTER_S)
 
     def match(self, ts: float, total_w: float, window: float = MATCH_WINDOW_S) -> str | None:
         """Name of a device whose own power rose by about this much when the cycle started."""
