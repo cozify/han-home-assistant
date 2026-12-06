@@ -158,6 +158,9 @@ async def test_category_is_guessed_from_the_name(hass, mock_han, tmp_path):
     await _press(hass, LABEL)
     await hass.async_block_till_done()
     assert rt.appliances() == {"Vattenkokare": "kitchen"}
+    attrs = hass.states.get("binary_sensor.cozify_han_vattenkokare").attributes
+    assert attrs["energy_today_kwh"] > 0 and attrs["currency"] == "EUR"
+    assert attrs["cost_today"] == pytest.approx(attrs["energy_today_kwh"] * 8.123456 / 100, abs=0.001)
 
 
 def test_purge_forgets_hints_of_devices_no_longer_followed(tmp_path):
@@ -175,3 +178,36 @@ def test_purge_forgets_hints_of_devices_no_longer_followed(tmp_path):
     labels = {r["id"]: r["label"] for r in store.db.execute("SELECT id, label FROM cycles")}
     assert labels == {old: None, good: "Bastun"}
     store.close()
+
+
+SKIP = "button.cozify_han_skip_event"
+
+
+async def test_asks_about_one_event_at_a_time(hass, mock_han, tmp_path):
+    """1.12.0: the event with a suggestion is picked first; Skip moves on; naming picks the next."""
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt.stats = {**rt.stats, "unknown_events": [
+        {"id": 9, "start": 1735682400, "end": 1735682600, "power_w": 900, "phases": 1, "suggestion": None},
+        {"id": 8, "start": 1735680000, "end": 1735680300, "power_w": 2100, "phases": 3, "suggestion": "Torktumlare"},
+        {"id": 7, "start": 1735670000, "end": 1735670300, "power_w": 700, "phases": 1, "suggestion": None}]}
+    rt.async_auto_pick()
+    await hass.async_block_till_done()
+    assert hass.states.get(PICK).attributes["cycle_id"] == 8      # the one with a suggestion
+    assert hass.states.get(NAME).state == "Torktumlare"
+
+    await _press(hass, SKIP)
+    await hass.async_block_till_done()
+    assert hass.states.get(PICK).attributes["cycle_id"] == 9      # next, newest first; 8 is skipped
+    await _press(hass, SKIP)
+    await _press(hass, SKIP)
+    await hass.async_block_till_done()
+    assert hass.states.get(PICK).state == "–"                     # nothing left to ask about
+
+
+def test_temperature_hints_are_named_after_the_appliance():
+    from custom_components.cozify_han.nilm_runtime import APPLIANCE_WORDS, _clean_sensor_name
+    assert _clean_sensor_name("Kitchen Fridge Ruuvi Temperature") == "Kitchen Fridge"
+    assert _clean_sensor_name("Sauna Ruuvi") == "Sauna"
+    assert APPLIANCE_WORDS.search("Kylskåp köket") and not APPLIANCE_WORDS.search("Vardagsrummet")

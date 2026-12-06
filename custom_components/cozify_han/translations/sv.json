@@ -26,6 +26,13 @@
     "step": {
       "init": {
         "title": "Cozify HAN",
+        "menu_options": {
+          "general": "Integrationen: uppdateringsintervall, liveström, appinlärning",
+          "pricing": "Pris och tariffer: marginal, överföring, skatt, avgifter"
+        }
+      },
+      "general": {
+        "title": "Cozify HAN",
         "data": {
           "update_interval": "Uppdateringsintervall (s)",
           "prefer_sse": "Liveström (SSE) när mätaren stöder det, annars polling (experimentellt)",
@@ -42,7 +49,73 @@
           "appliance_exclude_areas": "Till exempel ett annat hus eller sommarstuga i samma Home Assistant: dess enheter mäts inte av den här HAN-mätaren.",
           "appliance_exclude_entities": "Till exempel en andra mätare för hela huset, som annars skulle dölja allt."
         }
+      },
+      "pricing": {
+        "title": "Pris och tariffer (1/4)",
+        "description": "Cozify HAN visar energipriset (spot eller fast) med moms. Fyll i resten av din räkning här, moms inkluderad, så ser du det verkliga priset och kostnaden. Använd komma eller punkt som decimaltecken; lämna 0 om något inte gäller.",
+        "data": {
+          "price_margin": "Elbolagets marginal på spotpriset (c/kWh)",
+          "fee_energy_month": "Månadsavgift för elavtalet",
+          "electricity_tax": "Elskatt (c/kWh)",
+          "fee_transfer_month": "Månadsavgift för överföringen"
+        },
+        "data_description": {
+          "price_margin": "Läggs på varje spotpris. Används inte med fast pris."
+        }
+      },
+      "tariff": {
+        "title": "Överföringstariff (2/4)",
+        "description": "Vilken sorts överföringspris har ditt elnätsbolag?",
+        "menu_options": {
+          "tariff_flat": "Fast: ett pris hela tiden",
+          "tariff_day_night": "Dag och natt: två priser efter klockslag",
+          "tariff_season": "Säsong: vinterdag och övrig tid"
+        }
+      },
+      "tariff_flat": {
+        "title": "Överföringspris (3/4)",
+        "data": {
+          "transfer_price": "Överföringspris (c/kWh)"
+        }
+      },
+      "tariff_day_night": {
+        "title": "Överföring dag och natt (3/4)",
+        "data": {
+          "transfer_price": "Dagpris (c/kWh)",
+          "transfer_price_other": "Nattpris (c/kWh)",
+          "transfer_day_start": "Dagen börjar (timme)",
+          "transfer_day_end": "Dagen slutar (timme)"
+        }
+      },
+      "tariff_season": {
+        "title": "Säsongsöverföring (3/4)",
+        "description": "Vinterdag är vintersäsongen, måndag till lördag, under dagtimmarna. Allt annat är övrig tid.",
+        "data": {
+          "transfer_price": "Pris vinterdag (c/kWh)",
+          "transfer_price_other": "Pris övrig tid (c/kWh)",
+          "transfer_day_start": "Dagen börjar (timme)",
+          "transfer_day_end": "Dagen slutar (timme)",
+          "transfer_winter_start": "Vintersäsongen börjar (dag.månad)",
+          "transfer_winter_end": "Vintersäsongen slutar (dag.månad)"
+        }
+      },
+      "limits": {
+        "title": "Billiga timmar och färger (4/4)",
+        "data": {
+          "cheap_hours": "Billiga timmar per dygn",
+          "price_low": "Priset är lågt under (c/kWh)",
+          "price_high": "Priset är högt från (c/kWh)"
+        },
+        "data_description": {
+          "cheap_hours": "Billig el nu är på under så här många av dygnets billigaste timmar.",
+          "price_low": "Prisets färger på dashboarden."
+        }
       }
+    },
+    "error": {
+      "invalid_number": "Skriv ett tal, till exempel 2,5 eller 2.5",
+      "invalid_date": "Skriv datumet som dag.månad, till exempel 1.11",
+      "low_not_below_high": "Måste vara högre än det låga priset"
     }
   },
   "entity": {
@@ -75,6 +148,20 @@
       },
       "nilm_ignore": {
         "name": "Ignorera händelsen"
+      },
+      "nilm_skip": {
+        "name": "Hoppa över händelse"
+      }
+    },
+    "sensor": {
+      "tariff": {
+        "state": {
+          "flat": "Allmän",
+          "day": "Dag",
+          "night": "Natt",
+          "winter_day": "Vinterdag",
+          "other_time": "Övrig tid"
+        }
       }
     }
   },

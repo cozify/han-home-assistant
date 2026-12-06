@@ -26,6 +26,13 @@
     "step": {
       "init": {
         "title": "Cozify HAN",
+        "menu_options": {
+          "general": "Integraatio: päivitysväli, livevirta, laitteiden tunnistus",
+          "pricing": "Hinta ja tariffit: marginaali, siirto, vero, maksut"
+        }
+      },
+      "general": {
+        "title": "Cozify HAN",
         "data": {
           "update_interval": "Päivitysväli (s)",
           "prefer_sse": "Reaaliaikainen tietovirta (SSE), kun laite tukee sitä, muuten kysely (kokeellinen)",
@@ -42,7 +49,73 @@
           "appliance_exclude_areas": "Esimerkiksi toinen talo tai kesämökki samassa Home Assistantissa: sen laitteet eivät näy tässä HAN-mittarissa.",
           "appliance_exclude_entities": "Esimerkiksi toinen koko talon mittari, joka peittäisi kaiken."
         }
+      },
+      "pricing": {
+        "title": "Hinta ja tariffit (1/4)",
+        "description": "Cozify HAN näyttää energian hinnan (spot tai kiinteä) arvonlisäverollisena. Syötä laskusi muut osat tähän arvonlisävero mukaan lukien, niin näet todellisen hinnan ja kustannuksen. Desimaalierottimena käy pilkku tai piste; jätä 0, jos kohta ei koske sinua.",
+        "data": {
+          "price_margin": "Myyjän marginaali spot-hintaan (c/kWh)",
+          "fee_energy_month": "Sähkösopimuksen kuukausimaksu",
+          "electricity_tax": "Sähkövero (c/kWh)",
+          "fee_transfer_month": "Siirron kuukausimaksu"
+        },
+        "data_description": {
+          "price_margin": "Lisätään jokaiseen spot-hintaan. Ei käytössä kiinteällä hinnalla."
+        }
+      },
+      "tariff": {
+        "title": "Siirtotariffi (2/4)",
+        "description": "Minkä tyyppinen siirtohinta verkkoyhtiölläsi on?",
+        "menu_options": {
+          "tariff_flat": "Kiinteä: sama hinta koko ajan",
+          "tariff_day_night": "Päivä ja yö: kaksi hintaa kellonajan mukaan",
+          "tariff_season": "Kausi: talvipäivä ja muu aika"
+        }
+      },
+      "tariff_flat": {
+        "title": "Siirtohinta (3/4)",
+        "data": {
+          "transfer_price": "Siirtohinta (c/kWh)"
+        }
+      },
+      "tariff_day_night": {
+        "title": "Päivä- ja yösiirto (3/4)",
+        "data": {
+          "transfer_price": "Päivähinta (c/kWh)",
+          "transfer_price_other": "Yöhinta (c/kWh)",
+          "transfer_day_start": "Päivä alkaa (tunti)",
+          "transfer_day_end": "Päivä päättyy (tunti)"
+        }
+      },
+      "tariff_season": {
+        "title": "Kausisiirto (3/4)",
+        "description": "Talvipäivä on talvikaudella maanantaista lauantaihin päiväsaikaan. Kaikki muu on muuta aikaa.",
+        "data": {
+          "transfer_price": "Talvipäivän hinta (c/kWh)",
+          "transfer_price_other": "Muun ajan hinta (c/kWh)",
+          "transfer_day_start": "Päivä alkaa (tunti)",
+          "transfer_day_end": "Päivä päättyy (tunti)",
+          "transfer_winter_start": "Talvikausi alkaa (päivä.kuukausi)",
+          "transfer_winter_end": "Talvikausi päättyy (päivä.kuukausi)"
+        }
+      },
+      "limits": {
+        "title": "Halvat tunnit ja värit (4/4)",
+        "data": {
+          "cheap_hours": "Halvat tunnit vuorokaudessa",
+          "price_low": "Hinta on matala alle (c/kWh)",
+          "price_high": "Hinta on korkea alkaen (c/kWh)"
+        },
+        "data_description": {
+          "cheap_hours": "Halpa sähkö nyt on päällä näinä vuorokauden halvimpina tunteina.",
+          "price_low": "Hinnan värit kojelaudalla."
+        }
       }
+    },
+    "error": {
+      "invalid_number": "Kirjoita luku, esimerkiksi 2,5 tai 2.5",
+      "invalid_date": "Kirjoita päivämäärä muodossa päivä.kuukausi, esimerkiksi 1.11",
+      "low_not_below_high": "Oltava suurempi kuin matala hinta"
     }
   },
   "entity": {
@@ -75,6 +148,20 @@
       },
       "nilm_ignore": {
         "name": "Ohita tapahtuma"
+      },
+      "nilm_skip": {
+        "name": "Ohita tapahtuma toistaiseksi"
+      }
+    },
+    "sensor": {
+      "tariff": {
+        "state": {
+          "flat": "Yleis",
+          "day": "Päivä",
+          "night": "Yö",
+          "winter_day": "Talvipäivä",
+          "other_time": "Muu aika"
+        }
       }
     }
   },

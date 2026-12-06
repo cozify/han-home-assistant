@@ -19,6 +19,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.loader import async_get_integration
 
+from .pricing import FLAT, Pricing
 from .const import DEFAULT_PREFER_SSE, DOMAIN
 
 URL_BASE = f"/{DOMAIN}"
@@ -63,6 +64,7 @@ def meters(hass: HomeAssistant) -> list[dict]:
             else:
                 ents[key] = e.entity_id
         options = entry.options
+        pricing = Pricing.from_options(options)
         out.append({
             "entry_id": entry.entry_id,
             "title": entry.title,
@@ -70,6 +72,8 @@ def meters(hass: HomeAssistant) -> list[dict]:
             "loaded": entry.state is ConfigEntryState.LOADED,
             "learning": bool(options.get("appliance_learning")),
             "sse": bool(options.get("prefer_sse", DEFAULT_PREFER_SSE)),
+            "pricing": {"configured": pricing.configured, "tariffs": pricing.transfer_type != FLAT,
+                        "low": pricing.price_low, "high": pricing.price_high, "cheap_hours": pricing.cheap_hours},
             "entities": ents,
             "appliances": sorted(appliances),
         })

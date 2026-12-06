@@ -28,9 +28,13 @@ async def async_setup_entry(hass, entry, async_add_entities):
     data = hass.data.get(DOMAIN, {})
     rt = data.get(f"nilm_{entry.entry_id}")
     shared = data.get(f"coordinator_{entry.entry_id}")
-    if rt is None or shared is None:
+    if shared is None:
         return
     coordinator, device_info = shared
+    from .price_entities import CheapNowBinarySensor, runtime_for
+    async_add_entities([CheapNowBinarySensor(coordinator, entry, runtime_for(hass, entry, coordinator), device_info)])
+    if rt is None:
+        return
     added: set[str] = set()
 
     def add_new() -> None:
@@ -86,4 +90,6 @@ class CozifyApplianceSensor(CozifyBaseEntity, BinarySensorEntity):
             "last_start": ts(last.get("start")),
             "last_end": ts(last.get("end")),
             "energy_today_kwh": self._rt.energy_today.get(self._name, 0.0),
+            "cost_today": self._rt.cost_today.get(self._name),
+            "currency": self._rt.currency() if self._rt.currency else None,
         }

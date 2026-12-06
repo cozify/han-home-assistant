@@ -15,6 +15,8 @@ _LOGGER = logging.getLogger(__name__)
 
 MODEL_CONFIDENT = 0.6   # the trained model must be at least this sure to override the rules
 CONFIDENT = 0.55        # at or above: auto-labelled
+UNRELIABLE_MIN = 30      # a device that changed this often ...
+UNRELIABLE_SHARE = 0.08  # ... with a power event next to fewer than this share of changes is not on this meter
 AUTO_HINT_N = 5         # a discovered hint names cycles itself after this many co-occurrences
 AUTO_HINT_SHARE = 0.8   # ... and when it accounts for at least this share of them
 MAX_OPEN_S = 12 * 3600  # an unmatched on-step older than this is dropped
@@ -46,6 +48,7 @@ class NilmEngine:
         self.namer = None                   # callable(cycle) -> name of a metered device, or None
         self.hint_name = lambda e: e        # entity id -> name to show for a hint
         self.trusted_hints: set[str] = set()  # hint devices the user listed in the options
+        self.unreliable: set[str] = set()     # devices whose changes the meter never answers
         self.skip_existing = False          # history replay: do not store a cycle twice
         self.skipped = 0                    # cycles not stored because they already were
         self.refresh_personal()
@@ -143,8 +146,10 @@ class NilmEngine:
         shown up with this kind of cycle before, and it names the cycle automatically
         once it has done so at least AUTO_HINT_N times and in AUTO_HINT_SHARE of cases.
         """
+        entities = {e for e in entities if e not in self.unreliable or e in self.trusted_hints}
         bucket = cycle_bucket(cyc.n_phases, cyc.total_w)
-        self.store.add_assoc(bucket, entities)
+        if entities:
+            self.store.add_assoc(bucket, entities)
         best = self.store.best_assoc(bucket)
         if best is None or best[0] not in entities:
             trusted = sorted(entities & self.trusted_hints)
@@ -165,6 +170,8 @@ class NilmEngine:
         has named. Returns how many cycles got the suggestion.
         """
         n = 0
+        if entity in self.unreliable and entity not in self.trusted_hints:
+            return 0
         for cid, cyc, row in self.store.cycles_near(ts, window):
             if row["status"] not in ("new", "auto"):
                 continue
@@ -178,6 +185,13 @@ class NilmEngine:
         return n
 
     # ------------------------------------------------------------------
+    def update_reliability(self, since: float) -> set[str]:
+        """Which followed devices the meter never reacts to (another building, or no load behind them)."""
+        got = self.store.reliability(since)
+        self.unreliable = {e for e, (total, hits) in got.items()
+                           if total >= UNRELIABLE_MIN and hits / total < UNRELIABLE_SHARE}
+        return self.unreliable
+
     def active_estimates(self) -> list[tuple[Event, Signature | None, float]]:
         """Currently open on-steps with the best guess from power alone."""
         out = []
