@@ -34,6 +34,7 @@ async def async_setup_dashboard(hass: HomeAssistant) -> None:
         return
     hass.data[_DONE] = True
     websocket_api.async_register_command(hass, ws_dashboard)
+    await hass.async_add_executor_job(_seed_names)      # read the file off the event loop
     if "frontend" not in hass.config.components or getattr(hass, "http", None) is None:
         return  # no user interface (tests, or a headless install)
     from homeassistant.components.frontend import add_extra_js_url
@@ -45,6 +46,19 @@ async def async_setup_dashboard(hass: HomeAssistant) -> None:
         [StaticPathConfig(URL_BASE, str(folder), cache_headers=False)])
     # The version in the URL makes browsers fetch the new file after an update.
     add_extra_js_url(hass, f"{URL_BASE}/{JS_FILE}?v={integration.version}")
+
+
+def _seed_names() -> list[dict]:
+    """The starter library's appliance names in every language, so the dashboard can show its own."""
+    global _SEED
+    if _SEED is None:
+        import json
+        data = json.loads((Path(__file__).parent / "nilm" / "library" / "seed.json").read_text(encoding="utf-8"))
+        _SEED = [s["names"] for s in data["signatures"] if s.get("names")]
+    return _SEED
+
+
+_SEED: list[dict] | None = None
 
 
 def meters(hass: HomeAssistant) -> list[dict]:
@@ -78,6 +92,7 @@ def meters(hass: HomeAssistant) -> list[dict]:
                         "low": pricing.price_low, "high": pricing.price_high, "cheap_hours": pricing.cheap_hours},
             "entities": ents,
             "appliances": sorted(appliances),
+            "seed_names": _seed_names(),
         })
     return out
 
