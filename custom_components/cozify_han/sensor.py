@@ -293,6 +293,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         rt.price_at = price.price_at     # cost per appliance
         rt.currency = lambda: price.currency
         rt.total_today = lambda: price.day.energy if price.day.key else None
+        rt.price_for = lambda energy_price, when: price.pricing.total(energy_price, when, price.spot)
         async def _backfill(_event=None) -> None:
             await rt.async_backfill_today()
 
