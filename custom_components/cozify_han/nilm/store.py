@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import functools
+import math
 import sqlite3
 import threading
 import time
@@ -41,6 +42,7 @@ CREATE TABLE IF NOT EXISTS series (
 );
 CREATE TABLE IF NOT EXISTS peaks (entity TEXT PRIMARY KEY, peak REAL);
 CREATE TABLE IF NOT EXISTS meter_names (entity TEXT PRIMARY KEY, name TEXT);
+CREATE TABLE IF NOT EXISTS wrong (sig_id TEXT, bucket TEXT, PRIMARY KEY (sig_id, bucket));
 CREATE TABLE IF NOT EXISTS meters (
   entity TEXT PRIMARY KEY, sxx REAL, sxy1 REAL, sxy2 REAL, sxy3 REAL, n INTEGER
 );
@@ -256,6 +258,29 @@ class Store:
         self.db.execute("DELETE FROM usage WHERE name=?", (name,))
         self.db.commit()
         return n
+
+    @_locked
+    def wrong_guess(self, name: str) -> int:
+        """A guess was wrong: its events become unknown again, and that starter is not guessed for
+        this kind of cycle (this power and these phases) any more. The same appliance may still be
+        guessed for another kind of cycle, and the same kind of cycle may be named something else."""
+        rows = self.db.execute("SELECT id, sig_id, dp1, dp2, dp3 FROM cycles WHERE label=? AND status='auto'"
+                               " AND label_src LIKE 'auto:%'", (name,)).fetchall()
+        for r in rows:
+            dp = [abs(r["dp1"]), abs(r["dp2"]), abs(r["dp3"])]
+            phases = sum(1 for x in dp if max(dp) and x >= 0.25 * max(dp))
+            step = round(math.log(max(sum(dp), 50.0)) / math.log(1.2))
+            for near in (step - 1, step, step + 1):       # a cycle near the edge of its kind counts too
+                self.db.execute("INSERT OR IGNORE INTO wrong VALUES (?,?)", (r["sig_id"] or "", f"{phases}:{near}"))
+        self.db.execute("UPDATE cycles SET label=NULL, label_src=NULL, sig_id=NULL, score=NULL, status='new'"
+                        " WHERE label=? AND status='auto' AND label_src LIKE 'auto:%'", (name,))
+        self.db.execute("DELETE FROM usage WHERE name=?", (name,))
+        self.db.commit()
+        return len(rows)
+
+    @_locked
+    def wrong_pairs(self) -> set[tuple[str, str]]:
+        return {(r["sig_id"], r["bucket"]) for r in self.db.execute("SELECT sig_id, bucket FROM wrong")}
 
     @_locked
     def meter_names(self) -> dict[str, str]:

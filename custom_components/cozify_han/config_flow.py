@@ -243,15 +243,19 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
         if user_input is not None:
             name = (user_input.get("appliance_name") or "").strip()
             text = (user_input.get("appliance_text") or "").strip()
+            model = (user_input.get("appliance_model") or "").strip()
             if name:
                 saved = [d for d in saved if (d.get("name") or "").strip().lower() != name.lower()]
-                if text:                    # an empty description removes the appliance
-                    saved.append({"name": name, "text": text})
+                if text or model:           # nothing but the name removes the appliance
+                    saved.append({"name": name, "model": model, "text": text})
             return self._save({DESCRIBED: saved})
-        listed = "\n".join(f"- **{d['name']}**: {d['text']}" for d in saved) or "–"
+        listed = "\n".join(
+            f"- **{d['name']}**" + (f" ({d['model']})" if d.get("model") else "") + (f": {d['text']}" if d.get("text") else "")
+            for d in saved) or "–"
         return self.async_show_form(step_id="describe", description_placeholders={"list": listed},
                                     data_schema=vol.Schema({
             vol.Optional("appliance_name"): self._text(),
+            vol.Optional("appliance_model"): self._text(),
             vol.Optional("appliance_text"): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
         }))
 

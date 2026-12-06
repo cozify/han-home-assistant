@@ -263,3 +263,27 @@ async def test_the_setup_guide_is_offered_until_it_has_been_run(hass, mock_han, 
     assert entry.options["setup_done"] is True and entry.options["appliance_learning"] is True
     assert entry.options[household.HAVE] == ["sauna"]
     assert ir.async_get(hass).async_get_issue(DOMAIN, key) is None and meters(hass)[0]["setup"] is True
+
+
+async def test_a_wrong_guess_is_asked_about_again_and_not_guessed_for_that_kind_of_cycle(hass, mock_han, tmp_path):
+    """1.21.2: "Wrong guess" on a "?" appliance: the same consumption may come back, as something else."""
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    now = time.time()
+    step = lambda t, w, s: Cycle(t, t + s, [0.0, w, 0.0], [0.0, 0.0, 0.0], 0.0)     # noqa: E731
+    first = rt.engine._close(step(now - 9000, 2100.0, 900.0))
+    assert first.source == "auto:seed"
+    guess = first.label
+    for i in range(1, 6):
+        assert rt.engine._close(step(now - 9000 + i * 1000, 2100.0, 900.0)).label == guess
+    await hass.async_add_executor_job(rt.refresh_stats)
+    assert rt.source(guess) == "recognised"
+    await rt.async_forget(guess)
+    await hass.async_block_till_done()
+    assert guess not in rt.appliances() and guess not in rt.store.rejected()         # not forgotten as a name
+    assert rt.store.db.execute("SELECT COUNT(*) FROM cycles WHERE status='new'").fetchone()[0] == 6
+    again = rt.engine._close(step(now - 100, 2080.0, 900.0))
+    assert again.label != guess                                                      # another guess, or a question
+    other = rt.engine._close(Cycle(now - 50, now + 850, [0.0, 0.0, 1300.0], [0.0, 0.0, 0.0], 0.0))
+    assert rt.store.wrong_pairs() and other is not None                              # other kinds are untouched

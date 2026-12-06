@@ -51,7 +51,8 @@ async def test_describe_step_adds_changes_and_removes(hass, mock_han, tmp_path):
         return flow
 
     await tell("Torktumlaren", "Bosch, en timme på eftermiddagen")
-    assert entry.options["described"] == [{"name": "Torktumlaren", "text": "Bosch, en timme på eftermiddagen"}]
+    assert entry.options["described"] == [
+        {"name": "Torktumlaren", "model": "", "text": "Bosch, en timme på eftermiddagen"}]
     assert entry.options["appliance_learning"] is True
     rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
     assert any(s.name == "Torktumlaren" and s.id.startswith("desc:") for s in rt.engine.library.sigs)
@@ -62,13 +63,24 @@ async def test_describe_step_adds_changes_and_removes(hass, mock_han, tmp_path):
     assert [d["text"] for d in entry.options["described"]] == ["Går två timmar på kvällen"]
     await tell("Torktumlaren", "")                                                     # empty: removed
     assert entry.options["described"] == []
+    # 1.21.2: brand and model have a field of their own
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    flow = await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "describe"})
+    assert [str(k) for k in flow["data_schema"].schema] == ["appliance_name", "appliance_model", "appliance_text"]
+    await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"appliance_name": "Mikron", "appliance_model": "Siemens BF634RGS1"})
+    await hass.async_block_till_done()
+    assert entry.options["described"] == [{"name": "Mikron", "model": "Siemens BF634RGS1", "text": ""}]
+    got = await hass.services.async_call(DOMAIN, "export_cycles", {}, blocking=True, return_response=True)
+    assert got["described"][0]["brand_model"] == "Siemens BF634RGS1"
+    assert got["described"][0]["model"] == "Siemens BF634RGS1" and got["described"][0]["understood_as"] == "microwave"
 
 
 def test_models_checked_against_the_manufacturer_1_21_1():
     """A heat-pump dryer has no 2 kW heater: its generic starter must not be guessed."""
     from custom_components.cozify_han.nilm.signatures import find_model
     assert find_model("dryer", "Miele TWE720 WP Eco FIN")["skip_base"] is True
-    assert find_model("dishwasher", "Miele G 6995 SCVi XXL teraes NER")["power_w"] == 2100
+    assert find_model("dishwasher", "Miele G 6995 SCVi XXL teraes NER")["power_w"] == 1950     # as measured
     assert find_model("fridge", "Miele K 28202 D edt/cs EU1")["confirmed"] == "exact"
     assert find_model("washer", "Miele WMH121WPS PWash2.0 & TDos FIN")["power_w"] == 2100
     assert find_model("freezer", "Miele FN 28262 edt/cs EU1")["confirmed"] == "exact"
@@ -90,3 +102,20 @@ def test_models_checked_against_the_manufacturer_1_21_1():
     other = Library.load_seed("sv")
     describe.apply(other, [{"name": "Tumlaren", "text": "Torktumlare Miele TWE720 WP, går en timme"}])
     assert not [s for s in other.sigs if s.name == "Tumlaren"] and "dryer" in other.skip
+
+
+def test_a_dishwasher_and_a_washing_machine_at_the_same_power_are_asked_about():
+    """Seen live 2026-12-06: the dishwasher's three heating steps were named after the washing machine."""
+    from custom_components.cozify_han.nilm import NilmEngine, Store
+
+    def close(watts):
+        lib = Library.load_seed("en")
+        lib.add_models({"dishwasher": "Miele G 6995 SCVi XXL", "washer": "Miele WMH 121 WPS"})
+        return NilmEngine(Store(":memory:"), lib)._close(
+            Cycle(1000.0, 1620.0, [watts, 0.0, 0.0], [0.0, 0.0, 0.0], 25.0))
+
+    # with the dishwasher's measured power in the catalogue, its own steps are its own again
+    assert [close(w).label for w in (1819.0, 1881.0)] == ["Dishwasher (heating)"] * 2
+    between = close(2030.0)                         # as close to the one as to the other: asked, not picked
+    assert between.label is None and between.status == "new"
+    assert {"Dishwasher (heating)", "Washing machine (heating)"} <= {s.name for s, _ in between.alternatives}

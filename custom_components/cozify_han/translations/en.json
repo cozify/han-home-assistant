@@ -190,10 +190,14 @@
       },
       "describe": {
         "title": "Tell about an appliance",
-        "description": "Write freely, in your own words: what it is, how and when it is used, and the brand and model if you know them. Everything is optional and nothing technical is needed. Example: \"Tumble dryer, a Bosch. Usually an hour in the afternoon after the laundry.\" The integration uses what it understands to guess better, under the name you give, and keeps the rest as written.\n\nTo change a description, write the same name again. To remove one, write its name and leave the description empty.\n\nAlready described:\n{list}",
+        "description": "Write freely, in your own words: what it is and how and when it is used. Everything is optional and nothing technical is needed. Example: name \"Tumble dryer\", brand and model \"Miele TWE720 WP\", description \"Usually an hour in the afternoon after the laundry.\" The integration uses what it understands to guess better, under the name you give, and keeps the rest as written.\n\nTo change a description, write the same name again. To remove one, write only its name.\n\nAlready described:\n{list}",
         "data": {
           "appliance_name": "Name",
+          "appliance_model": "Brand and model",
           "appliance_text": "Description"
+        },
+        "data_description": {
+          "appliance_model": "The brand and model make the description exact instead of vague: a model the integration knows gets the right figures at once, and one it does not know can be looked up in the manufacturer's documentation and added for everyone. You find them on the type plate or in the manual."
         }
       }
     },

@@ -72,10 +72,10 @@
       "kind": "dishwasher",
       "base": "dishwasher_heat",
       "phases": 1,
-      "power_w": 2100,
+      "power_w": 1950,
       "power_tol": 0.1,
-      "facts": "Total rated load 2.1 kW, 230 V, 10 A, one phase, on the specification sheets of the sister models G 6999 SCVi XXL and G 6827 SCi XXL.",
-      "measured": null,
+      "facts": "Total rated load 2.1 kW, 230 V, 10 A, one phase, on the specification sheets of the sister models G 6999 SCVi XXL and G 6827 SCi XXL. The heating step the meter sees is a little under the total rated load (pump and electronics are part of it).",
+      "measured": "Automatic programme on hot-water supply, 2 h 20 min: circulation pump about 130 W from 3 min; heating at 1.96-1.98 kW (steps of 1.82-1.91 kW on the meter) on one phase for 10 min at 16 min, 11 min at 28 min, a 10 s pulse at 73 min and 12.5 min at 85 min; about 1.3 kWh in all. One home, 2026-12-06.",
       "src": "Miele specification sheets G 6999 SCVi XXL and G 6827 SCi XXL",
       "confirmed": "family"
     },

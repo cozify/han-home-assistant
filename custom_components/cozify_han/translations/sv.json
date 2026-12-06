@@ -190,10 +190,14 @@
       },
       "describe": {
         "title": "Berätta om en apparat",
-        "description": "Skriv fritt, med egna ord: vad det är, hur och när den används, och märke och modell om du vet. Allt är frivilligt och inget tekniskt behövs. Exempel: \"Torktumlare, en Bosch. Går oftast en timme på eftermiddagen efter tvätten.\" Integrationen använder det den förstår för att gissa bättre, under det namn du ger, och sparar resten som det står.\n\nVill du ändra en beskrivning skriver du samma namn igen. Vill du ta bort en skriver du namnet och lämnar beskrivningen tom.\n\nRedan beskrivna:\n{list}",
+        "description": "Skriv fritt, med egna ord: vad det är och hur och när den används. Allt är frivilligt och inget tekniskt behövs. Exempel: namn \"Torktumlare\", märke och modell \"Miele TWE720 WP\", beskrivning \"Går oftast en timme på eftermiddagen efter tvätten.\" Integrationen använder det den förstår för att gissa bättre, under det namn du ger, och sparar resten som det står.\n\nVill du ändra en beskrivning skriver du samma namn igen. Vill du ta bort en skriver du bara namnet.\n\nRedan beskrivna:\n{list}",
         "data": {
           "appliance_name": "Namn",
+          "appliance_model": "Märke och modell",
           "appliance_text": "Beskrivning"
+        },
+        "data_description": {
+          "appliance_model": "Märke och modell gör beskrivningen exakt i stället för vag: en modell som integrationen känner till får rätt siffror direkt, och en som den inte känner till kan slås upp i tillverkarens dokumentation och läggas till för alla. De står på typskylten eller i manualen."
         }
       }
     },

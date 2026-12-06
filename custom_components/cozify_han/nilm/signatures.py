@@ -68,6 +68,11 @@ class Signature:
     model: str = ""                    # brand and model, when the signature is of a known model
 
 
+def bucket_of(phases: int, total_w: float) -> str:
+    """Cycles of about the same power and phase count are one kind of cycle (20 % wide)."""
+    return f"{phases}:{round(math.log(max(total_w, 50.0)) / math.log(1.2))}"
+
+
 def _norm(text: str) -> str:
     return "".join(ch for ch in (text or "").lower() if ch.isalnum())
 
@@ -136,6 +141,7 @@ class Library:
         self.sigs: list[Signature] = sigs or []
         self.other_names: dict[str, str] = {}
         self.skip: set[str] = set()     # starter signatures of appliances the home does not have
+        self.wrong: set[tuple[str, str]] = set()    # (starter id, kind of cycle) the user said was a wrong guess
 
     @classmethod
     def load_seed(cls, language: str | None = None) -> "Library":
@@ -195,7 +201,9 @@ class Library:
         self.sigs = [s for s in self.sigs if s.id != sig.id] + [sig]
 
     def match(self, cyc: Cycle, top: int = 3, hour: int | None = None) -> list[tuple[Signature, float]]:
-        r = [(s, score(s, cyc)) for s in self.sigs if not (s.source == "seed" and s.id in self.skip)]
+        kind = bucket_of(cyc.n_phases, cyc.total_w)
+        r = [(s, score(s, cyc)) for s in self.sigs
+             if not (s.source == "seed" and (s.id in self.skip or (s.id, kind) in self.wrong))]
         part = None if hour is None else "night" if (hour >= 22 or hour < 6) else "day"
         r = [(s, v * (1.25 if s.source == "personal" else 1.0) + ((s.hours or {}).get(part, 0.0) if part else 0.0))
              for s, v in r if v > 0.05]
