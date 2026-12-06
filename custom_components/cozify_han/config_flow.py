@@ -157,7 +157,7 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
 
     async def async_step_init(self, user_input=None):
         """Choose what to change: the integration itself, or price and tariffs."""
-        return self.async_show_menu(step_id="init", menu_options=["house", "general", "pricing"])
+        return self.async_show_menu(step_id="init", menu_options=["house", "household", "general", "pricing"])
 
     async def async_step_house(self, user_input=None):
         """What this place is called, and which rooms its meter measures."""
@@ -174,6 +174,22 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
             vol.Optional("house_name", default=entry.title): self._text(),
             vol.Optional(AREAS, default=suggest_areas(self.hass, entry)):
                 selector.AreaSelector(selector.AreaSelectorConfig(multiple=True)),
+        }))
+
+    async def async_step_household(self, user_input=None):
+        """How the home is heated and which big appliances it has, so nothing else is guessed."""
+        from .household import HAVE, HEATING, HEATINGS, KINDS
+
+        opts = self.config_entry.options
+        if user_input is not None:
+            return self._save({HEATING: user_input.get(HEATING), HAVE: user_input.get(HAVE) or []})
+        heating = {"suggested_value": opts[HEATING]} if opts.get(HEATING) else {}
+        return self.async_show_form(step_id="household", data_schema=vol.Schema({
+            vol.Optional(HEATING, description=heating): selector.SelectSelector(selector.SelectSelectorConfig(
+                options=HEATINGS, translation_key=HEATING, mode=selector.SelectSelectorMode.LIST)),
+            vol.Optional(HAVE, default=list(opts.get(HAVE) or [])): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=KINDS, translation_key=HAVE, multiple=True,
+                                              mode=selector.SelectSelectorMode.LIST)),
         }))
 
     def _save(self, user_input):

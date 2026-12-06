@@ -1,0 +1,134 @@
+"""1.18.0: the evidence decides before the score, and the household says what the home has."""
+import time
+
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import device_registry as dr, entity_registry as er
+
+from custom_components.cozify_han import household
+from custom_components.cozify_han.const import DOMAIN
+from custom_components.cozify_han.nilm import Library, NilmEngine, Store
+from custom_components.cozify_han.nilm.signatures import Cycle
+
+from .test_appliance_learning import _setup
+
+
+def _engine():
+    eng = NilmEngine(Store(":memory:"), Library.load_seed("sv"))
+    eng.refresh_personal()
+    return eng
+
+
+def _sauna(start, seconds=20.0, watts=6800.0):
+    return Cycle(start, start + seconds, [watts / 3] * 3, [0.0, 0.0, 0.0], 1.0)
+
+
+def test_your_own_sauna_wins_over_a_starter_name_whatever_the_duration():
+    """The sauna was named from 20-second thermostat pulses; its first hour of heating is the sauna too."""
+    eng = _engine()
+    for i in range(3):
+        cid = eng.store.add_cycle(_sauna(1000.0 + i * 100))
+        eng.label(cid, "Bastun", "sauna")
+    for seconds in (20.0, 240.0, 4500.0):
+        r = eng._close(_sauna(50000.0 + seconds, seconds))
+        assert (r.label, r.source) == ("Bastun", "auto:personal"), seconds
+    # no starter name is left at this power: not "water heater", not "EV charging"
+    assert not [n for n, in eng.store.db.execute("SELECT DISTINCT label FROM cycles") if n != "Bastun"]
+
+
+def test_a_measured_charger_is_never_guessed_from_a_step_and_a_cold_sauna_is_not_the_sauna():
+    eng = _engine()
+    for i in range(3):
+        eng.label(eng.store.add_cycle(_sauna(1000.0 + i * 100)), "Bastun", "sauna")
+    verdicts = {"sauna": "new"}
+    eng.judge = lambda sig, cyc: verdicts.get(household.kind_of(sig))
+    r = eng._close(_sauna(60000.0))
+    assert r.label is None and r.status == "new"            # the sauna is cold: left for the user
+    verdicts["sauna"] = "masked"
+    r = eng._close(_sauna(70000.0))
+    assert r.status == "masked" and r.source == "mask"      # a charger changed power just then
+    assert eng.reclassify() == 0                            # and it is not named afterwards either
+
+
+def test_household_answers_remove_what_the_home_does_not_have():
+    assert household.absent_seeds({}) == set()              # not answered: nothing is skipped
+    gone = household.absent_seeds({household.HAVE: ["sauna", "ev"], household.HEATING: "district"})
+    assert {"water_heater_3ph", "water_heater_1ph", "block_heater", "dryer"} <= gone
+    assert not gone & {"sauna_heater", "ev_charger_3ph", "kettle", "oven"}
+    assert "heatpump_compressor" not in household.absent_seeds({household.HAVE: [], household.HEATING: "heat_pump"})
+    assert not household.room_heating({household.HEATING: "district"}) and household.room_heating({})
+    lib = Library.load_seed("en")
+    lib.skip = gone
+    names = [s.name for s, _ in lib.match(Cycle(0.0, 3600.0, [1000.0, 1000.0, 1000.0]), top=10)]
+    assert names and not any("ater heater" in n for n in names)
+
+
+async def test_household_step_saves_and_reaches_the_learning(hass, mock_han, tmp_path):
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    flow = await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "household"})
+    assert flow["type"] is FlowResultType.FORM and flow["step_id"] == "household"
+    done = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {household.HEATING: "district", household.HAVE: ["sauna", "ev"]})
+    assert done["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options["appliance_learning"] is True and entry.options[household.HAVE] == ["sauna", "ev"]
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    assert "water_heater_3ph" in rt.engine.library.skip
+    got = await hass.services.async_call(DOMAIN, "export_cycles", {}, blocking=True, return_response=True)
+    assert got["household"] == {"heating": "district", "appliances": ["ev", "sauna"], "answered": True}
+
+
+async def test_a_meter_seen_through_another_integration_is_not_a_load(hass, mock_han, tmp_path):
+    """A device with three phases and nothing to control is a meter; a charger's phases are not counted twice."""
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    other = MockConfigEntry(domain="other_hub")
+    other.add_to_hass(hass)
+    devs, ents = dr.async_get(hass), er.async_get(hass)
+
+    def device(name, ident, maker, control):
+        dev = devs.async_get_or_create(config_entry_id=other.entry_id, identifiers={("other_hub", ident)},
+                                       name=name, manufacturer=maker)
+        ids = []
+        for key, dc in [("power", "power"), *[(f"phase_{i}_power", "power") for i in (1, 2, 3)],
+                        *[(f"phase_{i}_voltage", "voltage") for i in (1, 2, 3)]]:
+            e = ents.async_get_or_create("sensor", "other_hub", f"{ident}_{key}", device_id=dev.id,
+                                         original_device_class=dc, suggested_object_id=f"{ident}_{key}")
+            hass.states.async_set(e.entity_id, "0", {"unit_of_measurement": "W" if dc == "power" else "V"})
+            ids.append(e.entity_id)
+        if control:
+            ents.async_get_or_create("switch", "other_hub", f"{ident}_charging", device_id=dev.id,
+                                     suggested_object_id=f"{ident}_charging")
+        return ids
+
+    meter = device("?", "han", "Cozify", False)
+    box = device("Garage box", "box", "Acme", True)
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    followed = set(rt.meters.meters)
+    assert not followed & set(meter)
+    assert followed & set(box) == {"sensor.box_power"}
+
+
+def test_upgrade_decides_big_automatic_names_again(tmp_path):
+    """Old databases: "water heater" and "EV charging" at the sauna's power, and the meter as an appliance."""
+    path = tmp_path / "a.db"
+    store = Store(path)
+    eng = NilmEngine(store, Library.load_seed("sv"))
+    for i in range(3):
+        eng.label(store.add_cycle(_sauna(1000.0 + i * 100)), "Bastun", "sauna")
+    wrong = store.add_cycle(_sauna(5000.0), "water_heater_3ph", 0.6, "Varmvattenberedare (3-fas)", "auto:seed", "auto")
+    small = store.add_cycle(Cycle(6000.0, 6100.0, [1800.0, 0.0, 0.0]), "kettle", 0.7, "Vattenkokare", "auto:seed", "auto")
+    meter = store.add_cycle(Cycle(7000.0, 7030.0, [1439.0, 0.0, 0.0]), None, 1.0, "Cozify HAN (SN-A01-0638)", "metered", "auto")
+    store.db.execute("PRAGMA user_version = 4")
+    store.close()
+    store = Store(path)
+    assert store.rejudge
+    eng = NilmEngine(store, Library.load_seed("sv"))
+    eng.refresh_personal()
+    assert store.reset_auto(3000.0, lambda label: "Cozify HAN" in label) == 2
+    assert eng.reclassify() >= 1
+    label = lambda cid: store.get_cycle(cid)[1]["label"]     # noqa: E731
+    assert label(wrong) == "Bastun" and label(small) == "Vattenkokare" and label(meter) is None
+    assert not Store(":memory:").rejudge                     # a new installation has nothing to decide again

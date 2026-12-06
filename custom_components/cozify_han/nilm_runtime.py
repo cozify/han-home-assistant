@@ -22,6 +22,8 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .nilm import Library, Model, NilmEngine, Store
 from .nilm.categories import guess_category
+from .nilm.engine import BIG_W
+from . import household
 from .nilm.history import context_changes, context_state, on_spans, resample, to_float
 from .nilm import series as series_mod
 from .nilm.meters import LATE_WINDOW_S, Meters, TrendTracker, cycle_bucket
@@ -46,6 +48,7 @@ EXCLUDED_PLATFORMS = {
 # Other integrations showing a Cozify HAN (this one or another) are meters, not loads.
 HAN_DEVICE = re.compile(r"cozify[\s_-]*han", re.IGNORECASE)
 # Power a charger offers or a device exports is not what it draws.
+PHASE_SENSOR = re.compile(r"(phase_?[abc123]|_l[123])(_|$)", re.I)
 NOT_DRAWN = re.compile(r"_(offered|export|active_export)(_|$)")
 HINT_DOMAINS = {"switch", "fan", "water_heater", "climate"}
 MAX_AUTO_ENTITIES = 400
@@ -87,6 +90,9 @@ VEHICLE_PLATFORMS = {"polestar", "polestar_api", "tesla_fleet", "teslemetry", "t
                      "bmw_connected_drive", "mercedesme", "mbapi2020", "kia_uvo", "hyundai_kia_connect",
                      "renault", "nissan_leaf", "volvo", "volvooncall", "ford", "fordpass", "toyota", "jlrincontrol",
                      "smart", "byd", "mg_saic", "porsche", "zeekr"}
+SAUNA_WORDS = re.compile(r"sauna|bastu|kiuas", re.I)
+SAUNA_WARM_C = 40.0     # a sauna heater that pulses is in a warm sauna (a sensor low on the wall shows 50)
+SAUNA_RISE_C = 1.5      # or in one getting warmer (in the last 15 minutes)
 SINGLE = {"sauna", "ev"}   # a recognised guess of these is not shown next to your own appliance of the same kind
 _SERIAL = re.compile(r",?\s*(SN|S/N|serial)\s*[:#]?\s*\w+$", re.I)
 EDIT_OPEN_S = 300       # the details of a picked appliance close after this long
@@ -160,6 +166,8 @@ class NilmRuntime:
         self._names: dict[str, str] = {}
         self._kind: dict[str, str] = {}
         self.engine.namer = self._namer
+        self.engine.judge = self._judge
+        self.engine.library.skip = household.absent_seeds(entry.options)
         self.engine.hint_name = lambda e: self._names.get(e, e)
         self.engine.trusted_hints = set(entry.options.get("appliance_context_entities") or [])
         # name earlier unknown cycles that match the user's own signatures
@@ -204,6 +212,38 @@ class NilmRuntime:
             return name
         rule = self.series.get(cycle_bucket(cyc.n_phases, cyc.total_w))
         return rule["name"] if rule and rule["name"] not in self._rejected else None
+
+    def _sauna_hot(self, cyc) -> bool | None:
+        """Whether the sauna is warm or warming as the cycle ends (None: no sauna temperature, or an old cycle)."""
+        if cyc.end is None or _now() - cyc.end > 300:
+            return None
+        temps = []
+        for eid, kind in self._kind.items():
+            if kind == "temperature" and SAUNA_WORDS.search(f"{eid} {self._names.get(eid, '')}"):
+                state = self.hass.states.get(eid)
+                value = to_float(state.state) if state is not None else None
+                if value is None:
+                    continue
+                past = [v for _t, v in list(self.trends._hist.get(eid, ()))]      # the last 15 minutes
+                temps.append(value >= SAUNA_WARM_C or (bool(past) and value - min(past) >= SAUNA_RISE_C))
+        return any(temps) if temps else None
+
+    def _judge(self, sig, cyc) -> str | None:
+        """The evidence before the score: a charger that is measured, a sauna that is warm.
+
+        None lets the name stand. "masked": a measured charger changed power just then, the step
+        is its own. "new": nothing supports the name, so the event is left for the user.
+        """
+        kind = household.kind_of(sig)
+        busy = self.meters.charger_busy(cyc.start)
+        if kind == "ev" and any(m.role == "charger" for m in self.meters.meters.values()):
+            return "masked" if busy else "new"      # charging is measured: never guessed from a step
+        if kind == "sauna":
+            if busy and self._sauna_hot(cyc) is not True:
+                return "masked"
+            if self._sauna_hot(cyc) is False:
+                return "new"
+        return None
 
     def _save_meter(self, m) -> None:
         self.store.save_meter(m.entity_id, m.sxx, m.sxy, m.n)
@@ -258,6 +298,19 @@ class NilmRuntime:
             # from the registry: at start-up the other integrations have no states yet
             if (x.capabilities or {}).get("state_class") == "total_increasing":
                 energy_of.setdefault(x.device_id, x.entity_id)
+        # What each device has: a meter of a whole building shows three phases and nothing to control.
+        shape: dict[str, dict] = {}
+        for x in ents.entities.values():
+            if not x.device_id or x.disabled_by:
+                continue
+            d = shape.setdefault(x.device_id, {"power": [], "phase": [], "voltage": 0, "control": False})
+            dc = x.device_class or x.original_device_class
+            if x.domain == "sensor" and dc == "power":
+                (d["phase"] if PHASE_SENSOR.search(x.entity_id) else d["power"]).append(x.entity_id)
+            elif x.domain == "sensor" and dc == "voltage":
+                d["voltage"] += 1
+            elif x.domain not in ("sensor", "binary_sensor", "update", "button"):
+                d["control"] = True
         for e in list(ents.entities.values()):
             if len(picked) >= MAX_AUTO_ENTITIES:
                 break
@@ -277,6 +330,14 @@ class NilmRuntime:
             if domain == "sensor" and dc == "power":
                 if NOT_DRAWN.search(e.entity_id):
                     continue
+                d = shape.get(e.device_id) or {"power": [], "phase": [], "voltage": 0, "control": False}
+                if d["power"] and e.entity_id in d["phase"]:
+                    continue        # the device's total is followed; its phases would count it twice
+                if (len(d["phase"]) >= 3 and d["voltage"] >= 3 and not d["control"]
+                        and (area_id is None or (dev and (dev.manufacturer or "").lower() == "cozify"))):
+                    continue        # a meter (maybe this HAN through another integration), not a load
+                if dev is not None and not (dev.name_by_user or dev.name or "").strip("? "):
+                    continue        # a device without a name cannot be shown
                 kind = "power"
             elif domain == "sensor" and dc == "temperature":
                 kind = "temperature"
@@ -423,7 +484,8 @@ class NilmRuntime:
                            if abs(r[k]) > 0.25 * max(abs(r["dp1"]), abs(r["dp2"]), abs(r["dp3"]), 1)),
              "suggestion": r["label"] if r["label_src"] == "context" else None}
             for r in self.store.unknown(200)]
-        unknown_events = [e for e in recent if e["power_w"] >= LIST_MIN_W][:10]
+        # the biggest first: one answer about a 7 kW load is worth more than ten about 300 W
+        unknown_events = sorted((e for e in recent if e["power_w"] >= LIST_MIN_W), key=lambda e: -e["power_w"])[:10]
         shown = self.appliances()                   # not the names hidden behind a measured device
         mine = [n for n in dict.fromkeys(sig.name for sig in self.engine.library.sigs if sig.source == "personal")
                 if n in shown]
@@ -455,6 +517,7 @@ class NilmRuntime:
                         "direction": r["direction"], "share": r["share"], "runs": r["runs"]}
                        for r in self.series.values()],
             "named_appliances": sorted(self.appliances()),
+            "household": household.summary(self.entry.options),
             "model_loaded": self.engine.model is not None,
             "last_history": self.last_history,
             "history_running": self.history_running,
@@ -514,7 +577,9 @@ class NilmRuntime:
     def _hold(self, name: str) -> float:
         """How long an appliance stays on after a cycle: a wash or dish program pauses between its steps."""
         kind = self.appliances().get(name)
-        return PROGRAM_HOLD_S if kind == "laundry" or PROGRAM_WORDS.search(name) else HOLD_S
+        if kind == "laundry" or PROGRAM_WORDS.search(name) or SAUNA_WORDS.search(name):
+            return PROGRAM_HOLD_S       # a sauna evening is one run, not eighty thermostat pulses
+        return HOLD_S
 
     def running(self, name: str, now: float | None = None) -> bool:
         """On while a matching on-step is open, and for a while after its last cycle.
@@ -959,6 +1024,13 @@ class NilmRuntime:
 
     async def async_backfill_today(self) -> None:
         """Today's energy and cost of the measured devices from the recorder (after a restart or update)."""
+        if self.store.rejudge:
+            def again() -> tuple[int, int]:
+                reset = self.store.reset_auto(BIG_W, lambda label: bool(HAN_DEVICE.search(label)))
+                return reset, self.engine.reclassify()
+            reset, named = await self.hass.async_add_executor_job(again)
+            self.store.rejudge = False
+            _LOGGER.info("Big automatic names decided again with the evidence: %s reset, %s named", reset, named)
         if "recorder" not in self.hass.config.components or not self.meters.meters:
             return
         start = dt_util.start_of_local_day()
@@ -1138,6 +1210,9 @@ class NilmRuntime:
                 name = self._series_name(entity, v["direction"])
                 if name in self._rejected:
                     continue
+                if (v["direction"] == "heating" and not household.room_heating(self.entry.options)
+                        and not APPLIANCE_WORDS.search(self._names.get(entity, entity))):
+                    continue        # district heating: a room getting warmer is not an electric heater
                 rows.append((bucket, entity, name, v["direction"], v["share"], v["margin"], v["runs"]))
                 rules[bucket] = {"bucket": bucket, "entity": entity, "name": name, **v}
                 self.store.name_runs(ids[bucket], name, v["share"])
@@ -1549,7 +1624,8 @@ async def async_setup_nilm(hass: HomeAssistant, entry) -> NilmRuntime | None:
         total, rows = await hass.async_add_executor_job(
             cur.store.export_cycles, since, call.data["offset"], call.data["limit"])
         return {"total": total, "offset": call.data["offset"], "columns": list(cur.store.EXPORT_COLS),
-                "rows": rows}
+                "rows": rows, "household": household.summary(cur.entry.options),
+                "measured": sorted(cur.metered_appliances())}
 
     if not hass.services.has_service(DOMAIN, "label_cycle"):
         hass.services.async_register(DOMAIN, "label_cycle", _label, SERVICE_LABEL)

@@ -7,6 +7,7 @@ import threading
 import time
 from pathlib import Path
 
+from .categories import guess_category
 from .signatures import Cycle
 
 SCHEMA = """
@@ -44,7 +45,7 @@ CREATE TABLE IF NOT EXISTS meters (
 );
 """
 
-SCHEMA_VERSION = 4          # 2: one personal signature per power level of a named appliance
+SCHEMA_VERSION = 5          # 2: one personal signature per power level of a named appliance
                             # 3: phase shares relearned from one load at a time
                             # 4: personal signatures remember the shape of the on-step
 SAME_MODE_TOL = 0.3         # labelled cycles within this relative power share a signature
@@ -76,6 +77,7 @@ class Store:
             if col not in have:
                 self.db.execute(f"ALTER TABLE personal ADD COLUMN {col} REAL")
         version = self.db.execute("PRAGMA user_version").fetchone()[0]
+        self.rejudge = 0 < version < 5      # 1.18.0: big automatic names are decided again with the evidence
         if version < SCHEMA_VERSION:
             if version < 3:
                 self.db.execute("DELETE FROM meters")
@@ -124,6 +126,23 @@ class Store:
             f"SELECT {', '.join(self.EXPORT_COLS)} FROM cycles WHERE end IS NOT NULL AND start>=?"
             " ORDER BY start, id LIMIT ? OFFSET ?", (since, limit, offset)).fetchall()
         return total, [[round(v, 2) if isinstance(v, float) else v for v in r] for r in rows]
+
+    @_locked
+    def reset_auto(self, min_w: float, not_meter=None) -> int:
+        """Forget automatic names of big cycles (the starter library's and the user's signatures'), and
+        names taken from a device that is a meter itself, so they can be decided again."""
+        n = self.db.execute(
+            "UPDATE cycles SET label=NULL, label_src=NULL, sig_id=NULL, score=NULL, status='new'"
+            " WHERE status='auto' AND label_src IN ('auto:seed','auto:personal')"
+            " AND abs(dp1)+abs(dp2)+abs(dp3) >= ?", (min_w,)).rowcount
+        if not_meter is not None:
+            for r in self.db.execute("SELECT id, label FROM cycles WHERE label_src='metered'").fetchall():
+                if not_meter(r["label"] or ""):
+                    self.db.execute("UPDATE cycles SET label=NULL, label_src=NULL, score=NULL, status='new'"
+                                    " WHERE id=?", (r["id"],))
+                    n += 1
+        self.db.commit()
+        return n
 
     @_locked
     def unknown(self, limit: int = 50) -> list[sqlite3.Row]:
@@ -410,10 +429,14 @@ class Store:
         out = []
         for r in self.db.execute("SELECT * FROM personal"):
             conf = min(0.95, 0.5 + 0.1 * r["n"])
+            # A thermostat load (sauna, heater, water heater) runs for an hour when cold and in
+            # 20-second pulses when warm: how long it ran says nothing about what it is.
+            thermo = {r["category"], guess_category(r["name"])} & {"sauna", "heating", "water"}
             out.append(Signature(
                 id=r["id"], name=r["name"], category=r["category"], phases=r["phases"],
                 power_w=r["power_w"], power_tol=max(0.08, 0.3 / (r["n"] ** 0.5)),
-                dur_min_s=r["dur_min"] * 0.5, dur_max_s=max(r["dur_max"] * 1.5, r["dur_min"] + 60),
+                dur_min_s=0.0 if thermo else r["dur_min"] * 0.5,
+                dur_max_s=1e9 if thermo else max(r["dur_max"] * 1.5, r["dur_min"] + 60),
                 source="personal", confidence=conf, n=r["n"],
                 split=None if r["s1"] is None else [r["s1"], r["s2"], r["s3"]],
                 rise_s=r["rise"], q_ratio=r["q_ratio"]))

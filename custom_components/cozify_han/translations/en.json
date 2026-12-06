@@ -33,7 +33,8 @@
         "menu_options": {
           "general": "Integration: update interval, live stream, appliance learning",
           "pricing": "Price and tariffs: margin, transfer, tax, fees",
-          "house": "House and rooms: name, which rooms this meter measures"
+          "house": "House and rooms: name, which rooms this meter measures",
+          "household": "Household: heating and the big appliances you have"
         }
       },
       "general": {
@@ -120,6 +121,14 @@
         "data": {
           "house_name": "Name of this place",
           "appliance_areas": "Rooms measured by this meter"
+        }
+      },
+      "household": {
+        "title": "Your household",
+        "description": "A few answers help the learning. What you leave unticked is never guessed (with district heating no water heater is suggested), and what you tick is preferred when an event fits several appliances. A name you type yourself always counts, so the heater in the shed can still be named.",
+        "data": {
+          "household_heating": "How the home is heated",
+          "household_appliances": "What the home has"
         }
       }
     },
@@ -221,6 +230,29 @@
     "unassigned_areas": {
       "title": "Rooms not assigned to a Cozify HAN",
       "description": "These rooms have devices but belong to no Cozify HAN: {rooms}. Open Configure → House and rooms for the right meter and tick them, so their consumption is counted in the right house."
+    }
+  },
+  "selector": {
+    "household_heating": {
+      "options": {
+        "district": "District heating",
+        "electric": "Direct electric heating",
+        "heat_pump": "Heat pump",
+        "other": "Other (wood, oil, gas)"
+      }
+    },
+    "household_appliances": {
+      "options": {
+        "ev": "Electric car charged at home",
+        "sauna": "Electric sauna",
+        "air_heat_pump": "Air conditioning or air source heat pump",
+        "water_heater": "Electric water heater",
+        "floor_heating": "Electric floor heating",
+        "car_heater": "Engine or cabin heater for a car",
+        "dishwasher": "Dishwasher",
+        "washer": "Washing machine",
+        "dryer": "Tumble dryer"
+      }
     }
   }
 }

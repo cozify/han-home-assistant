@@ -33,7 +33,8 @@
         "menu_options": {
           "general": "Integrationen: uppdateringsintervall, liveström, appinlärning",
           "pricing": "Pris och tariffer: marginal, överföring, skatt, avgifter",
-          "house": "Hus och rum: namn, vilka rum den här mätaren mäter"
+          "house": "Hus och rum: namn, vilka rum den här mätaren mäter",
+          "household": "Hushållet: uppvärmning och de stora apparater du har"
         }
       },
       "general": {
@@ -120,6 +121,14 @@
         "data": {
           "house_name": "Ställets namn",
           "appliance_areas": "Rum som den här mätaren mäter"
+        }
+      },
+      "household": {
+        "title": "Ditt hushåll",
+        "description": "Några svar hjälper inlärningen. Det du lämnar okryssat gissas aldrig (med fjärrvärme föreslås ingen varmvattenberedare), och det du kryssar får förtur när en händelse passar flera apparater. Ett namn du själv skriver gäller alltid, så elementet i uteförrådet går fortfarande att namnge.",
+        "data": {
+          "household_heating": "Hur hemmet värms",
+          "household_appliances": "Vad som finns i hemmet"
         }
       }
     },
@@ -221,6 +230,29 @@
     "unassigned_areas": {
       "title": "Rum som inte hör till någon Cozify HAN",
       "description": "De här rummen har enheter men hör inte till någon Cozify HAN: {rooms}. Öppna Konfigurera → Hus och rum för rätt mätare och kryssa i dem, så räknas förbrukningen till rätt hus."
+    }
+  },
+  "selector": {
+    "household_heating": {
+      "options": {
+        "district": "Fjärrvärme",
+        "electric": "Direktverkande el",
+        "heat_pump": "Värmepump",
+        "other": "Annat (ved, olja, gas)"
+      }
+    },
+    "household_appliances": {
+      "options": {
+        "ev": "Elbil som laddas hemma",
+        "sauna": "Elbastu",
+        "air_heat_pump": "AC eller luftvärmepump",
+        "water_heater": "Elektrisk varmvattenberedare",
+        "floor_heating": "Elektrisk golvvärme",
+        "car_heater": "Motor- eller kupévärmare",
+        "dishwasher": "Diskmaskin",
+        "washer": "Tvättmaskin",
+        "dryer": "Torktumlare"
+      }
     }
   }
 }

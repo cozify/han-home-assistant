@@ -105,6 +105,7 @@ class Library:
     def __init__(self, sigs: list[Signature] | None = None):
         self.sigs: list[Signature] = sigs or []
         self.other_names: dict[str, str] = {}
+        self.skip: set[str] = set()     # starter signatures of appliances the home does not have
 
     @classmethod
     def load_seed(cls, language: str | None = None) -> "Library":
@@ -123,11 +124,25 @@ class Library:
             lib.sigs.append(Signature(**{**{k: v for k, v in s.items() if k in fields}, "name": name}))
         return lib
 
+    def same_load(self, cyc: Cycle) -> tuple[Signature, float] | None:
+        """The user's own appliance at this power and on these phases, when its shape is not far off.
+
+        A starter guess never wins over it: the sauna you named is not also a "water heater".
+        """
+        best = None
+        for s in self.sigs:
+            if s.source != "personal" or (s.phases != cyc.n_phases and not (s.phases == 3 and cyc.n_phases >= 2)):
+                continue
+            rel = abs(cyc.total_w - s.power_w) / max(s.power_w, 1.0)
+            if rel <= max(1.5 * s.power_tol, 0.12) and score(s, cyc) >= 0.3 and (best is None or rel < best[1]):
+                best = (s, rel)
+        return (best[0], score(best[0], cyc)) if best else None
+
     def add(self, sig: Signature) -> None:
         self.sigs = [s for s in self.sigs if s.id != sig.id] + [sig]
 
     def match(self, cyc: Cycle, top: int = 3) -> list[tuple[Signature, float]]:
-        r = [(s, score(s, cyc)) for s in self.sigs]
+        r = [(s, score(s, cyc)) for s in self.sigs if not (s.source == "seed" and s.id in self.skip)]
         r = [(s, v * (1.25 if s.source == "personal" else 1.0)) for s, v in r if v > 0.05]
         r.sort(key=lambda x: -x[1])
         return [(s, min(v, 1.0)) for s, v in r[:top]]

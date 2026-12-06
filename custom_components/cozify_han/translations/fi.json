@@ -33,7 +33,8 @@
         "menu_options": {
           "general": "Integraatio: päivitysväli, livevirta, laitteiden tunnistus",
           "pricing": "Hinta ja tariffit: marginaali, siirto, vero, maksut",
-          "house": "Talo ja huoneet: nimi, mitkä huoneet tämä mittari mittaa"
+          "house": "Talo ja huoneet: nimi, mitkä huoneet tämä mittari mittaa",
+          "household": "Kotitalous: lämmitys ja isot laitteet"
         }
       },
       "general": {
@@ -120,6 +121,14 @@
         "data": {
           "house_name": "Paikan nimi",
           "appliance_areas": "Tämän mittarin mittaamat huoneet"
+        }
+      },
+      "household": {
+        "title": "Kotitaloutesi",
+        "description": "Muutama vastaus auttaa oppimista. Rastittamatta jätettyä ei koskaan arvata (kaukolämmön kanssa ei ehdoteta lämminvesivaraajaa), ja rastitettu saa etusijan, kun tapahtuma sopii useaan laitteeseen. Itse kirjoittamasi nimi pätee aina, joten varaston lämmittimen voi silti nimetä.",
+        "data": {
+          "household_heating": "Miten koti lämmitetään",
+          "household_appliances": "Mitä kodissa on"
         }
       }
     },
@@ -221,6 +230,29 @@
     "unassigned_areas": {
       "title": "Huoneita ei ole liitetty mihinkään Cozify HANiin",
       "description": "Näissä huoneissa on laitteita, mutta ne eivät kuulu millekään Cozify HANille: {rooms}. Avaa oikean mittarin Määritä → Talo ja huoneet ja valitse ne, niin kulutus lasketaan oikeaan taloon."
+    }
+  },
+  "selector": {
+    "household_heating": {
+      "options": {
+        "district": "Kaukolämpö",
+        "electric": "Suora sähkölämmitys",
+        "heat_pump": "Lämpöpumppu",
+        "other": "Muu (puu, öljy, kaasu)"
+      }
+    },
+    "household_appliances": {
+      "options": {
+        "ev": "Kotona ladattava sähköauto",
+        "sauna": "Sähkökiuas",
+        "air_heat_pump": "Ilmastointi tai ilmalämpöpumppu",
+        "water_heater": "Sähköinen lämminvesivaraaja",
+        "floor_heating": "Sähköinen lattialämmitys",
+        "car_heater": "Auton lohko- tai sisätilalämmitin",
+        "dishwasher": "Astianpesukone",
+        "washer": "Pyykinpesukone",
+        "dryer": "Kuivausrumpu"
+      }
     }
   }
 }
