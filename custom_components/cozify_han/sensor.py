@@ -24,7 +24,6 @@ from homeassistant.helpers.update_coordinator import (
     UpdateFailed,
 )
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-import async_timeout
 
 from .const import DEFAULT_PREFER_SSE, DOMAIN
 from .names import local as local_name
@@ -91,7 +90,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
     device_info_init = {}
     for attempt in range(3):   # the HAN can be busy right after a restart
         try:
-            async with async_timeout.timeout(5):
+            async with asyncio.timeout(5):
                 response = await session.get(f"http://{host}/han", ssl=False)
                 if response.status == 200:
                     device_info_init = await response.json()
@@ -206,7 +205,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
     async def async_update_data():
         combined_data = {}
         try:
-            async with async_timeout.timeout(10):
+            async with asyncio.timeout(10):
                 # Mittaukset
                 r_meter = await session.get(f"http://{host}/meter", ssl=False)
                 combined_data["realtime"] = await r_meter.json()
