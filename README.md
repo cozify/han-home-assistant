@@ -41,6 +41,8 @@ Custom integration for Home Assistant to fetch real-time energy data from the Co
 
 Cozify HAN is in the Home Assistant Marketplace (Home Assistant 2026.11 or later). On older versions, install it from HACS.
 
+Supported: the two latest Home Assistant releases. Works back to 2026.7.
+
 <!-- ha-marketplace:exclude-start -->
 [![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=cozify&repository=han-home-assistant&category=integration)
 
@@ -63,7 +65,7 @@ Options (**Configure** on the integration): update interval, live stream (on by 
 
 ## Ready-made dashboard
 
-**Settings → Dashboards → Add dashboard → Cozify HAN** (under *Community dashboards*, Home Assistant 2026.5 or later). On older versions, create an empty dashboard and set its raw configuration to:
+**Settings → Dashboards → Add dashboard → Cozify HAN** (under *Community dashboards*). Its options are in the dashboard's raw configuration:
 
 ```yaml
 strategy:
