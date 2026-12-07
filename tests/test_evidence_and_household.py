@@ -288,3 +288,36 @@ async def test_a_wrong_guess_is_asked_about_again_and_not_guessed_for_that_kind_
     assert again.label != guess                                                      # another guess, or a question
     other = rt.engine._close(Cycle(now - 50, now + 850, [0.0, 0.0, 1300.0], [0.0, 0.0, 0.0], 0.0))
     assert rt.store.wrong_pairs() and other is not None                              # other kinds are untouched
+
+
+async def test_indoor_units_become_one_heat_pump_with_its_own_name(hass, mock_han, tmp_path):
+    """1.22.0: three rooms that show the same outdoor unit are one appliance, not called after one room."""
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True, household.MODELS: {"air_heat_pump": "Panasonic"}}, tmp_path)
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rooms = {"sensor.a_current_power": "Issis rum", "sensor.b_current_power": "Kontoret", "sensor.c_current_power": "Sovrummet"}
+    for eid, name in rooms.items():
+        m = rt.meters.add(eid, name, role="climate")
+        m.peak, m.wh = 500.0, 40.0
+        rt._names[eid] = rt._device_name[eid] = name
+    rt.meters.add("sensor.plug_power", "Lampa").peak = 500.0
+    day = "2026-12-06"
+    rt.store.add_usage([(day, n, 1.5, 0.1) for n in rooms.values()])
+    for _ in range(3):                                  # the first two are seen to be the same load ...
+        rt.meters._twin_hit("sensor.a_current_power", "sensor.b_current_power")
+    assert {rt.meters.meters[e].name for e in ("sensor.a_current_power", "sensor.b_current_power")} == {"Heat pump (Panasonic)"}
+    assert rt.meters.meters["sensor.c_current_power"].name == "Sovrummet"
+    for _ in range(3):                                  # ... then the third
+        rt.meters._twin_hit("sensor.b_current_power", "sensor.c_current_power")
+    names = [n for n in rt.metered_appliances() if n != "Lampa"]
+    assert names == ["Heat pump (Panasonic)"]
+    assert rt.store.usage_since(day)["Heat pump (Panasonic)"][0] == 1.5      # one unit's days, not three times
+    assert rt.store.meter_names()["sensor.c_current_power"] == "Heat pump (Panasonic)"   # kept over a restart
+    # the name you give it is kept when one more unit joins later
+    await rt.async_rename("Heat pump (Panasonic)", "Panasonic AC Multisplitter")
+    rt.meters.add("sensor.d_current_power", "Gästrummet", role="climate")
+    rt._names["sensor.d_current_power"] = rt._device_name["sensor.d_current_power"] = "Gästrummet"
+    for _ in range(3):
+        rt.meters._twin_hit("sensor.c_current_power", "sensor.d_current_power")
+    assert rt.meters.meters["sensor.d_current_power"].name == "Panasonic AC Multisplitter"
+    await hass.async_block_till_done()                  # the refresh each new pair asked for

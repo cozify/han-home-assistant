@@ -64,7 +64,8 @@
           "house": "House and rooms: name, which rooms this meter measures",
           "household": "Household: heating and the big appliances you have",
           "guide": "Setup guide: start here",
-          "describe": "Tell about an appliance: what, how, when, brand"
+          "describe": "Tell about an appliance: what, how, when, brand",
+          "report": "Report a problem: a finished mail to support"
         }
       },
       "general": {
@@ -199,6 +200,28 @@
         "data_description": {
           "appliance_model": "The brand and model make the description exact instead of vague: a model the integration knows gets the right figures at once, and one it does not know can be looked up in the manufacturer's documentation and added for everyone. You find them on the type plate or in the manual."
         }
+      },
+      "report": {
+        "title": "Report a problem",
+        "description": "Tell what is wrong in your own words. The next page gives you a finished mail to {address} with the data needed to find the fault. Nothing is sent from here: your own mail app sends it, and you see everything first.\n\nNever included: serial number, network addresses, Wi-Fi name, passwords or keys, mail addresses, and the names of rooms and other devices.",
+        "data": {
+          "report_area": "What is it about?",
+          "report_when": "When did it happen?",
+          "report_text": "What happened?",
+          "report_names": "Include the names of my appliances"
+        },
+        "data_description": {
+          "report_text": "What you did, what you expected and what you saw instead.",
+          "report_names": "With the names a fault such as the dishwasher being called a washing machine can be found. Turn off to send them as appliance 1, appliance 2."
+        }
+      },
+      "report_fits": {
+        "title": "Send the report",
+        "description": "**1.** [Open the mail to {address}]({mailto})\n\nIt is filled in. Read it, add anything you like above the data block, and send it.\n\n**2.** Mail app did not open? [Download the report file]({file}) and attach it to a mail to **{address}** with the subject **{subject}**. The download link works for 30 minutes.\n\nPress Submit when you are done."
+      },
+      "report_file": {
+        "title": "Send the report",
+        "description": "There is more data than fits in a mail link, so it goes as a file.\n\n**1.** [Download the report file]({file}) (the link works for 30 minutes)\n\n**2.** [Open the mail to {address}]({mailto}) and attach the file before you send it.\n\nMail app did not open? Write to **{address}** with the subject **{subject}** and attach the file.\n\nPress Submit when you are done."
       }
     },
     "error": {
@@ -329,6 +352,24 @@
         "dishwasher": "Dishwasher",
         "washer": "Washing machine",
         "dryer": "Tumble dryer"
+      }
+    },
+    "report_area": {
+      "options": {
+        "appliances": "An appliance is recognised wrongly or not at all",
+        "values": "Power, energy or phases show wrong values",
+        "price": "Price or cost is wrong",
+        "connection": "The connection to the meter",
+        "dashboard": "The dashboard",
+        "other": "Something else"
+      }
+    },
+    "report_when": {
+      "options": {
+        "hour": "Within the last hour",
+        "today": "Today",
+        "day": "Within the last 24 hours",
+        "week": "Within the last week"
       }
     }
   }
