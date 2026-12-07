@@ -2,7 +2,7 @@
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
-## 1.1.0-rc1 – 2026-12-07
+## 1.1.0-rc2 – 2026-12-07
 
 The biggest update since the first release. Readings now arrive as a live stream the moment the Cozify HAN sends them, Home Assistant finds the HAN on the network by itself, and a new sensor shows the electricity price the HAN is using. The integration asks much less of the device. New, experimental and off by default: the integration can learn to recognise your appliances from the meter readings alone, entirely locally. A ready-made dashboard shows all of this in a few clicks. And a new guided setting, *Price and tariffs*, turns the HAN's energy price into the price you really pay (margin, transfer tariff, tax, monthly fees) and the cost of today and this month.
 
