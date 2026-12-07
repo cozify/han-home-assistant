@@ -154,3 +154,11 @@ def test_monthly_fees_are_spread_over_the_month():
     p = Pricing.from_options({"fee_energy_month": 4.0, "fee_transfer_month": 11.5})
     assert p.fees_so_far(at(2026, 12, 1, 8)) == 0.5
     assert p.fees_so_far(at(2026, 12, 31, 8)) == 15.5
+
+
+def test_amounts_that_are_not_numbers_are_refused():
+    from custom_components.cozify_han.config_flow import parse_decimal
+
+    assert parse_decimal("0,45") == 0.45 and parse_decimal(2) == 2.0
+    for bad in ("nan", "inf", "-inf", "1e999", float("nan"), "abc"):
+        assert parse_decimal(bad) is None, bad
