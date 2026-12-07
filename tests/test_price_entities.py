@@ -248,10 +248,10 @@ async def test_cost_period_and_the_five_periods_exist_without_appliance_learning
     entry = await _setup(hass, {})
     reg = er.async_get(hass)
     sel = reg.async_get_entity_id("select", DOMAIN, f"{entry.entry_id}_cost_period")
-    assert hass.states.get(sel).state == "Idag"
-    assert hass.states.get(sel).attributes["options"] == ["Idag", "24 h", "7 d", "Månad", "År"]   # the same in every language
-    await hass.services.async_call("select", "select_option", {"entity_id": sel, "option": "7 d"}, blocking=True)
-    assert hass.states.get(sel).state == "7 d"
+    assert hass.states.get(sel).state == "today"
+    assert hass.states.get(sel).attributes["options"] == ["today", "24h", "7d", "month", "year"]   # the same in every language
+    await hass.services.async_call("select", "select_option", {"entity_id": sel, "option": "7d"}, blocking=True)
+    assert hass.states.get(sel).state == "7d"
     for key in ("cost_today", "cost_24h", "cost_7d", "cost_month", "cost_year",
                 "kwh_today", "kwh_24h", "kwh_7d", "kwh_month", "kwh_year"):
         assert reg.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_{key}"), key

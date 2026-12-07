@@ -16,7 +16,7 @@
  * so renaming them does not break the dashboard.
  */
 // Loaded with this file's own "?v=<version>", so that a browser never keeps an old copy of it.
-const { costView, PERIODS: COST_PERIODS } = await import(`./kostnad_standard.js${new URL(import.meta.url).search}`);
+const { costView, PERIODS: COST_PERIODS } = await import(`./cost_view.js${new URL(import.meta.url).search}`);
 
 const TYPE = "cozify-han";
 const DOMAIN = "cozify_han";
@@ -472,7 +472,7 @@ function statusChips(m, e, l, hass, advanced) {
     cards.push(chipCard({ update: watch, visibility: [{ condition: "or", conditions: [
         ...(e.pi_0 ? [{ condition: "state", entity: e.pi_0, state: ["unavailable", "unknown"] }] : []),
         ...(e.data_source ? [{ condition: "state", entity: e.data_source, state: "polling" }] : [])] }],
-      tap: advanced ? { action: "navigate", navigation_path: "[[[ return '/' + window.location.pathname.split('/')[1] + '/diagnostik'; ]]]" }
+      tap: advanced ? { action: "navigate", navigation_path: "[[[ return '/' + window.location.pathname.split('/')[1] + '/diagnostics'; ]]]" }
         : { action: "none" }, htmlJs: `
       const p = ${JSON.stringify(e.pi_0 || null)}, d = ${JSON.stringify(e.data_source || null)};
       const ps = p && states[p] ? states[p].state : 'unavailable';
@@ -518,14 +518,14 @@ function nowStats(m, e, l) {
 function costTab(m, e, l, lux, apex, hass) {
   if (!e.cost_period || !e.cost_today) return null;
   const sel = e.cost_period;
-  const KEYS = { "Idag": "today", "24 h": "24h", "7 d": "7d", "Månad": "month", "År": "year" };
-  const by = (prefix) => Object.fromEntries(COST_PERIODS.map((p) => [p, e[`${prefix}_${KEYS[p]}`]]).filter(([, id]) => id));
+  // the period options are the keys the period sensors end with (cost_today, kwh_24h, ...)
+  const by = (prefix) => Object.fromEntries(COST_PERIODS.map((p) => [p, e[`${prefix}_${p}`]]).filter(([, id]) => id));
   const values = by("cost"), subs = by("kwh");
   const unit = ((hass.states[e.cost_today] || {}).attributes || {}).unit_of_measurement;
   const texts = {
-    options: Object.fromEntries(COST_PERIODS.map((p) => [p, T(l, `cp_${KEYS[p]}`)])),
-    titles: Object.fromEntries(COST_PERIODS.map((p) => [p, T(l, `cpt_${KEYS[p]}`)])),
-    suffix: Object.fromEntries(COST_PERIODS.map((p) => [p, T(l, `cp_${KEYS[p]}`).toLowerCase()])),
+    options: Object.fromEntries(COST_PERIODS.map((p) => [p, T(l, `cp_${p}`)])),
+    titles: Object.fromEntries(COST_PERIODS.map((p) => [p, T(l, `cpt_${p}`)])),
+    suffix: Object.fromEntries(COST_PERIODS.map((p) => [p, T(l, `cp_${p}`).toLowerCase()])),
     collecting: T(l, "cost_collecting"), history: T(l, "cost_history"), comma: comma_of(l),
   };
   const pr = e.price_total || e.price_current;
@@ -539,8 +539,8 @@ function costTab(m, e, l, lux, apex, hass) {
   if (!(lux && apex)) {
     // Built-in cards in the same order: heading, picker, the total, now, a graph that follows the picker, history.
     const when = (p, card) => ({ type: "conditional", conditions: [{ condition: "state", entity: sel, state: p }], card });
-    const days = { "Idag": 1, "24 h": 1, "7 d": 7, "Månad": 31, "År": 365 };
-    return { title, path: "kostnad", type: "sections", max_columns: 2, sections: [
+    const days = { today: 1, "24h": 1, "7d": 7, month: 31, year: 365 };
+    return { title, path: "cost", type: "sections", max_columns: 2, sections: [
       { type: "grid", cards: [
         { type: "heading", heading: title, heading_style: "title", icon: "mdi:cash-multiple" },
         full({ type: "tile", entity: sel, name: T(l, "cost_period"), features: [{ type: "select-options" }], features_position: "bottom" }),
@@ -569,7 +569,7 @@ function costTab(m, e, l, lux, apex, hass) {
     series: phases.map((id, i) => ({ entity: id, name: `L${i + 1}`, type: "area", color: PH[i], opacity: 0.35, stroke_width: 1.5, extend_to: false, show: { legend_value: false } })),
     yaxis: [{ min: 0, decimals: 0, apex_config: { tickAmount: 4, title: { text: "W" } } }] } });
   const now = nowStats(m, e, l);
-  const view = costView({ title, path: "kostnad", periodEntity: sel, texts, chartsHeading: T(l, "cost_charts"),
+  const view = costView({ title, path: "cost", periodEntity: sel, texts, chartsHeading: T(l, "cost_charts"),
     hero: { title: T(l, "cost_total"), values, subs, unit: CURRENCY[unit] || unit || "€" },
     now: now.length ? [full({ type: "grid", columns: now.length, square: false, cards: now })] : [],
     charts, history });
@@ -644,7 +644,7 @@ function overview(m, e, l, lux, apex, fuse, hass, advanced) {
   const days = e.ic ? [heading(T(l, "per_day"), "mdi:chart-bar"), full({ type: "statistics-graph", hide_legend: true,
     entities: [{ entity: e.ic, name: T(l, "per_day") }],
     stat_types: ["change"], period: "day", days_to_show: 7, chart_type: "bar" })] : [];
-  return { title: T(l, "overview"), path: "oversikt", type: "sections", max_columns: 2,
+  return { title: T(l, "overview"), path: "overview", type: "sections", max_columns: 2,
     sections: [
       ...(top.length ? [{ type: "grid", column_span: 2, cards: top }] : []),
       ...(charts.length ? [{ type: "grid", cards: charts }] : []),
@@ -908,7 +908,7 @@ function luxAppliancesView(m, e, l, hass, sankey) {
   if (naming.length) sections.push({ type: "grid", cards: naming });
   const period = periodPanel(e, l);
   if (period.length) sections.push({ type: "grid", cards: period });
-  return { title: T(l, "appliances"), path: "apparater", type: "sections", max_columns: 2, sections };
+  return { title: T(l, "appliances"), path: "appliances", type: "sections", max_columns: 2, sections };
 }
 
 function appliancesView(m, e, l, lux, hass, sankey) {
@@ -952,7 +952,7 @@ function appliancesView(m, e, l, lux, hass, sankey) {
     if (list) naming.push(heading(T(l, "unknown"), "mdi:help-circle-outline"), list);
     sections.push({ type: "grid", cards: naming });
   }
-  return { title: T(l, "appliances"), path: "apparater", type: "sections", max_columns: 2, sections };
+  return { title: T(l, "appliances"), path: "appliances", type: "sections", max_columns: 2, sections };
 }
 
 // --- Technology and Diagnostics as glass panels with status dots (as on the Cozify Hub dashboard) ---
@@ -1050,7 +1050,7 @@ function luxTechView(m, e, l) {
   }
   const sections = [{ type: "grid", cards: left }];
   if (right.length) sections.push({ type: "grid", cards: right });
-  return { title: T(l, "tech"), path: "teknik", type: "sections", max_columns: 2, sections };
+  return { title: T(l, "tech"), path: "technology", type: "sections", max_columns: 2, sections };
 }
 
 function luxDiagnosticsView(m, e, l, fuse) {
@@ -1118,7 +1118,7 @@ function luxDiagnosticsView(m, e, l, fuse) {
   }
   // Last on the view, small: who stands behind the integration and what support to expect.
   right.push(full({ type: "markdown", text_only: true, content: `<font color="gray">${T(l, "disclaimer")}</font>` }));
-  return { title: T(l, "diagnostics"), path: "diagnostik", type: "sections", max_columns: 2,
+  return { title: T(l, "diagnostics"), path: "diagnostics", type: "sections", max_columns: 2,
     sections: [{ type: "grid", cards: left }, { type: "grid", cards: right }] };
 }
 
@@ -1185,7 +1185,7 @@ function techView(m, e, l, lux) {
   }
   const sections = [{ type: "grid", cards: left }];
   if (right.length) sections.push({ type: "grid", cards: right });
-  return { title: T(l, "tech"), path: "teknik", type: "sections", max_columns: 2, sections };
+  return { title: T(l, "tech"), path: "technology", type: "sections", max_columns: 2, sections };
 }
 
 function diagnosticsView(m, e, l, hass, lux, fuse) {
@@ -1208,7 +1208,7 @@ function diagnosticsView(m, e, l, hass, lux, fuse) {
   const sections = [{ type: "grid", cards: left }, { type: "grid", cards: right },
     { type: "grid", cards: [heading(T(l, "device_info"), "mdi:information-outline"),
       list(["serial_number", "mac_address", "conf_fuse", "conf_channel", "conf_timezone", "ts"])] }];
-  return { title: T(l, "diagnostics"), path: "diagnostik", type: "sections", max_columns: 3, sections };
+  return { title: T(l, "diagnostics"), path: "diagnostics", type: "sections", max_columns: 3, sections };
 }
 
 async function defined(tag, ms) {
@@ -1265,7 +1265,7 @@ class CozifyHanDashboardStrategy extends HTMLElement {
     const views = [];
     meters.forEach((m, i) => {
       const own = build(m), prefix = slug(m.title, i);
-      const links = own.slice(1).map((v) => ({ title: v.title, path: `${prefix}-${v.path}`, icon: v.path === "apparater" ? "mdi:home-lightning-bolt" : v.path === "teknik" ? "mdi:chip" : "mdi:stethoscope" }));
+      const links = own.slice(1).map((v) => ({ title: v.title, path: `${prefix}-${v.path}`, icon: v.path === "appliances" ? "mdi:home-lightning-bolt" : v.path === "technology" ? "mdi:chip" : "mdi:stethoscope" }));
       own.forEach((v, k) => {
         v.path = k === 0 ? prefix : `${prefix}-${v.path}`;
         if (k === 0) { v.title = m.title; v.icon = undefined; } else { v.subview = true; v.title = `${m.title}: ${v.title}`; v.back_path = `/${window.location.pathname.split("/")[1]}/${prefix}`; }

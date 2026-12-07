@@ -20,7 +20,7 @@ from .const import DEFAULT_PREFER_SSE, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
-# Oletusarvo
+# Default
 DEFAULT_INTERVAL = 5
 
 
@@ -99,7 +99,7 @@ def _models_from(have: list[str], user_input: dict) -> dict:
 
 
 class CozifyHanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Cozify HAN asennusvalikko."""
+    """Adding a Cozify HAN."""
     VERSION = 1
 
     def __init__(self) -> None:
@@ -109,11 +109,11 @@ class CozifyHanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry):
-        """Palauttaa asetusten hallinnan."""
+        """The options flow."""
         return CozifyOptionsFlowHandler(config_entry)
 
     async def async_step_user(self, user_input=None):
-        """Pyydetään käyttäjältä IP-osoite."""
+        """Ask the user for the IP address."""
         errors: dict[str, str] = {}
         if user_input is not None:
             host = user_input[CONF_HOST].strip()
@@ -209,10 +209,10 @@ class CozifyHanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
-    """Käsittelee integraation asetusten muuttamista."""
+    """Changing the integration's options."""
 
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
-        """Alustetaan asetusten hallinta."""
+        """Start the options flow."""
         super().__init__()
         self._price: dict = {}
 

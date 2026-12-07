@@ -257,7 +257,14 @@
         }
       },
       "cost_period": {
-        "name": "Kostnadsperiod"
+        "name": "Kostnadsperiod",
+        "state": {
+          "today": "Idag",
+          "24h": "24 h",
+          "7d": "7 d",
+          "month": "Månad",
+          "year": "År"
+        }
       }
     },
     "text": {

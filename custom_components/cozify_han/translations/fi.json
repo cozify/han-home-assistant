@@ -257,7 +257,14 @@
         }
       },
       "cost_period": {
-        "name": "Kustannusjakso"
+        "name": "Kustannusjakso",
+        "state": {
+          "today": "Tänään",
+          "24h": "24 h",
+          "7d": "7 pv",
+          "month": "Kuukausi",
+          "year": "Vuosi"
+        }
       }
     },
     "text": {
