@@ -287,7 +287,8 @@ function luxButton({ name, icon, rgb, tap_action, entity, nameJs, busyJs }) {
       grid: [{ "grid-template-areas": "\"i n\"" }, { "grid-template-columns": "28px 1fr" }, { "column-gap": "8px" }],
       icon: [{ width: "22px" }, { color: `rgb(${rgb})` }, { filter: `drop-shadow(0 0 5px rgba(${rgb},0.9))` },
         { animation: busyJs ? `[[[ return ${busy} ? 'rotating 1.2s linear infinite' : 'none'; ]]]` : "none" }],
-      name: [{ "justify-self": "start" }, { "font-size": "14px" }, { "font-weight": "600" }],
+      name: [{ "justify-self": "start" }, { "font-size": "14px" }, { "font-weight": "600" },
+        { "white-space": "normal" }, { "text-align": "left" }, { "line-height": "1.2" }],
     },
     extra_styles: `@keyframes chpuls { 0%,100% { box-shadow: 0 0 10px rgba(${rgb},0.35); } 50% { box-shadow: 0 0 26px rgba(${rgb},0.95); } }`,
   };
@@ -531,10 +532,11 @@ function overview(m, e, l, lux, apex, fuse, hass, advanced) {
   }
   const charts = [];
   if (apex && pr && e.pi_0) {
+    charts.push(heading(T(l, "price_power"), "mdi:chart-line"));
     charts.push(full({
       type: "custom:apexcharts-card", graph_span: "24h", span: { start: "day" },
       experimental: { color_threshold: true },
-      header: { show: true, title: T(l, "price_power"), show_states: false },
+      header: { show: false },
       now: { show: true, color: "#ffd54f", label: "" },
       apex_config: { legend: { show: true }, chart: { height: 230 } },
       yaxis: [{ id: "p", min: 0, decimals: 1, apex_config: { tickAmount: 4, title: { text: T(l, "kw_axis") } } },
@@ -548,17 +550,18 @@ function overview(m, e, l, lux, apex, fuse, hass, advanced) {
           color_threshold: [{ value: 0, color: "#66bb6a" }, { value: lo, color: "#ffa726" }, { value: hi, color: "#ef5350" }] },
       ] }));
   } else if (e.pi_0) {
-    charts.push(full({ type: "history-graph", title: T(l, "power_24h"), hours_to_show: 24,
+    charts.push(heading(T(l, "power_24h"), "mdi:chart-line"));
+    charts.push(full({ type: "history-graph", hours_to_show: 24,
       entities: [{ entity: e.pi_0, name: T(l, "power_now") }, ...(pr ? [{ entity: pr, name: T(l, "price_now") }] : [])] }));
   }
-  if (e.ic) charts.push(full({ type: "statistics-graph", title: T(l, "per_day"), hide_legend: true,
+  const days = e.ic ? [heading(T(l, "per_day"), "mdi:chart-bar"), full({ type: "statistics-graph", hide_legend: true,
     entities: [{ entity: e.ic, name: T(l, "per_day") }],
-    stat_types: ["change"], period: "day", days_to_show: 7, chart_type: "bar" }));
+    stat_types: ["change"], period: "day", days_to_show: 7, chart_type: "bar" })] : [];
   return { title: T(l, "overview"), path: "oversikt", type: "sections", max_columns: 2,
     sections: [
       ...(top.length ? [{ type: "grid", column_span: 2, cards: top }] : []),
-      ...(cards.length ? [{ type: "grid", cards }] : []),
-      ...(charts.length ? [{ type: "grid", cards: charts }] : [])] };
+      ...(charts.length ? [{ type: "grid", cards: charts }] : []),
+      ...(cards.length || days.length ? [{ type: "grid", cards: [...cards, ...days] }] : [])] };
 }
 
 // Names of recognised appliances are shown in the dashboard's language, whatever Home Assistant's own is.
@@ -896,7 +899,7 @@ function luxTechView(m, e, l) {
       out += line(GREY, '${T(l, "last_message")}', when(at('${d}', 'last_stream_message')));
       const err = at('${d}', 'last_error'); if (err) out += line(RED, '${T(l, "last_error")}', err);
       return out;` }));
-    left.push({ type: "history-graph", title: T(l, "sse_or_polling"), hours_to_show: 24, entities: [{ entity: d, name: T(l, "source") }] });
+    left.push(heading(T(l, "sse_or_polling"), "mdi:swap-horizontal"), { type: "history-graph", hours_to_show: 24, entities: [{ entity: d, name: T(l, "source") }] });
   }
   const right = [];
   const s = e.nilm_status;
@@ -917,14 +920,18 @@ function luxTechView(m, e, l) {
     right.push(heading(T(l, "metered"), "mdi:power-plug-outline"));
     right.push(luxPanel({ entity: s, update: [s], rgbJs: "BLUE", htmlJs: `
       const M = at('${s}', 'metered') || [];
-      const used = M.filter((d) => !d.mirror && (d.subtracted || d.observations > 0));
+      const all = M.filter((d) => !d.mirror && (d.subtracted || d.observations > 0));
+      const used = [];
+      for (const d of all) { const o = used.find((x) => x.name === d.name);
+        if (!o) used.push({ ...d }); else { o.watts = Math.max(o.watts, d.watts); o.observations = Math.max(o.observations, d.observations);
+          if (d.subtracted && !o.subtracted) { o.subtracted = true; o.shares = d.shares; } } }
       let out = '';
       for (const d of used) {
         const sh = d.shares ? muted(' · L1/L2/L3 ' + d.shares.join('/') + ' %') : '';
         out += line(d.subtracted ? GREEN : AMBER, d.name + '<br>' + (d.subtracted ? muted('${T(l, "subtracting")}') + sh : muted('${T(l, "learning_n")} ' + Math.min(d.observations, 6) + '/6')), d.watts + ' W');
       }
       if (!used.length) out += muted('${T(l, "no_metered")}');
-      const rest = M.length - used.length;
+      const rest = M.length - all.length;
       if (rest > 0) out += '<div style="padding-top:6px">' + muted('${T(l, "followed_more")}'.replace('{0}', rest)) + '</div>';
       return out;` }));
   }
@@ -946,9 +953,10 @@ function luxDiagnosticsView(m, e, l, fuse) {
     ['u_0', 'u_1', 'u_2'].forEach((k, i) => { const v = num(st(E[k])); if (v !== null && (v < 207 || v > 253)) out.push('${T(l, "voltage_out")}'.replace('{0}', 'L' + (i + 1)).replace('{1}', v.toFixed(0))); });
     ['max_i_0', 'max_i_1', 'max_i_2'].forEach((k, i) => { const v = num(st(E[k])); if (v !== null && v >= ${fuse} * 0.9) out.push('${T(l, "near_fuse")}'.replace('{0}', 'L' + (i + 1)).replace('{1}', v.toFixed(1).replace('.', '${comma}')).replace('{2}', ${fuse})); });`;
   const left = [heading(T(l, "needs_attention"), "mdi:alert-circle-outline"),
-    luxPanel({ entity: watch[0], update: watch, rgbJs: `(() => { ${issues} return out.length ? RED : GREEN; })()`, htmlJs: `${issues}
+    luxPanel({ entity: watch[0], update: watch, rgbJs: `(() => { ${issues} return out.length ? RED : ((at(E.nilm_status, 'unreliable') || []).length ? AMBER : GREEN); })()`, htmlJs: `${issues}
       const lost = (at(E.nilm_status, 'unreliable') || []).length;
-      return (out.length ? out.map((t) => line(RED, t, '')).join('') : line(GREEN, '${T(l, "all_ok")}', '')) +
+      if (!out.length && !lost) return line(GREEN, '${T(l, "all_ok")}', '');
+      return out.map((t) => line(RED, t, '')).join('') +
         (lost ? line(AMBER, '${T(l, "misplaced")}'.replace('{0}', lost), '') : '');` })];
   const conn = ["conf_online", "conf_v", "ip_address", "conf_wifi_ssid"].filter((k) => e[k]);
   if (conn.length) {
@@ -958,7 +966,7 @@ function luxDiagnosticsView(m, e, l, fuse) {
       return C.map(([k, id, label]) => { const v = st(id); const ok = k !== 'conf_online' || ['online', 'on', 'true', 'connected'].includes(String(v).toLowerCase());
         return line(ok ? (k === 'conf_online' ? GREEN : GREY) : RED, label, v ?? '–'); }).join('');` }));
   }
-  if (e.conf_online) left.push({ type: "history-graph", title: T(l, "cloud_7d"), hours_to_show: 168,
+  if (e.conf_online) left.push(heading(T(l, "cloud_7d"), "mdi:cloud-check-outline"), { type: "history-graph", hours_to_show: 168,
     entities: [{ entity: e.conf_online, name: T(l, "n_conf_online") }] });
   const ph = ids(["u_0", "u_1", "u_2", "i_0", "i_1", "i_2", "max_i_0", "max_i_1", "max_i_2"]);
   const right = [heading(T(l, "phases_w"), "mdi:sine-wave"),
@@ -1030,7 +1038,7 @@ function techView(m, e, l, lux) {
       `| ${T(l, "reconnects")} | {{ state_attr(s, 'reconnects') if state_attr(s, 'reconnects') is not none else '–' }} |\n` +
       `| ${T(l, "last_message")} | {{ (last | as_datetime | as_local).strftime('%H:%M:%S') if last else '–' }} |\n` +
       `| ${T(l, "last_error")} | {{ state_attr(s, 'last_error') or '–' }} |` });
-    if (d) left.push({ type: "history-graph", title: T(l, "sse_or_polling"), hours_to_show: 24, entities: [{ entity: d, name: T(l, "source") }] });
+    if (d) left.push(heading(T(l, "sse_or_polling"), "mdi:swap-horizontal"), { type: "history-graph", hours_to_show: 24, entities: [{ entity: d, name: T(l, "source") }] });
   }
 
   const right = [];
@@ -1068,7 +1076,7 @@ function diagnosticsView(m, e, l, hass, lux, fuse) {
   const list = (keys) => ({ type: "entities", show_header_toggle: false, state_color: true, entities: rows(keys) });
   const left = [heading(T(l, "connection"), "mdi:lan-connect"),
     list(["conf_online", "conf_v", "ip_address", "conf_wifi_ssid"])];
-  if (e.conf_online) left.push({ type: "history-graph", title: T(l, "cloud_7d"), hours_to_show: 168,
+  if (e.conf_online) left.push(heading(T(l, "cloud_7d"), "mdi:cloud-check-outline"), { type: "history-graph", hours_to_show: 168,
     entities: [{ entity: e.conf_online, name: T(l, "n_conf_online") }] });
   const dc = l === "en" ? "." : ",";
   const v = (k) => e[k] ? `{{ (states('${e[k]}') | float(0) | round(1) | string) | replace('.', '${dc}') }}` : "–";
