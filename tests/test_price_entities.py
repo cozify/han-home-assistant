@@ -258,3 +258,42 @@ async def test_cost_period_and_the_five_periods_exist_without_appliance_learning
     week = hass.states.get(reg.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_cost_7d"))
     assert week.attributes["partial"] is True and "hours" in week.attributes
     assert reg.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_cost_24h").endswith("electricity_cost_24h")
+
+
+def test_the_last_days_are_filled_from_recorded_history():
+    """1.23.2: 24 h and 7 d showed 0.00 after the update; the recorder already knew those hours."""
+    from datetime import datetime, timedelta, timezone
+    from custom_components.cozify_han.pricing import RollingMeter
+    roll = RollingMeter()
+    now = datetime(2026, 12, 7, 7, 30, tzinfo=timezone.utc)
+    roll.update(now - timedelta(minutes=20), 500.0, 10.0)        # we began counting 20 minutes ago
+    roll.update(now, 501.0, 10.0)
+    hour0 = (now - timedelta(days=7, hours=1)).replace(minute=0)
+    rows = [((hour0 + timedelta(hours=h)).timestamp(), 2.0, 5.0) for h in range(0, 170)]
+    rows.append((hour0.timestamp() + 3600 * 3, 999.0, 5.0))     # an hour already filled is not replaced
+    added = roll.seed(rows)
+    assert 160 <= added <= 169                                   # not the hour we counted ourselves
+    kwh, cost, partial = roll.window(now, 24)
+    assert 45.0 <= kwh <= 49.5 and partial is False
+    week_kwh, week_cost, week_partial = roll.window(now, 168)
+    assert 330.0 <= week_kwh <= 338.0 and abs(week_cost - ((week_kwh - 1.0) * 0.05 + 0.10)) < 0.2 and week_partial is False
+    assert roll.seed(rows) == 0                                  # asking again adds nothing
+
+
+def test_the_year_is_at_least_this_month():
+    from datetime import datetime, timezone
+    from custom_components.cozify_han.price_entities import PriceRuntime
+    from custom_components.cozify_han.pricing import Pricing
+
+    class Coord:
+        data = {"realtime": {"ic": 1000.0}}
+    rt = PriceRuntime(Coord(), Pricing.from_options({}))
+    rt.month.restore("2026-12", 1.77, 72.0, 1000.0)              # counted since before the update
+    rt.total = lambda: 10.0
+    import custom_components.cozify_han.price_entities as pe
+    real, pe.dt_util.now = pe.dt_util.now, lambda: datetime(2026, 12, 7, 7, 0, tzinfo=timezone.utc)
+    try:
+        rt.update()
+    finally:
+        pe.dt_util.now = real
+    assert rt.year.energy == 72.0 and rt.year.cost == 1.77 and rt.year.since == "2026-12-01"

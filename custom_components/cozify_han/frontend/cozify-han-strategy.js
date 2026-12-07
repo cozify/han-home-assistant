@@ -521,7 +521,8 @@ function costTab(m, e, l, lux, apex, hass) {
     collecting: T(l, "cost_collecting"), history: T(l, "cost_history"), comma: comma_of(l),
   };
   const pr = e.price_total || e.price_current;
-  const bars = (period, days, text) => e.cost_today ? [{ type: "statistics-graph", title: text, hide_legend: true,
+  const bars = (period, days, text) => e.cost_today ? [{ type: "heading", heading: text, heading_style: "subtitle" },
+    { type: "statistics-graph", hide_legend: true,
     entities: [{ entity: e.cost_today, name: T(l, "cost_tab") }], stat_types: ["change"], period, days_to_show: days,
     chart_type: "bar", grid_options: { columns: "full", rows: "auto" } }] : [];
   const history = [...bars("day", 14, T(l, "cost_per_day")), ...bars("week", 84, T(l, "cost_per_week")),
@@ -531,7 +532,7 @@ function costTab(m, e, l, lux, apex, hass) {
     // Built-in cards in the same order: heading, picker, the total, now, a graph that follows the picker, history.
     const when = (p, card) => ({ type: "conditional", conditions: [{ condition: "state", entity: sel, state: p }], card });
     const days = { "Idag": 1, "24 h": 1, "7 d": 7, "Månad": 31, "År": 365 };
-    return { title, path: "kostnad", icon: "mdi:cash-multiple", type: "sections", max_columns: 2, sections: [
+    return { title, path: "kostnad", type: "sections", max_columns: 2, sections: [
       { type: "grid", cards: [
         { type: "heading", heading: title, heading_style: "title", icon: "mdi:cash-multiple" },
         full({ type: "tile", entity: sel, name: T(l, "cost_period"), features: [{ type: "select-options" }], features_position: "bottom" }),
@@ -551,19 +552,21 @@ function costTab(m, e, l, lux, apex, hass) {
   if (e.pi_0) charts.push({ kind: "live", title: pr ? T(l, "price_power_t") : T(l, "power_now"), chart: {
     apex_config: { chart: { height: 240 }, legend: { show: true } },
     series: [
-      { entity: e.pi_0, name: T(l, "power_now"), type: "area", color: "#ffa726", opacity: 0.25, stroke_width: 2, yaxis_id: "w", show: { legend_value: false } },
-      ...(pr ? [{ entity: pr, name: T(l, "price_now"), type: "line", curve: "stepline", color: "#42a5f5", stroke_width: 2, yaxis_id: "c", show: { legend_value: false } }] : [])],
+      { entity: e.pi_0, name: T(l, "power_now"), type: "area", color: "#ffa726", opacity: 0.25, stroke_width: 2, yaxis_id: "w", extend_to: false, show: { legend_value: false } },
+      ...(pr ? [{ entity: pr, name: T(l, "price_now"), type: "line", curve: "stepline", color: "#42a5f5", stroke_width: 2, yaxis_id: "c", extend_to: false, show: { legend_value: false } }] : [])],
     yaxis: [{ id: "w", min: 0, decimals: 0, apex_config: { tickAmount: 4, title: { text: "W" } } },
       ...(pr ? [{ id: "c", min: 0, decimals: 1, opposite: true, apex_config: { tickAmount: 4, title: { text: T(l, "price_axis") } } }] : [])] } });
   if (phases.length === 3) charts.push({ kind: "live", title: T(l, "power_per_phase"), chart: {
     stacked: true, apex_config: { chart: { height: 220 }, legend: { show: true } },
-    series: phases.map((id, i) => ({ entity: id, name: `L${i + 1}`, type: "area", color: PH[i], opacity: 0.35, stroke_width: 1.5, show: { legend_value: false } })),
+    series: phases.map((id, i) => ({ entity: id, name: `L${i + 1}`, type: "area", color: PH[i], opacity: 0.35, stroke_width: 1.5, extend_to: false, show: { legend_value: false } })),
     yaxis: [{ min: 0, decimals: 0, apex_config: { tickAmount: 4, title: { text: "W" } } }] } });
   const now = nowStats(m, e, l);
-  return costView({ title, path: "kostnad", periodEntity: sel, texts, chartsHeading: T(l, "cost_charts"),
+  const view = costView({ title, path: "kostnad", periodEntity: sel, texts, chartsHeading: T(l, "cost_charts"),
     hero: { title: T(l, "cost_total"), values, subs, unit: CURRENCY[unit] || unit || "€" },
     now: now.length ? [full({ type: "grid", columns: now.length, square: false, cards: now })] : [],
     charts, history });
+  delete view.icon;                     // the other tabs of this dashboard show their names
+  return view;
 }
 
 function overview(m, e, l, lux, apex, fuse, hass, advanced) {

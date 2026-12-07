@@ -15,7 +15,11 @@ from homeassistant.core import callback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
+import logging
+
 from .const import DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
 from .pricing import FLAT, TARIFF_STATES, CostMeter, Pricing, RollingMeter, cheap_now, cheapest_period, price_at
 from .sensor import MINOR_UNITS, CozifyBaseEntity
 
@@ -94,6 +98,10 @@ class PriceRuntime:
         self.day.update(now, meter, price)
         self.month.update(now, meter, price)
         self.year.update(now, meter, price)
+        # The year is at least this month: a year sum that began today takes over what the month has.
+        if self.year.key and self.month.key and self.month.key.startswith(self.year.key) and self.year.energy < self.month.energy:
+            self.year.energy, self.year.cost = self.month.energy, self.month.cost
+            self.year.since = self.month.since or self.month.start(now).date().isoformat()
         self.rolling.update(now, meter, price)
 
 
@@ -311,6 +319,35 @@ class RollingSensor(_PriceEntity, RestoreEntity, SensorEntity):
             a = last.attributes
             self._price.rolling.restore(a.get("hours"), a.get("meter_kwh"), a.get("began"))
             self._price.update()
+        self.hass.async_create_task(self._async_seed())
+
+    async def _async_seed(self) -> None:
+        """Fill the hours before we began from the recorder: energy per hour times the price of that hour."""
+        from functools import partial
+        from homeassistant.helpers import entity_registry as er
+        roll, now = self._price.rolling, dt_util.utcnow()
+        if "recorder" not in self.hass.config.components or (roll.began and roll.began <= now.timestamp() - 167 * 3600):
+            return
+        reg = er.async_get(self.hass)
+        energy = reg.async_get_entity_id("sensor", DOMAIN, f"{self._entry.entry_id}_ic")
+        price = reg.async_get_entity_id("sensor", DOMAIN, f"{self._entry.entry_id}_price_total")
+        if not energy or not price:
+            return
+        try:
+            from datetime import timedelta
+            from homeassistant.components.recorder import get_instance
+            from homeassistant.components.recorder.statistics import statistics_during_period
+            since = now - timedelta(days=7, hours=1)
+            got = await get_instance(self.hass).async_add_executor_job(partial(
+                statistics_during_period, self.hass, since, None, {energy, price}, "hour", None, {"change", "mean"}))
+        except Exception as err:  # noqa: BLE001 - history is a bonus; the sums still count from now
+            _LOGGER.debug("No history for the last days: %s", err)
+            return
+        prices = {float(r["start"]): float(r["mean"]) for r in (got or {}).get(price, []) if r.get("mean") is not None}
+        rows = [(float(r["start"]), float(r["change"]), prices.get(float(r["start"])))
+                for r in (got or {}).get(energy, []) if r.get("change") is not None]
+        if roll.seed(rows):
+            self.async_write_ha_state()
 
     @property
     def native_unit_of_measurement(self) -> str:

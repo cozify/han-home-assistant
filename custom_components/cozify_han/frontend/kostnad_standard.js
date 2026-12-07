@@ -127,7 +127,8 @@ export function heroCard({ periodEntity, title, values, unit = "€", subs = nul
     name: `[[[ const t=${t}; return '${title} · '+t[entity.state]; ]]]`,
     label: `[[[ const e=${v}[entity.state]; const x=parseFloat((states[e]||{}).state); return isNaN(x)?'–':x.toFixed(2).replace('.','${comma}')+' ${unit}'; ]]]`,
     custom_fields: {
-      sub: `[[[ const e=${s}[entity.state]; if(!e) return ''; const x=parseFloat((states[e]||{}).state); return isNaN(x)?'${collecting}':x.toFixed(1).replace('.','${comma}')+' ${subUnit}'; ]]]`,
+      // Sensorn kan ha attributet partial: true (fönstret är inte fyllt än); då sägs det på underraden.
+      sub: `[[[ const e=${s}[entity.state]; const c=${v}[entity.state]; const part=((states[c]||{}).attributes||{}).partial||((states[e]||{}).attributes||{}).partial; if(!e) return part?'${collecting}':''; const x=parseFloat((states[e]||{}).state); return isNaN(x)?'${collecting}':x.toFixed(1).replace('.','${comma}')+' ${subUnit}'+(part?' · ${collecting}':''); ]]]`,
     },
     styles: {
       grid: [
