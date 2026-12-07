@@ -163,7 +163,8 @@ async def test_a_small_appliance_has_its_week_even_when_the_table_shows_ten(hass
     day = dt_util.now().date().isoformat()
     rt.store.add_usage([(day, f"Big {i}", 5.0 + i, None) for i in range(11)] + [(day, "Fridge", 0.6, 0.05)])
     got = rt.periods()
-    assert len(got["week"]["appliances"]) == 10 and "Fridge" not in [r["name"] for r in got["week"]["appliances"]]
+    # 1.21.5: the table shows what the home has now; a name that is gone is not a row (it would count twice)
+    assert got["week"]["appliances"] == []
     assert rt.period_rows["week"]["Fridge"]["kwh"] == 0.6 and rt.period_rows["month"]["Fridge"]["cost"] == 0.05
 
 

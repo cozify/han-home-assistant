@@ -671,10 +671,14 @@ class NilmRuntime:
         unit = str(state.attributes.get("unit_of_measurement") or "kWh").lower()
         return value / 1000.0 if unit == "wh" else value * 1000.0 if unit == "mwh" else value
 
+    def _thermal_today(self, name: str) -> bool:
+        """Read today? Between midnight and the next reading the figures are still yesterday's."""
+        return self.thermal[name].get("day") == dt_util.start_of_local_day().timestamp()
+
     def energy_kwh(self, name: str) -> float:
         """Energy today: the device's own counter, else its power added up, else its cycles."""
         if name in self.thermal:
-            return round(self.thermal[name]["kwh"], 3)
+            return round(self.thermal[name]["kwh"], 3) if self._thermal_today(name) else 0.0
         kwh = self.energy_today.get(name, 0.0)
         m = self.metered_appliances().get(name)
         if m is None:
@@ -688,7 +692,7 @@ class NilmRuntime:
 
     def cost_of(self, name: str) -> float | None:
         if name in self.thermal:
-            return self.thermal[name]["cost"]
+            return self.thermal[name]["cost"] if self._thermal_today(name) else None
         cost = self.cost_today.get(name)
         m = self.metered_appliances().get(name)
         if m is not None and m.cost > (cost or 0.0):
@@ -779,11 +783,15 @@ class NilmRuntime:
             got = self.store.usage_since(since.isoformat())
             total = got.pop("__total__", (0.0, None))[0]
             base = got.pop("__base__", (0.0, None))[0]
-            rows = sorted(({"name": n, "kwh": round(k, 1), "cost": round(c, 2) if c else None}
-                           for n, (k, c) in got.items() if k >= 0.05), key=lambda r: -r["kwh"])
+            # Only what the home has now: a device that was renamed or left keeps its old days in
+            # the store, and showing both names would count it twice.
+            have = set(self.appliances())
+            every = sorted(({"name": n, "kwh": round(k, 1), "cost": round(c, 2) if c else None}
+                            for n, (k, c) in got.items() if k >= 0.05), key=lambda r: -r["kwh"])
+            rows = [r for r in every if r["name"] in have]
             known = sum(r["kwh"] for r in rows)
-            out[key] = {"total_kwh": round(max(total, known), 1), "base_kwh": round(base, 1), "appliances": rows[:10]}
-            self.period_rows[key] = {r["name"]: r for r in rows}     # every appliance, for its own details
+            out[key] = {"total_kwh": round(max(total, known), 1), "base_kwh": round(base, 1), "appliances": rows[:20]}
+            self.period_rows[key] = {r["name"]: r for r in every}     # every appliance, for its own details
         return out
 
     def save_daily(self) -> None:
@@ -1245,7 +1253,7 @@ class NilmRuntime:
             found[name] = {"entity": eid, "power_w": round(watts), "kwh": kwh, "cost": round(cost, 3) if cost else None,
                            "pattern": series_mod.usage_pattern(runs, self._hour_of, [watts] * len(runs)),
                            "running": bool(runs) and runs[-1][1] >= last and now - last < 900,
-                           "runs_today": sum(1 for s, e in runs if e > midnight)}
+                           "runs_today": sum(1 for s, e in runs if e > midnight), "day": midnight}
         self.thermal_note = "; ".join(notes)
         changed = set(found) != set(self.thermal)
         self.thermal = found
