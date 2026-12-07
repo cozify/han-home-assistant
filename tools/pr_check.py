@@ -1,9 +1,10 @@
 """Sanity checks for a pull request: things that must never reach this public repository.
 
-Usage: python3 tools/pr_check.py [--base REF]
+Usage: python3 tools/pr_check.py [--base REF] [--base-ref BRANCH]
 
 Without --base it checks the files in the tree. With --base (the pull request's base commit) it also
-checks the commits since then and that the manifest version did not go backwards.
+checks the commits since then and that the manifest version did not go backwards. With --base-ref (the
+branch the pull request targets) it checks that the pull request goes to main.
 """
 
 from __future__ import annotations
@@ -105,8 +106,11 @@ def check_since(base: str) -> list[str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base", help="the pull request's base commit")
+    parser.add_argument("--base-ref", help="the branch the pull request targets")
     args = parser.parse_args()
     problems = check_tree() + (check_since(args.base) if args.base else [])
+    if args.base_ref and args.base_ref != "main":
+        problems.append(f"the pull request targets {args.base_ref}: pull requests go to main (no stacked or release branches)")
     for problem in problems:
         print(f"::error::{problem}")
     print("pull request checks: " + (f"{len(problems)} problem(s)" if problems else "ok"))

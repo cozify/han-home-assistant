@@ -2,6 +2,8 @@ name: "Pull request checks"
 
 on:
   pull_request:
+    # edited: retargeting a pull request changes its base, which must be checked again
+    types: ["opened", "synchronize", "reopened", "edited"]
   push:
     branches: ["main"]
 
@@ -21,6 +23,14 @@ jobs:
           python-version: "3.14"
 
       - name: "No notes files, build output, secrets or tool names; translations complete; version not backwards"
+        # event values go through the environment, never into the script text (a branch name could hold shell code)
+        env:
+          BASE_SHA: "${{ github.event.pull_request.base.sha }}"
+          BASE_REF: "${{ github.event.pull_request.base.ref }}"
         run: |
           python -m pip install -q awesomeversion
-          python tools/pr_check.py ${{ github.event_name == 'pull_request' && format('--base {0}', github.event.pull_request.base.sha) || '' }}
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            python tools/pr_check.py --base "$BASE_SHA" --base-ref "$BASE_REF"
+          else
+            python tools/pr_check.py
+          fi

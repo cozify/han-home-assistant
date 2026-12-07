@@ -25,7 +25,10 @@ Contributors' guidelines are in `.github/CONTRIBUTING.md`.
 - **`main` is where development happens, and every release is made from it**, release candidates
   included, whenever the maintainers decide. There are no release or hotfix branches: a fix, also one
   to a released version, goes to `main` through a pull request and the next release carries it.
-  Maintainers' own branches in this repository are `feature/*`.
+  Maintainers' own branches in this repository are `feature/*`. This is enforced: the ruleset
+  "Protect branches" lets only `feature/*` and `dependabot/*` be created, `Sanity` fails a pull request
+  that does not target `main`, the "Release" workflow refuses a tag that is not on `main`, and releases
+  are immutable.
 - **Contributors do not change the version** in `manifest.json`; the release sets it. A development copy must never carry a version above the next release (a fork
   that reported 1.23.x outranked 1.1.0, and the Marketplace did not offer the update).
 - **Versions:** semantic versioning, `X.Y.Z` (Z fixes, Y features, X needs action from users),
@@ -175,6 +178,7 @@ tree) refuses:
 - files over 1 MiB;
 - translations whose keys differ from `strings.json`;
 - commit messages that name a tool or an assistant (`Co-Authored-By` of one, session links);
-- a manifest version older than the base branch's.
+- a manifest version older than the base branch's;
+- a pull request that does not target `main`.
 
 Private details from a real home cannot be detected reliably: check the diff for them yourself.

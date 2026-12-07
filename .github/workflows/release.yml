@@ -3,7 +3,7 @@ name: "Release"
 # Builds the ZIP the Marketplace installs (hacs.json: zip_release) and attaches it to a release.
 #
 # The way to release (AGENTS.md, Making a release): create the release as a DRAFT with its notes, then
-# push its tag to the release commit. This workflow then checks that the manifest version is the tag,
+# push its tag to a commit on main (a tag anywhere else is refused). This workflow then checks that the manifest version is the tag,
 # builds cozify_han.zip from the tagged commit, attaches it to the draft and publishes the draft (a
 # pre-release stays one). Published releases are immutable, so the ZIP has to be on the draft first.
 # If it fails, fix the cause and re-run the job, or run it by hand with the tag (Actions → Release).
@@ -50,7 +50,16 @@ jobs:
       - name: "Check out the tag"
         uses: "actions/checkout@v6"
         with:
+          fetch-depth: 0
           ref: "refs/tags/${{ github.event.release.tag_name || inputs.tag || github.ref_name }}"
+
+      - name: "The tag is on main"
+        run: |
+          git fetch -q origin main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::$TAG is not on main: releases, release candidates included, are made from main only"
+            exit 1
+          fi
 
       - name: "The manifest version is the tag"
         run: |
