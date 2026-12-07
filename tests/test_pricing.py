@@ -162,3 +162,11 @@ def test_amounts_that_are_not_numbers_are_refused():
     assert parse_decimal("0,45") == 0.45 and parse_decimal(2) == 2.0
     for bad in ("nan", "inf", "-inf", "1e999", float("nan"), "abc"):
         assert parse_decimal(bad) is None, bad
+
+
+def test_price_is_not_held_across_a_missing_slot():
+    slots = _slots(at(2026, 12, 7, 0), [5, 6, 7, 8])
+    del slots[2]                                            # 02:00 has no price
+    assert price_at(slots, at(2026, 12, 7, 1, 30).timestamp() * 1000) == 6
+    assert price_at(slots, at(2026, 12, 7, 2, 30).timestamp() * 1000) is None
+    assert price_at(slots, at(2026, 12, 7, 3, 30).timestamp() * 1000) == 8
