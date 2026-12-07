@@ -245,11 +245,13 @@ class CostMeter:
             self.key, self.cost, self.energy = key, 0.0, 0.0
         if meter_kwh is None:
             return
-        if self.last_kwh is not None and price is not None:
+        if self.last_kwh is not None:
             step = meter_kwh - self.last_kwh
             if 0 < step <= self.MAX_STEP_KWH:
-                self.cost += step * price / 100.0
+                # the energy is counted whether or not a price is known; the cost only with one
                 self.energy += step
+                if price is not None:
+                    self.cost += step * price / 100.0
         # A reading below the last one is a glitch and is ignored; far below, it is a new meter.
         if self.last_kwh is None or meter_kwh >= self.last_kwh or self.last_kwh - meter_kwh > self.MAX_STEP_KWH:
             self.last_kwh = meter_kwh
@@ -284,13 +286,14 @@ class RollingMeter:
             self.began = ts
         if meter_kwh is None:
             return
-        if self.last_kwh is not None and price is not None:
+        if self.last_kwh is not None:
             step = meter_kwh - self.last_kwh
             if 0 < step <= self.MAX_STEP_KWH:
                 hour = int(ts // 3600) * 3600
                 got = self.hours.setdefault(hour, [0.0, 0.0])
-                got[0] += step
-                got[1] += step * price / 100.0
+                got[0] += step                                  # energy, with or without a price
+                if price is not None:
+                    got[1] += step * price / 100.0
                 for old in [h for h in self.hours if h < hour - self.KEEP_H * 3600]:
                     del self.hours[old]
         if self.last_kwh is None or meter_kwh >= self.last_kwh or self.last_kwh - meter_kwh > self.MAX_STEP_KWH:
