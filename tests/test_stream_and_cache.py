@@ -150,7 +150,9 @@ async def test_stream_is_retried_after_it_drops(hass, mock_han):
             calls["n"] += 1
             if calls["n"] in (2, 3):
                 raise OSError("Connect call failed")
-            body = _meter_message(1000 + calls["n"], 1735682400000).encode()
+            # the cached reading on connect, then a fresh one: a working stream
+            body = (_meter_message(1000 + calls["n"], 1735682400000)
+                    + _meter_message(1001 + calls["n"], 1735682410000)).encode()
             return FakeResp([line + b"\n" for line in body.split(b"\n")])
 
     class Coord:
@@ -173,7 +175,101 @@ async def test_stream_is_retried_after_it_drops(hass, mock_han):
     # worked -> drop (5 s) -> fail (10 s) -> fail (20 s) -> worked -> drop (back to 5 s)
     assert sleeps == [5, 10, 20, 5]
     assert hs.reconnects == 2
-    assert hs.messages == 2
+    assert hs.messages == 4
+
+
+def _flapping_stream(stream_mod, sleeps, stop_after):
+    """A HAN whose stream drops right after the cached reading it sends on every connect."""
+
+    class FakeResp:
+        status = 200
+
+        def __init__(self, lines):
+            self.content = self
+            self._lines = lines
+
+        def __aiter__(self):
+            return self._gen()
+
+        async def _gen(self):
+            for line in self._lines:
+                yield line
+            raise ConnectionResetError("closed")
+
+        def release(self):
+            pass
+
+    class FakeSession:
+        async def get(self, *a, **k):
+            body = _meter_message(1000, 1735682400000).encode()
+            return FakeResp([line + b"\n" for line in body.split(b"\n")])
+
+    class Coord:
+        data = {}
+
+        def async_set_updated_data(self, d):
+            self.data = d
+
+    async def extras(_):
+        return {}
+
+    hs = stream_mod.HanStream(FakeSession(), HOST, Coord(), extras)
+
+    async def fake_sleep(s):
+        sleeps.append(s)
+        if len(sleeps) >= stop_after:
+            hs.stop()
+
+    return hs, fake_sleep
+
+
+async def test_a_stream_that_drops_after_the_cached_reading_backs_off(hass):
+    """Only the cached reading, then a drop, every time: not a working stream, so no 5 s loop."""
+    from custom_components.cozify_han import stream as stream_mod
+
+    sleeps = []
+    hs, fake_sleep = _flapping_stream(stream_mod, sleeps, 5)
+    with patch.object(stream_mod.asyncio, "sleep", fake_sleep):
+        await hs.run()
+    assert sleeps == [10, 20, 40, 80, 160]
+    assert hs.reconnects == 0
+
+
+async def test_pushed_state_wins_and_a_stalled_refresh_does_not_hold_the_stream(hass):
+    from custom_components.cozify_han import stream as stream_mod
+
+    class Coord:
+        data = {"status": {"online": True, "fw": "1"}, "config": {"tariff": "fixed"}}
+
+        def async_set_updated_data(self, d):
+            self.data = d
+
+    async def stale_extras(_):
+        return {"status": {"online": True, "fw": "1"}, "config": {"tariff": "fixed"}, "prices": {}}
+
+    coord = Coord()
+    hs = stream_mod.HanStream(None, HOST, coord, stale_extras)
+    await hs._handle("HAN_STATE_MESSAGE", '{"type":"HAN_STATE_MESSAGE","online":false}')
+    assert coord.data["status"] == {"online": False, "fw": "1"}
+    await hs._handle("HAN_CONFIGURATION_MESSAGE", '{"type":"HAN_CONFIGURATION_MESSAGE","tariff":"spot"}')
+    assert coord.data["config"]["tariff"] == "spot"
+
+    async def stalled(_):
+        await asyncio.sleep(3600)
+
+    hs2 = stream_mod.HanStream(None, HOST, coord, stalled)
+    with patch.object(stream_mod, "EXTRAS_TIMEOUT_S", 0.01):
+        assert await hs2._handle("HAN_METER_MESSAGE", _meter_message(5, 1735682400000).split("data: ")[1].strip())
+    assert coord.data["realtime"]["pi"][0] == 5
+
+
+def test_an_event_that_never_ends_is_bounded():
+    from custom_components.cozify_han import stream as stream_mod
+
+    p = stream_mod.SseParser()
+    for _ in range(stream_mod.MAX_EVENT_LINES * 3):
+        assert p.feed("data: x") is None
+    assert len(p._data) <= stream_mod.MAX_EVENT_LINES
 
 
 def test_firmware_without_sse_is_rechecked_every_15_minutes():

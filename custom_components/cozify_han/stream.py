@@ -25,6 +25,11 @@ RETRY_MIN_S = 5
 RETRY_MAX_S = 300
 UNSUPPORTED_RETRY_S = 900
 READ_TIMEOUT_S = 30       # no data for this long (3 missed meter messages): reconnect
+EXTRAS_TIMEOUT_S = 10     # prices/status refresh per message; a stalled one must not hold the stream
+MAX_EVENT_LINES = 200     # an event that never ends is dropped instead of growing without bound
+# The HAN sends its last cached reading on every connect, so one meter message does not prove a
+# working stream: the backoff restarts only after a fresh one (the second on the connection).
+WORKING_AFTER_METERS = 2
 
 METER = "HAN_METER_MESSAGE"
 STATE = "HAN_STATE_MESSAGE"
@@ -53,6 +58,9 @@ class SseParser:
         if field == "event":
             self._event = value
         elif field == "data":
+            if len(self._data) >= MAX_EVENT_LINES:
+                self._event, self._data = None, []
+                return None
             self._data.append(value)
         return None
 
@@ -76,7 +84,8 @@ class HanStream:
         self.messages = 0
         self.last_error: str | None = None
         self.reconnects = 0              # times a working stream was lost (then retried)
-        self._session_data = False       # meter data arrived on the current connection
+        self._session_data = False       # fresh meter data arrived on the current connection
+        self._session_meters = 0         # meter messages on the current connection
         self._stop = False
 
     @property
@@ -94,6 +103,7 @@ class HanStream:
         delay = RETRY_MIN_S
         while not self._stop:
             self._session_data = False
+            self._session_meters = 0
             try:
                 await self._connect_once()
             except asyncio.CancelledError:
@@ -155,18 +165,27 @@ class HanStream:
             return False
         kind = message_type(event, payload)
         new = dict(self._coordinator.data or {})
+        pushed: dict[str, Any] = {}
         if kind == METER:
-            new["realtime"] = payload
+            pushed["realtime"] = payload
         elif kind == STATE:
-            new["status"] = {**(new.get("status") or {}), **payload}
+            pushed["status"] = {**(new.get("status") or {}), **payload}
         elif kind == CONFIGURATION:
-            new["config"] = {**(new.get("config") or {}), **payload}
+            pushed["config"] = {**(new.get("config") or {}), **payload}
         else:
             return False
-        new.update(await self._extras(new))
+        new.update(pushed)
+        try:
+            async with asyncio.timeout(EXTRAS_TIMEOUT_S):
+                new.update(await self._extras(new))
+        except TimeoutError:
+            _LOGGER.debug("Prices/status refresh timed out; the stream message is used without it")
+        new.update(pushed)      # what the HAN just pushed wins over the cached status/config
         self.messages += 1
         if kind == METER:
             self.last_message = time.time()
-            self._session_data = True
+            self._session_meters += 1
+            if self._session_meters >= WORKING_AFTER_METERS:
+                self._session_data = True
         self._coordinator.async_set_updated_data(new)
         return kind == METER
