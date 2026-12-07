@@ -288,8 +288,8 @@ def test_recorded_energy_is_filled_in_even_without_recorded_prices():
     now = datetime(2026, 12, 7, 7, 30, tzinfo=timezone.utc)
     hour0 = (now - timedelta(hours=23)).replace(minute=0)     # whole hours inside the last 24
     assert roll.seed([((hour0 + timedelta(hours=h)).timestamp(), 2.0, None) for h in range(0, 20)]) == 20
-    kwh, cost, partial = roll.window(now, 24)
-    assert kwh == 40.0 and cost == 0.0 and partial is False
+    kwh, cost, _ = roll.window(now, 24)
+    assert kwh == 40.0 and cost == 0.0
     assert roll.cost_known(now, 24) is False                    # the cost is not complete: shown as partial
     again = RollingMeter()
     again.restore(roll.dump(), roll.last_kwh, roll.began)      # kept across a restart

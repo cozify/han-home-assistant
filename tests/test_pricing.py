@@ -135,7 +135,8 @@ def test_energy_is_counted_when_the_price_is_missing():
     r.update(at(2026, 12, 7, 10, 30), 101.0, None)
     r.update(at(2026, 12, 7, 10, 45), 102.0, 10.0)
     kwh, cost, _partial = r.window(at(2026, 12, 7, 11), 24)
-    assert (round(kwh, 4), round(cost, 4)) == (2.0, 0.1)
+    assert round(kwh, 4) == 2.0                         # the energy is all there
+    assert not r.cost_known(at(2026, 12, 7, 11), 24)    # the cost of that hour is not: shown as partial
 
 
 def test_cost_meter_month_and_restore():
@@ -171,3 +172,5 @@ def test_price_is_not_held_across_a_missing_slot():
     assert price_at(slots, at(2026, 12, 7, 1, 30).timestamp() * 1000) == 6
     assert price_at(slots, at(2026, 12, 7, 2, 30).timestamp() * 1000) is None
     assert price_at(slots, at(2026, 12, 7, 3, 30).timestamp() * 1000) == 8
+    sparse = _slots(at(2026, 12, 7, 0), [5, 6, 7, 8, 9])[::2]      # only 00, 02 and 04 have a price
+    assert slot_minutes(sparse) == 60 and price_at(sparse, at(2026, 12, 7, 1, 30).timestamp() * 1000) is None

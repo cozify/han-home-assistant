@@ -66,6 +66,12 @@ learn_from_history:
           multiple: true
           domain: sensor
           device_class: power
+    entry_id:
+      name: Integration entry
+      description: Optional. Refuse the call unless learning runs for this Cozify HAN entry (the dashboard sends it).
+      required: false
+      selector:
+        text:
 export_cycles:
   name: Export appliance events
   description: >-

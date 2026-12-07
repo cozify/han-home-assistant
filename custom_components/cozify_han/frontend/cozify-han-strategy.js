@@ -916,7 +916,7 @@ function appliancesView(m, e, l, lux, hass, sankey) {
   const sections = [];
   if (!m.learning) {
     sections.push({ type: "grid", cards: [heading(T(l, "learning_off"), "mdi:brain"),
-      { type: "markdown", content: T(l, m.learning_on ? "learning_elsewhere" : "learning_off_text") }] });
+      { type: "markdown", content: T(l, m.learning_elsewhere ? "learning_elsewhere" : "learning_off_text") }] });
   } else {
     const named = m.appliances.length
       ? grid2(m.appliances.map((id) => lux ? { ...luxAppliance(id, l), name: shortName(hass, id) } : {
@@ -963,7 +963,7 @@ function techButtons(m, e, l) {
     tap_action: { action: "url", url_path: `http://${m.host}/ui` } }));
   if (m.learning) buttons.push(luxButton({
     name: T(l, "learn_history"), icon: "mdi:history", rgb: "255,179,0", entity: s,
-    tap_action: { action: "perform-action", perform_action: `${DOMAIN}.learn_from_history`, data: { days: 7 },
+    tap_action: { action: "perform-action", perform_action: `${DOMAIN}.learn_from_history`, data: { days: 7, entry_id: m.entry_id },
       confirmation: { text: T(l, "learn_confirm") } },
     nameJs: s ? `(entity && entity.attributes.history_running) ? '${T(l, "learning_running")} ' + entity.attributes.history_running.days_done + '/' + entity.attributes.history_running.days + ' ${T(l, "days")}' : '${T(l, "learn_history")}'` : null,
     busyJs: s ? "entity && entity.attributes.history_running" : null }));
@@ -1133,7 +1133,7 @@ function techView(m, e, l, lux) {
       : { type: "button", name: T(l, "webui"), icon: "mdi:open-in-new", tap_action: url, show_state: false });
   }
   if (m.learning) {
-    const learn = { action: "perform-action", perform_action: `${DOMAIN}.learn_from_history`, data: { days: 7 },
+    const learn = { action: "perform-action", perform_action: `${DOMAIN}.learn_from_history`, data: { days: 7, entry_id: m.entry_id },
       confirmation: { text: T(l, "learn_confirm") } };
     buttons.push(lux ? luxButton({
       name: T(l, "learn_history"), icon: "mdi:history", rgb: "255,179,0", tap_action: learn, entity: s,

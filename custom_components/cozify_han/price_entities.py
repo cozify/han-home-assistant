@@ -9,6 +9,8 @@
 """
 from __future__ import annotations
 
+import re
+
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.core import callback
@@ -49,7 +51,9 @@ class PriceRuntime:
 
     @property
     def currency(self) -> str:
-        return self._han.get("currency") or "EUR"
+        cur = self._han.get("currency")
+        # it ends up in dashboard HTML and templates: only a plain code (EUR, SEK, NOK, DKK ...)
+        return cur if isinstance(cur, str) and re.fullmatch(r"[A-Z]{3}", cur) else "EUR"
 
     @property
     def minor_unit(self) -> str:

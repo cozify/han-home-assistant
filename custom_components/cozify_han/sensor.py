@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 from datetime import timedelta
 from time import monotonic
 from homeassistant.helpers.entity import EntityCategory
@@ -505,8 +506,8 @@ class CozifyPriceSensor(CozifyBaseEntity, SensorEntity):
     @property
     def native_unit_of_measurement(self):
         currency = self._prices.get("currency")
-        if not currency:
-            return DEFAULT_PRICE_UNIT
+        if not isinstance(currency, str) or not re.fullmatch(r"[A-Z]{3}", currency):
+            return DEFAULT_PRICE_UNIT       # only a plain code: the unit is shown in dashboard HTML
         return f"{MINOR_UNITS.get(currency, f'{currency}/100')}/kWh"
 
     @property
