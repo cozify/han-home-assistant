@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from custom_components.cozify_han.pricing import (
-    CostMeter, Pricing, cheap_now, cheapest_period, parse_day_month, price_at, slot_minutes)
+    CostMeter, Pricing, RollingMeter, cheap_now, cheapest_period, parse_day_month, price_at, slot_minutes)
 
 TZ = ZoneInfo("Europe/Helsinki")
 
@@ -121,6 +121,21 @@ def test_cost_meter_prices_each_kwh_when_it_is_used():
     assert (m.key, round(m.cost, 4)) == ("2026-12-08", 0.1)
     m.update(at(2026, 12, 8, 1), 5000.0, 10.0)         # a new meter: not consumption
     assert round(m.cost, 4) == 0.1
+
+
+def test_energy_is_counted_when_the_price_is_missing():
+    """A HAN without /prices, or a slot without a price, must not lose consumption."""
+    m = CostMeter("day")
+    m.update(at(2026, 12, 7, 10), 100.0, None)
+    m.update(at(2026, 12, 7, 11), 101.0, None)         # 1 kWh, no price
+    m.update(at(2026, 12, 7, 12), 102.0, 10.0)         # 1 kWh at 10 c
+    assert (m.energy, round(m.cost, 4)) == (2.0, 0.1)
+    r = RollingMeter()
+    r.update(at(2026, 12, 7, 10), 100.0, None)
+    r.update(at(2026, 12, 7, 10, 30), 101.0, None)
+    r.update(at(2026, 12, 7, 10, 45), 102.0, 10.0)
+    kwh, cost, _partial = r.window(at(2026, 12, 7, 11), 24)
+    assert (round(kwh, 4), round(cost, 4)) == (2.0, 0.1)
 
 
 def test_cost_meter_month_and_restore():
