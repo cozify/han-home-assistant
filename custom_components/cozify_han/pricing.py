@@ -152,8 +152,9 @@ class Pricing:
 def slot_minutes(slots: list[list]) -> int:
     """Length of a price slot (15 or 60 minutes), from the spacing of the starts."""
     gaps = sorted(b[0] - a[0] for a, b in zip(slots, slots[1:]) if b[0] > a[0])
-    # the lower median: a missing slot (a double gap) must not stretch the slot length
-    return max(1, round(gaps[(len(gaps) - 1) // 2] / 60000)) if gaps else 60
+    # the shortest gap, at most an hour (prices come in 15- or 60-minute slots): missing slots
+    # must not stretch the slot length
+    return min(60, max(1, round(gaps[0] / 60000))) if gaps else 60
 
 
 def price_at(slots: list[list], ms: float) -> float | None:
@@ -294,7 +295,9 @@ class RollingMeter:
                 hour = int(ts // 3600) * 3600
                 got = self.hours.setdefault(hour, [0.0, 0.0])
                 got[0] += step                                  # energy, with or without a price
-                if price is not None:
+                if price is None:
+                    got[1] = None                               # cost unknown for this hour: shown as partial
+                elif got[1] is not None:
                     got[1] += step * price / 100.0
                 for old in [h for h in self.hours if h < hour - self.KEEP_H * 3600]:
                     del self.hours[old]

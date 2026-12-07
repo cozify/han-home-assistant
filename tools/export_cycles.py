@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Export the cycles from the integration's local database to CSV for training.
 
-    python3 tools/export_cycles.py /config/.storage/cozify_han_appliances.db > cycles.csv
+    python3 tools/export_cycles.py /config/.storage/cozify_han_appliances_<entry id>.db > cycles.csv
 
     python3 tools/export_cycles.py --all appliances.db > all.csv
 

@@ -15,7 +15,13 @@ globalThis.customElements = {
 await import(file);
 const strategy = [...registry.entries()].find(([tag]) => tag.startsWith("ll-strategy-dashboard-"))[1];
 
-const entities = new Proxy({}, { get: (_, key) => (typeof key === "string" ? `sensor.han_${key}` : undefined) });
+// every entity key the views read (e.foo, e["foo"], E.foo), enumerable, as dashboard.meters() sends
+// them; keys built at run time (cost_${…}) still resolve through the proxy
+const source = (await import("node:fs")).readFileSync(file, "utf8");
+const keys = [...new Set([...source.matchAll(/\b[eE]\.([a-z][a-z0-9_]*)\b/g), ...source.matchAll(/\be\["([a-z][a-z0-9_]*)"\]/g)]
+  .map((m) => m[1]))];
+const entities = new Proxy(Object.fromEntries(keys.map((k) => [k, `sensor.han_${k}`])),
+  { get: (t, key) => (typeof key === "string" ? (t[key] ?? `sensor.han_${key}`) : undefined) });
 const state = (id) => ({ entity_id: id, state: "1", attributes: { unit_of_measurement: "W", friendly_name: id } });
 const states = new Proxy({}, { get: (_, id) => (typeof id === "string" ? state(id) : undefined), has: () => true });
 
@@ -33,10 +39,11 @@ function walk(value, where) {
   else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) walk(v, `${where}.${k}`);
 }
 
+if (keys.length < 30) failures.push(`only ${keys.length} entity keys found in the strategy`);
 for (const language of ["en", "fi", "sv"]) {
   for (const on of [true, false]) {
     // the shape of dashboard.meters()
-    const meter = { entry_id: "e1", title: "Koti", host: "10.0.0.2", loaded: true, learning: on, learning_on: on, test: false, report: on,
+    const meter = { entry_id: "e1", title: "Koti", host: "10.0.0.2", loaded: true, learning: on, learning_elsewhere: false, test: false, report: on,
       setup: on, sse: on, pricing: { configured: on, tariffs: on, low: 10, high: 20, cheap_hours: 3 },
       entities, appliances: on ? ["sensor.han_fridge"] : [], seed_names: on ? [{ sv: "Kylskåp", fi: "Jääkaappi", en: "Fridge" }] : [] };
     const hass = { language, locale: { language }, states, user: { is_admin: true },

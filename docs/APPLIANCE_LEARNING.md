@@ -70,7 +70,7 @@ The seed library (`nilm/library/seed.json`) is **generic starting points, not me
 The rules above work from day one. When enough confirmed examples exist, a small model can be trained on a computer and copied to Home Assistant:
 
 0. Without copying the database: the service `cozify_han.export_cycles` returns every stored event (with how it got its name), the household answers and the measured devices; `tools/fetch_cycles.py` writes them to a dated CSV over the REST API (`HA_URL` and `HA_TOKEN` from the environment). `tools/export_cycles.py --all <db>` writes the same columns from a copied database.
-1. Copy `.storage/cozify_han_appliances.db` from Home Assistant (Samba or SSH add-on).
+1. Copy `.storage/cozify_han_appliances_<entry id>.db` from Home Assistant (Samba or SSH add-on); each Cozify HAN has its own file.
 2. `python3 tools/export_cycles.py appliances.db > cycles.csv` (only events **you** named are exported, never the automatic guesses; no entity names).
 3. `pip install scikit-learn numpy`, then `python3 tools/train.py cycles.csv -o appliance_model.json` (prints a cross-validation report).
 4. Copy the file to the Home Assistant config folder as `cozify_han_appliance_model.json` and reload the integration.

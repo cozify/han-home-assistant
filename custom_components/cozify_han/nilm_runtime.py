@@ -119,6 +119,7 @@ SERVICE_LABEL = vol.Schema({
 SERVICE_IGNORE = vol.Schema({vol.Required("cycle_id"): vol.Coerce(int)})
 SERVICE_HISTORY = vol.Schema({
     vol.Optional("days", default=7): vol.All(vol.Coerce(int), vol.Range(min=1, max=30)),
+    vol.Optional("entry_id"): cv.string,
     vol.Optional("phase_entities"): vol.All(cv.entity_ids, vol.Length(min=3, max=3)),
 })
 
@@ -1828,7 +1829,8 @@ def _claim_legacy_db(legacy: str, own: str) -> None:
     """The shared database of the development builds becomes the first learning HAN's own."""
     if not os.path.exists(legacy) or os.path.exists(own):
         return
-    for suffix in ("", "-journal", "-wal", "-shm"):
+    # the database last: until it has moved, an interrupted move is simply done again
+    for suffix in ("-journal", "-wal", "-shm", ""):
         if os.path.exists(legacy + suffix):
             os.replace(legacy + suffix, own + suffix)
 
@@ -1911,7 +1913,11 @@ async def async_setup_nilm(hass: HomeAssistant, entry) -> NilmRuntime | None:
             ent.async_write_ha_state()
 
     async def _history(call: ServiceCall) -> ServiceResponse:
-        return await _runtime().async_learn_from_history(
+        cur = _runtime()
+        # a dashboard names its HAN: one generated before learning moved must not start it on another
+        if call.data.get("entry_id") not in (None, cur.entry.entry_id):
+            raise HomeAssistantError("Appliance learning runs for another Cozify HAN; reload the dashboard")
+        return await cur.async_learn_from_history(
             call.data["days"], call.data.get("phase_entities"))
 
     async def _export(call: ServiceCall) -> ServiceResponse:
