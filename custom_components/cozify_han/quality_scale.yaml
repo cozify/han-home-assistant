@@ -1,6 +1,6 @@
 # Home Assistant Integration Quality Scale, rule by rule (https://contributors.home-assistant.io/core/quality-scale/).
 # Custom integrations have no tier and hassfest does not read this file; tests/test_quality_scale.py does.
-# Target: one tier at a time. Bronze reached; Silver next, then Gold (see AGENTS.md).
+# Target: one tier at a time. Silver reached; Gold next (see AGENTS.md).
 rules:
   # Bronze
   action-setup: done
@@ -33,16 +33,16 @@ rules:
   # Silver
   action-exceptions: done
   config-entry-unloading: done
-  docs-configuration-parameters: todo
+  docs-configuration-parameters: done
   docs-installation-parameters: done
   entity-unavailable: done
   integration-owner: done
-  log-when-unavailable: todo
-  parallel-updates: todo
+  log-when-unavailable: done
+  parallel-updates: done
   reauthentication-flow:
     status: exempt
     comment: The device's local API needs no credentials.
-  test-coverage: todo
+  test-coverage: done
 
   # Gold
   devices: done

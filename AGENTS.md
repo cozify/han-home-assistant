@@ -34,11 +34,11 @@ Contributors' guidelines are in `.github/CONTRIBUTING.md`.
 ## Quality scale
 
 The target is the [Home Assistant integration quality scale](https://contributors.home-assistant.io/core/quality-scale/),
-one tier at a time: **Bronze now (reached), then Silver, then Gold**. Custom integrations get no tier
+one tier at a time: **Bronze and Silver reached, Gold next**. Custom integrations get no tier
 and the Marketplace shows none; the scale is our own bar. Every rule and its state is in
 `custom_components/cozify_han/quality_scale.yaml` (`done`, `todo`, or `exempt` with a reason).
 hassfest does not read the file for custom integrations, so `tests/test_quality_scale.py` checks that
-every rule is listed and that Bronze has no `todo` (extend the check to each tier as it is reached). A change that breaks a `done`
+every rule is listed and that Bronze and Silver have no `todo` (extend the check to each tier as it is reached). A change that breaks a `done`
 rule is a bug; a change that completes a rule updates the file in the same pull request.
 
 **Bronze** (20 rules) is what it takes to be a sound integration: set up from the UI with a config
@@ -49,22 +49,33 @@ and base entity (`coordinator.py`, `entity.py`); entities with a unique id and `
 polling at a sensible interval; brand images; README covering what it is, installing, removing and
 the actions. Here it is reached; conditions, triggers and dependencies are exempt (there are none).
 
-**To Silver** (reliable in daily use), four rules are left:
+**Silver** (reliable in daily use) is reached too, and these keep it:
 
-- `parallel-updates`: set `PARALLEL_UPDATES` in every platform module (`0` where entities only read
-  the coordinator, `1` where they write to the device).
-- `log-when-unavailable`: log once (info) when the HAN stops answering and once when it is back, not
-  on every failed poll.
-- `docs-configuration-parameters`: README describes every option of the options flow.
-- `test-coverage`: above 95 % for the integration's modules (`pytest --cov=custom_components.cozify_han`).
+- `parallel-updates`: every platform module sets `PARALLEL_UPDATES` (`0` for sensor and binary_sensor,
+  which only read the coordinator; `1` for select, button and text, which change the shared learning
+  state). A new platform sets it too; the quality-scale test checks the list.
+- `log-when-unavailable`: `coordinator.py` keeps the earlier readings for a minute of misses, then
+  raises `UpdateFailedUnreachable` (`UpdateFailed` before 2026.12). The coordinator logs the outage and
+  the recovery once each; a stream message that brings the HAN back logs once in `stream.py`. Never log
+  a failed poll above debug, and never log before raising.
+- `action-exceptions`: actions and entity actions raise `ServiceValidationError` for wrong input (no
+  event picked, an event id that does not exist) and `HomeAssistantError` when they cannot run.
+- `config-entry-unloading`: the platforms unload first; learning and the stream stop only after that.
+- `entity-unavailable`: every entity, Data Source included, follows the coordinator; an `available`
+  override keeps `super().available`.
+- `docs-installation-parameters` and `docs-configuration-parameters`: README lists every setup field and
+  every option with its default, under the labels of `translations/en.json`; a test fails when a label is
+  missing.
+- `test-coverage`: above 95 % in every module, not only in total (`pytest --cov=custom_components.cozify_han
+  --cov-report=term-missing`, on both test packages). A change brings its tests.
 
-Done already: action exceptions, unloading, entity availability, installation parameters, an owner;
-re-authentication is exempt (the local API needs no credentials).
+Re-authentication is exempt (the local API needs no credentials); `integration-owner` is `@cozify`.
 
 **Then Gold** (the best experience): `diagnostics` (redacted), `reconfiguration-flow` (change the
 host), `entity-translations`, `exception-translations` and `icon-translations` (names, errors and icons
-from `translations/`/`icons.json` instead of code), `entity-disabled-by-default` (rarely used
-entities off), README `docs-known-limitations` and `docs-troubleshooting`. Platinum adds
+from `translations/`/`icons.json` instead of code; the action errors of the learning already use
+translation keys, the errors "learning is not on" and those of `learn_from_history` are plain text yet), `entity-disabled-by-default`
+(rarely used entities off), README `docs-known-limitations` and `docs-troubleshooting`. Platinum adds
 `strict-typing`.
 
 ## Supported Home Assistant versions

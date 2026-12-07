@@ -104,7 +104,7 @@ the device. Appliance learning keeps its database in Home Assistant's configurat
 | **Monthly fee of the electricity contract** | 0 | Per month, in the HAN's currency. |
 | **Electricity tax (c/kWh)** | 0 | Added to every kWh. |
 | **Monthly fee of the transfer** | 0 | Per month, in the HAN's currency. |
-| Transfer tariff | Flat | *Flat* (one price), *Day and night* (two prices by the hours) or *Seasonal* (winter day, Monday to Saturday in the daytime hours, and other time). The next page asks only what the choice needs. |
+| Transfer tariff | Flat | **Flat: one price all the time**, **Day and night: two prices by the hours** or **Seasonal: winter day and other time** (winter day is Monday to Saturday in the daytime hours of the winter season). The next page asks only what the choice needs. |
 | **Transfer price** / **Day price** / **Winter day price (c/kWh)** | 0 | The transfer price, or the day or winter day price. |
 | **Night price** / **Other time price (c/kWh)** | 0 | The price for the rest of the time (day and night, seasonal). |
 | **Daytime starts (hour)** / **Daytime ends (hour)** | 7 / 22 | The daytime hours, local time (day and night, seasonal). |

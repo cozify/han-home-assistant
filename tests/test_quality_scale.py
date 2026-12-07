@@ -1,13 +1,17 @@
-"""quality_scale.yaml lists every rule of Home Assistant's quality scale, and every Bronze rule is met.
+"""quality_scale.yaml lists every rule of Home Assistant's quality scale, and every Bronze and Silver rule is met.
 
 hassfest checks this file only for integrations in Home Assistant itself, so this test does it here.
 """
+import importlib
+import json
+import re
 from pathlib import Path
 
 import yaml
 
 DOMAIN = "cozify_han"
-FILE = Path(__file__).resolve().parent.parent / "custom_components" / DOMAIN / "quality_scale.yaml"
+ROOT = Path(__file__).resolve().parent.parent
+FILE = ROOT / "custom_components" / DOMAIN / "quality_scale.yaml"
 
 BRONZE = {
     "action-setup", "appropriate-polling", "brands", "common-modules", "config-flow",
@@ -47,3 +51,34 @@ def test_every_rule_is_listed_with_a_known_status():
 def test_bronze_is_met():
     rules = yaml.safe_load(FILE.read_text(encoding="utf-8"))["rules"]
     assert [r for r in BRONZE if _status(rules[r]) == "todo"] == []
+
+
+def test_silver_is_met():
+    rules = yaml.safe_load(FILE.read_text(encoding="utf-8"))["rules"]
+    assert [r for r in SILVER if _status(rules[r]) == "todo"] == []
+
+
+def test_every_platform_sets_parallel_updates():
+    """parallel-updates: 0 where entities only read the coordinator, 1 where they act."""
+    from custom_components.cozify_han import LATER_PLATFORMS
+
+    expected = {"sensor": 0, "binary_sensor": 0, "select": 1, "button": 1, "text": 1}
+    assert set(expected) == {"sensor", *LATER_PLATFORMS}
+    for platform, value in expected.items():
+        module = importlib.import_module(f"custom_components.{DOMAIN}.{platform}")
+        assert getattr(module, "PARALLEL_UPDATES", None) == value, platform
+
+
+def test_the_readme_describes_every_option_and_setup_field():
+    """docs-configuration-parameters and docs-installation-parameters: every label of the options flow
+    and of setup, as the user sees it in English, is in the README."""
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    en = json.loads((ROOT / "custom_components" / DOMAIN / "translations" / "en.json").read_text(encoding="utf-8"))
+    # model_*: one "Brand and model" field per appliance ticked, described together in the README
+    labels = {label for flow in ("options", "config") for step in en[flow]["step"].values()
+              for key, label in (step.get("data") or {}).items() if not key.startswith("model_")}
+    labels |= set(en["options"]["step"]["tariff"]["menu_options"].values())
+    # a label like "Day price (c/kWh)" is listed with its siblings as "Day price" / ... "(c/kWh)"
+    missing = [label for label in sorted(labels)
+               if label not in readme and re.sub(r" \(.*\)$", "", label) not in readme]
+    assert missing == []
