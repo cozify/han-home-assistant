@@ -132,7 +132,8 @@ def _sensors(hass: HomeAssistant, entry) -> dict:
         if e.domain != "sensor" or not (e.unique_id or "").startswith(prefix):
             continue
         key = e.unique_id[len(prefix):]
-        if any(p in key for p in _PRIVATE) or key.startswith("nilm_"):
+        low = key.lower()                  # the meter's own keys mix cases: conf_ethIp
+        if any(p in low for p in _PRIVATE) or low.endswith("ip") or key.startswith("nilm_"):
             continue
         state = hass.states.get(e.entity_id)
         if state is None:
@@ -255,15 +256,20 @@ async def async_build(hass: HomeAssistant, entry, area: str, when: str, text: st
     subject = f"{PRODUCT_NAME} {SUBJECT_WORD}: {area_en} ({version})"
     head = (f"{integration.name} {version} · Home Assistant {base['ha']['version']} · {hass.config.language}\n"
             f"Problem: {area_en}\nWhen: {WHEN_EN.get(when, when)}\n\nWhat happened:\n{text.strip() or '-'}\n")
-    keep = ("\nThe block below is the data the integration collected. Please leave it as it is.\n\n")
+    keep = ("\nThe block below is the same data, complete and packed so that it fits in a mail. "
+            "Please leave it as it is.\n\n")
+    plain = ("\nThe same data, readable (everything the block above contains):\n\n")
     attach = ("\nThe data did not fit in this mail. Please attach the report file you downloaded "
               "from the same page (cozify-han-report-....txt).\n")
 
     full = await data(EVENTS_FILE)
-    file_text = head + keep + encode(full) + "\n"
-    body, fits = head + attach, False
+    told = "\n" + summary(full)
+    file_text = (head + told + keep + encode(full) + "\n" + plain
+                 + json.dumps(full, ensure_ascii=False, indent=1, default=str) + "\n")
+    body, fits = head + told + attach, False
     for limit in EVENTS_MAIL:
-        candidate = head + keep + encode(await data(limit)) + "\n"
+        part = await data(limit)
+        candidate = head + "\n" + summary(part) + keep + encode(part) + "\n"
         if len(mailto(subject, candidate)) <= MAILTO_MAX:
             body, fits = candidate, True
             break
@@ -277,6 +283,47 @@ async def async_build(hass: HomeAssistant, entry, area: str, when: str, text: st
     file_url = async_sign_path(hass, path, LINK_VALID) if _serve(hass) else ""
     return {"subject": subject, "body": body, "mailto": mailto(subject, body), "fits": fits,
             "file_url": file_url, "report": full}
+
+
+def summary(report: dict) -> str:
+    """The main things in the report as text anyone can read: the user before sending, support in the ticket."""
+    d = report.get("data") or {}
+    meter, learning = d.get("meter") or {}, d.get("learning") or {}
+    stream = meter.get("stream") or {}
+    lines = ["Summary of the data:"]
+
+    def add(label: str, *parts) -> None:
+        got = [str(p) for p in parts if p not in (None, "", [], {})]
+        if got:
+            lines.append(f"{label}: {', '.join(got)}")
+
+    add("Meter", meter.get("conf_v") and f"firmware {meter['conf_v']}", meter.get("conf_channel"),
+        meter.get("conf_fuse") and f"fuse {meter['conf_fuse']}", meter.get("conf_online") and f"cloud {meter['conf_online']}")
+    add("Readings", meter.get("data_source"), stream.get("stream_status"),
+        stream.get("reconnects") is not None and f"{stream.get('reconnects')} reconnects",
+        stream.get("last_error") and f"last error: {stream['last_error']}")
+    add("Now", meter.get("pi_0"), meter.get("price_total"), meter.get("cost_today") and f"cost today {meter['cost_today']}")
+    add("Meters set up", d.get("meters_configured"))
+    if learning:
+        today = learning.get("today") or {}
+        add("Today", today.get("total_kwh") is not None and f"{today.get('total_kwh')} kWh",
+            today.get("known_kwh") is not None and f"{today.get('known_kwh')} kWh identified",
+            today.get("base_w") is not None and f"always on {today.get('base_w')} W")
+        apps = learning.get("appliances") or []
+        add(f"Appliances ({len(apps)})", *(f"{a.get('name')} [{a.get('source')}]" for a in apps[:25]))
+        house = learning.get("household") or {}
+        add("Household", house.get("heating") and f"heating {house['heating']}", *(house.get("appliances") or []))
+        add("Models", *(f"{k}: {v}" for k, v in (house.get("models") or {}).items()))
+        add("Events", f"{len(learning.get('events') or [])} of {learning.get('events_total')} in the block",
+            *(f"{k} {v}" for k, v in (learning.get("cycles_by_source") or {}).items()))
+    else:
+        add("Appliance learning", "off")
+    add("Open issues", *(d.get("issues") or []))
+    log = d.get("log") or []
+    if log:
+        lines.append(f"Warnings and errors since start ({len(log)}), the latest:")
+        lines.extend("  " + line[:160] for line in log[-3:])
+    return "\n".join(lines) + "\n"
 
 
 def encode(report: dict) -> str:

@@ -159,3 +159,31 @@ async def test_rooms_and_other_devices_are_never_named(hass, mock_han, tmp_path)
     learning = made["report"]["data"]["learning"]
     assert any(h["name"].startswith("device ") for h in learning["hints"])
     assert "Diskmaskin" in whole                                  # the user's appliances are still named
+
+
+@on
+async def test_no_address_of_any_spelling_among_the_meter_values(hass, mock_han, tmp_path):
+    """1.22.3: the meter calls its wired address conf_ethIp; the first real report had it."""
+    entry, rt = await _learning_home(hass, mock_han, tmp_path)
+    made = await report.async_build(hass, entry, "connection", "day", "x", True)
+    keys = [k.lower() for k in made["report"]["data"]["meter"]]
+    assert keys and not [k for k in keys if k.endswith("ip") or "mac" in k or "ssid" in k or "serial" in k]
+
+
+@on
+async def test_the_mail_says_in_plain_text_what_is_in_the_block(hass, mock_han, tmp_path):
+    """1.22.3: the user sees what is sent, and support can read the ticket without a tool."""
+    entry, rt = await _learning_home(hass, mock_han, tmp_path)
+    made = await report.async_build(hass, entry, "appliances", "day", "Diskmaskinen kallas tvättmaskin", True)
+    body = parse_qs(urlparse(made["mailto"]).query)["body"][0]
+    top = body.split(report.BEGIN)[0]
+    assert "Summary of the data:" in top and "Diskmaskin [named]" in top and "Events: " in top
+    assert top.index("What happened:") < top.index("Summary of the data:")
+    assert made["fits"] and len(made["mailto"]) <= report.MAILTO_MAX
+    for secret in (*_private(), "Villa Hemlig", entry.entry_id):
+        assert secret not in top
+    hidden = await report.async_build(hass, entry, "appliances", "day", "x", False)
+    assert "Diskmaskin" not in hidden["body"] and "appliance 1 [named]" in hidden["body"]
+    file_text = hass.data[DOMAIN]["reports"][list(hass.data[DOMAIN]["reports"])[-1]][1]
+    assert "The same data, readable" in file_text and '"schema": 1' in file_text
+    assert report.decode(file_text)["product"] == "han"          # the tool still finds the block in the file

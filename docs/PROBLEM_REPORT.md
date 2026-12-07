@@ -28,7 +28,7 @@ The names of your appliances are included, because a fault such as "the dishwash
 
 ## For support and developers
 
-The data is a block at the end of the mail, between `-----BEGIN COZIFY HOMEASSISTANT REPORT-----` and `-----END COZIFY HOMEASSISTANT REPORT-----`. To read it:
+The mail has a summary in plain text (meter, readings, today, the appliances, the household answers, the latest warnings) that both the user and support can read. The complete data is a block at the end of the mail, between `-----BEGIN COZIFY HOMEASSISTANT REPORT-----` and `-----END COZIFY HOMEASSISTANT REPORT-----`. To read it:
 
 ```
 python tools/decode_report.py saved-mail.eml
