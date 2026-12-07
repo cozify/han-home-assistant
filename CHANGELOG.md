@@ -8,10 +8,13 @@ Entity names are in English again, as they were before 1.1.0. In 1.1.0 they foll
 
 **Do I need to do anything?** No. Update and restart Home Assistant: if you added the HAN before this version, the names are English again. To have them in Home Assistant's language instead, open **Configure → General** and choose *Entity names: Home Assistant's language*. A HAN added from this version on follows Home Assistant's language. Entity ids, history, automations and the dashboard stay as they are either way, and names you have given entities yourself are kept.
 
-### Technical details
+<details>
+<summary>Technical details</summary>
 
 - New option `entity_names` (`english` or `language`) under *Configure → General*.
 - The config entry moves to minor version 2; an entry made before it gets `entity_names: english` (an option already set is kept).
+
+</details>
 
 ## 1.1.0 – 2026-12-07
 
