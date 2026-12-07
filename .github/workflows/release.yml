@@ -1,0 +1,47 @@
+name: "Release"
+
+# Builds the ZIP the Marketplace installs (hacs.json: zip_release) and attaches it to the release.
+# Runs for pre-releases too. A release without the ZIP cannot be installed, so if this fails, fix it and
+# run it again by hand (Actions → Release → Run workflow, with the tag).
+
+on:
+  release:
+    types: ["published"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build the ZIP for"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: "ubuntu-latest"
+    name: "Release ZIP"
+    env:
+      TAG: "${{ github.event.release.tag_name || inputs.tag }}"
+      GH_TOKEN: "${{ github.token }}"
+    steps:
+      - name: "Check out the tag"
+        uses: "actions/checkout@v6"
+        with:
+          ref: "${{ github.event.release.tag_name || inputs.tag }}"
+
+      - name: "The manifest version is the tag"
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("custom_components/cozify_han/manifest.json"))["version"])')
+          if [ "$version" != "$TAG" ]; then
+            echo "::error::manifest.json says $version, the tag is $TAG"
+            exit 1
+          fi
+
+      - name: "Build cozify_han.zip"
+        run: |
+          cd custom_components/cozify_han
+          zip -r -X "$RUNNER_TEMP/cozify_han.zip" . -x "*__pycache__*" "*.pyc"
+          unzip -l "$RUNNER_TEMP/cozify_han.zip"
+
+      - name: "Attach it to the release"
+        run: gh release upload "$TAG" "$RUNNER_TEMP/cozify_han.zip" --clobber --repo "$GITHUB_REPOSITORY"

@@ -1,8 +1,25 @@
-[![Current release](https://img.shields.io/github/v/release/cozify/han-home-assistant?style=plastic&label=Current%20release&include_prereleases)](https://github.com/cozify/han-home-assistant)
-[![Stars](https://img.shields.io/github/stars/cozify/han-home-assistant?style=plastic)](https://github.com/cozify/han-home-assistant/stargazers)
-[![Last Commit](https://img.shields.io/github/last-commit/cozify/han-home-assistant?style=plastic)](https://github.com/cozify/han-home-assistant/commits/main)
-[![License](https://img.shields.io/github/license/cozify/han-home-assistant?style=plastic)](https://github.com/cozify/han-home-assistant/blob/main/LICENSE)
-<br />
+<!-- ha-marketplace:exclude-start -->
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="custom_components/cozify_han/brand/dark_logo@2x.png">
+    <img src="custom_components/cozify_han/brand/logo@2x.png" alt="Cozify" width="280">
+  </picture>
+</p>
+
+<p align="center">
+  <a href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=cozify&repository=han-home-assistant&category=integration"><img src="https://my.home-assistant.io/badges/marketplace_repository.svg" alt="Open your Home Assistant instance and open this repository in the Marketplace."></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/cozify/han-home-assistant/releases/latest"><img src="https://img.shields.io/github/v/release/cozify/han-home-assistant?label=release" alt="Latest release"></a>
+  <a href="https://github.com/cozify/han-home-assistant/releases"><img src="https://img.shields.io/github/v/release/cozify/han-home-assistant?include_prereleases&label=pre-release" alt="Latest pre-release"></a>
+  <a href="https://github.com/cozify/han-home-assistant/releases"><img src="https://img.shields.io/github/downloads/cozify/han-home-assistant/total?label=downloads" alt="Downloads, all releases"></a>
+  <a href="https://github.com/cozify/han-home-assistant/releases/latest"><img src="https://img.shields.io/github/downloads/cozify/han-home-assistant/latest/total?label=downloads%40latest" alt="Downloads, latest release"></a>
+  <a href="https://github.com/cozify/han-home-assistant/actions/workflows/validate.yml"><img src="https://github.com/cozify/han-home-assistant/actions/workflows/validate.yml/badge.svg" alt="Validate"></a>
+  <a href="https://github.com/cozify/han-home-assistant/actions/workflows/tests.yml"><img src="https://github.com/cozify/han-home-assistant/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/cozify/han-home-assistant/blob/main/LICENSE"><img src="https://img.shields.io/github/license/cozify/han-home-assistant" alt="License"></a>
+</p>
+<!-- ha-marketplace:exclude-end -->
 
 If you find this integration useful, we would be grateful if you could add a star ⭐. You can do it here: <https://github.com/cozify/han-home-assistant>
 
@@ -12,7 +29,7 @@ If you find this integration useful, we would be grateful if you could add a sta
 
 **Languages.** English is the default. With Home Assistant set to Swedish or Finnish, the setup and option pages, the repair notices, the entity names and the dashboard are in that language (the dashboard follows the language of the user who looks at it). Entity ids are the same in every language.
 
-Live readings over Server-Sent Events, automatic discovery, an electricity price sensor, a ready-made dashboard and experimental appliance learning. Existing sensors, names and history are unchanged. See [CHANGELOG.md](CHANGELOG.md).
+Live readings over Server-Sent Events, automatic discovery, an electricity price sensor, a ready-made dashboard and experimental appliance learning. Existing sensors, names and history are unchanged. See the [releases](https://github.com/cozify/han-home-assistant/releases).
 
 ## NOTE! - Change in version 1.0.14
 

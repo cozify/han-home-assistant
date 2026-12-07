@@ -25,8 +25,7 @@ Contributors' guidelines are in `.github/CONTRIBUTING.md`.
 - **`main` is where development happens** and what releases are made from. Maintainers' own branches
   in this repository are `feature/*` (a change), `release/X.Y.Z` (a release), `hotfix/**` (a fix to
   a released version).
-- **Contributors do not change the version** in `manifest.json` or the `CHANGELOG.md` heading; the
-  release sets them. A development copy must never carry a version above the next release (a fork
+- **Contributors do not change the version** in `manifest.json`; the release sets it. A development copy must never carry a version above the next release (a fork
   that reported 1.23.x outranked 1.1.0, and the Marketplace did not offer the update).
 - **Versions:** semantic versioning, `X.Y.Z` (Z fixes, Y features, X needs action from users),
   release candidates `X.Y.Z-rcN`, tags without `v`.
@@ -108,13 +107,18 @@ before merging it: the pull request no longer runs the old check, so it would wa
 ## Marketplace requirements
 
 - `hacs.json` in the root, `name` and `homeassistant` (the minimum version) set.
+- **The Marketplace installs a ZIP attached to the release** (`hacs.json`: `zip_release`, `filename`
+  `cozify_han.zip`), not the repository's files. The workflow "Release" builds it from
+  `custom_components/cozify_han/` when a release or pre-release is published, checks that the manifest
+  version is the tag, and attaches it. A release without the ZIP cannot be installed: if the workflow
+  fails, fix the cause and run it again by hand (Actions → Release → Run workflow, with the tag). The
+  ZIP's downloads are the download counts the README shows.
 - `manifest.json`: `domain`, `documentation`, `issue_tracker`, `codeowners`, `name`, `version`.
-  `version` must equal the release tag and the top `## X.Y.Z – date` heading of `CHANGELOG.md`
-  (`tests/test_version.py` checks this). Versions sort in AwesomeVersion order:
+  `version` must equal the release tag. Versions sort in AwesomeVersion order:
   `1.0.14 < 1.1.0-rc1 < 1.1.0`.
 - Brand images in `custom_components/cozify_han/brand/`.
 - **Users get the latest published GitHub release.** A tag alone is not shown. The release body is
-  what Home Assistant shows as the update notes; the changelog file is not read.
+  what Home Assistant shows as the update notes.
 - The Marketplace catalog refreshes about every 4 hours and Home Assistant reads it about every 6
   hours, so a release reaches users within about 10 hours. An update needs a restart.
 
@@ -122,16 +126,54 @@ before merging it: the pull request no longer runs the old check, so it would wa
 
 1. Make `release/X.Y.Z` from `main` and open a pull request from it to `main`. Fixes found while
    testing the release candidate go into this branch.
-2. Set the version in `manifest.json` and the `CHANGELOG.md` heading.
+2. Set the version in `manifest.json`.
 3. **Release candidate:** version `X.Y.Z-rcN`. Publish a GitHub **pre-release** with tag `X.Y.Z-rcN`
-   from the release branch and the body from `python3 tools/release_notes.py X.Y.Z-rcN`. Testers turn
+   from the release branch and the release notes as its body (below); check that the "Release"
+   workflow attached the ZIP. Testers turn
    on the repository's Pre-release switch in the Marketplace; nobody else is offered it. Test on a
    real Cozify HAN, upgrading from the previous release: entities, history, the Energy dashboard,
    the live stream.
 4. **Final, only after the release candidate has been tested on a real Cozify HAN and a maintainer
-   has said to release:** version `X.Y.Z` in `manifest.json` and the changelog, squash-merge the pull request,
-   then publish a regular GitHub release with tag `X.Y.Z` on `main` and the body from
-   `python3 tools/release_notes.py X.Y.Z`. Tags have no `v` prefix.
+   has said to release:** version `X.Y.Z` in `manifest.json`, squash-merge the pull request, then
+   publish a regular GitHub release with tag `X.Y.Z` on `main` and the release notes as its body. Tags
+   have no `v` prefix.
 5. Version tags cannot be changed or deleted except by organisation admins. Do not reuse a version.
 
 Before tagging, check the diff for private details and non-English code (see Rules).
+
+### Release notes
+
+**The GitHub release is the only changelog.** There is no `CHANGELOG.md` or other notes file: the
+Marketplace and Home Assistant show the release body, and nothing reads a file. Write the body in
+English, in this shape:
+
+```markdown
+One or two sentences: what changes for the user.
+
+**Do I need to do anything?** No. Update and restart Home Assistant. (Or exactly what to do.)
+
+<details>
+<summary>Technical details</summary>
+
+- One line per technical change.
+
+</details>
+```
+
+A final release's notes cover everything since the previous final release, not only the last
+release candidate.
+
+## Pull request checks
+
+The workflow "Pull request checks" (job `Sanity`, `tools/pr_check.py`, also run by the tests on the
+tree) refuses:
+
+- a `CHANGELOG`, `CHANGES`, `HISTORY`, `NEWS` or `RELEASE_NOTES` file;
+- build output, local state and secrets (`*.pyc`, `.coverage`, `tests/testing_config/.storage/`,
+  virtual environments, `.env`, keys);
+- files over 1 MiB;
+- translations whose keys differ from `strings.json`;
+- commit messages that name a tool or an assistant (`Co-Authored-By` of one, session links);
+- a manifest version older than the base branch's.
+
+Private details from a real home cannot be detected reliably: check the diff for them yourself.
