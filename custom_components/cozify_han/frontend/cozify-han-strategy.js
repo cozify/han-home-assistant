@@ -15,7 +15,8 @@
  * The entities are looked up with the websocket command cozify_han/dashboard,
  * so renaming them does not break the dashboard.
  */
-import { costView, PERIODS as COST_PERIODS, SPANS as COST_SPANS } from "./kostnad_standard.js";
+// Loaded with this file's own "?v=<version>", so that a browser never keeps an old copy of it.
+const { costView, PERIODS: COST_PERIODS } = await import(`./kostnad_standard.js${new URL(import.meta.url).search}`);
 
 const TYPE = "cozify-han";
 const DOMAIN = "cozify_han";
