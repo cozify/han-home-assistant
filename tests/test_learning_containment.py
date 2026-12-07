@@ -37,8 +37,8 @@ async def test_learning_runs_for_one_han_at_a_time(hass, mock_han, tmp_path):
     assert f"nilm_{first.entry_id}" in hass.data[DOMAIN]
     assert "nilm_second_entry" not in hass.data[DOMAIN]
     # the second HAN's dashboard offers no learning actions (they would reach the first HAN)
-    learning = {m["entry_id"]: m["learning"] for m in meters(hass)}
-    assert learning == {first.entry_id: True, "second_entry": False}
+    learning = {m["entry_id"]: (m["learning"], m["learning_on"]) for m in meters(hass)}
+    assert learning == {first.entry_id: (True, True), "second_entry": (False, True)}
     first_db = hass.data[DOMAIN][f"nilm_{first.entry_id}"].store.path
 
     # The owner does not change because the other HAN starts first (a restart, a reload)
