@@ -420,7 +420,7 @@ function luxPanel({ entity, update, htmlJs, rgbJs }) {
 // users and other integrations and must never become markup.
 const ESC_JS = `((s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';'))`;
 // Helpers available inside the panels' templates
-const PANEL_JS = `const h = ${ESC_JS};
+const PANEL_JS = `const escH = ${ESC_JS};
   const loc = (n) => ((window.__cozifyHanDevNames || {})[n] || n);
   const dot = (rgb) => '<span style="display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;' +
     'background:rgb(' + rgb + ');box-shadow:0 0 6px rgba(' + rgb + ',0.9);margin-top:6px"></span>';
@@ -1007,7 +1007,7 @@ function luxTechView(m, e, l) {
       out += line(GREY, '${T(l, "messages")}', at('${d}', 'stream_messages') ?? '–');
       out += line((at('${d}', 'reconnects') || 0) > 5 ? AMBER : GREY, '${T(l, "reconnects")}', at('${d}', 'reconnects') ?? 0);
       out += line(GREY, '${T(l, "last_message")}', when(at('${d}', 'last_stream_message')));
-      const err = at('${d}', 'last_error'); if (err) out += line(RED, '${T(l, "last_error")}', h(err));
+      const err = at('${d}', 'last_error'); if (err) out += line(RED, '${T(l, "last_error")}', escH(err));
       return out;` }));
     left.push(heading(T(l, "sse_or_polling"), "mdi:swap-horizontal"), { type: "history-graph", hours_to_show: 24, entities: [{ entity: d, name: T(l, "source") }] });
   }
@@ -1023,7 +1023,7 @@ function luxTechView(m, e, l) {
       if (c.masked) out += line(GREY, '${T(l, "masked")}', c.masked);
       out += line(GREY, '${T(l, "followed")}', st('${s}') + '<br>' + muted((f.power || 0) + ' ${T(l, "power_w")} · ' + (f.temperature || 0) + ' ${T(l, "temperature")} · ' + ((f.switch || 0) + (f.climate || 0)) + ' ${T(l, "switches")}'));
       const sub = at('${s}', 'subtracted_w') || 0; if (sub) out += line(BLUE, '${T(l, "subtracted")}', sub + ' W');
-      const named = at('${s}', 'named_appliances') || []; if (named.length) out += line(GREEN, '${T(l, "named")}', h(named.join(', ')));
+      const named = at('${s}', 'named_appliances') || []; if (named.length) out += line(GREEN, '${T(l, "named")}', escH(named.join(', ')));
       if (r) out += line(AMBER, '<b>${T(l, "history_running")}</b>', '${T(l, "day_of")}'.replace('{0}', r.days_done).replace('{1}', r.days) + '<br>' + muted(r.cycles_found + ' ${T(l, "cycles_so_far")}'));
       else if (h) out += line(GREY, '${T(l, "history_last")}', when(h.ran_at) + '<br>' + muted(h.cycles_found + ' ${T(l, "cycles")} · ' + h.unknown + ' ${T(l, "unknown_l")}'));
       return out;` }));
@@ -1038,7 +1038,7 @@ function luxTechView(m, e, l) {
       let out = '';
       for (const d of used) {
         const sh = d.shares ? muted(' · L1/L2/L3 ' + d.shares.join('/') + ' %') : '';
-        out += line(d.subtracted ? GREEN : AMBER, h(d.name) + '<br>' + (d.subtracted ? muted('${T(l, "subtracting")}') + sh : muted('${T(l, "learning_n")} ' + Math.min(d.observations, 6) + '/6')), d.watts + ' W');
+        out += line(d.subtracted ? GREEN : AMBER, escH(d.name) + '<br>' + (d.subtracted ? muted('${T(l, "subtracting")}') + sh : muted('${T(l, "learning_n")} ' + Math.min(d.observations, 6) + '/6')), d.watts + ' W');
       }
       if (!used.length) out += muted('${T(l, "no_metered")}');
       const rest = M.length - all.length;
@@ -1059,7 +1059,7 @@ function luxDiagnosticsView(m, e, l, fuse) {
     const E = ${JSON.stringify(E)}; const out = [];
     const ps = st(E.pi_0); if (!ps || ps === 'unavailable' || ps === 'unknown') out.push('${T(l, "meter_err")}');
     const cloud = st(E.conf_online); if (cloud && !['online', 'on', 'true', 'connected'].includes(String(cloud).toLowerCase())) out.push('${T(l, "cloud_offline")}');
-    if (E.data_source && at(E.data_source, 'stream_status') === 'error') out.push('${T(l, "stream_err")}'.replace('{0}', h(at(E.data_source, 'last_error') || '${T(l, "st_error")}')));
+    if (E.data_source && at(E.data_source, 'stream_status') === 'error') out.push('${T(l, "stream_err")}'.replace('{0}', escH(at(E.data_source, 'last_error') || '${T(l, "st_error")}')));
     ['u_0', 'u_1', 'u_2'].forEach((k, i) => { const v = num(st(E[k])); if (v !== null && (v < 207 || v > 253)) out.push('${T(l, "voltage_out")}'.replace('{0}', 'L' + (i + 1)).replace('{1}', v.toFixed(0))); });
     ['max_i_0', 'max_i_1', 'max_i_2'].forEach((k, i) => { const v = num(st(E[k])); if (v !== null && v >= ${fuse} * 0.9) out.push('${T(l, "near_fuse")}'.replace('{0}', 'L' + (i + 1)).replace('{1}', v.toFixed(1).replace('.', '${comma}')).replace('{2}', ${fuse})); });`;
   const left = [heading(T(l, "needs_attention"), "mdi:alert-circle-outline"),
@@ -1077,7 +1077,7 @@ function luxDiagnosticsView(m, e, l, fuse) {
     left.push(luxPanel({ entity: e[conn[0]], update: ids(conn), rgbJs: "BLUE", htmlJs: `
       const C = ${JSON.stringify(conn.map((k) => [k, e[k], T(l, "n_" + k)]))};
       return C.map(([k, id, label]) => { const v = st(id); const ok = k !== 'conf_online' || ['online', 'on', 'true', 'connected'].includes(String(v).toLowerCase());
-        return line(ok ? (k === 'conf_online' ? GREEN : GREY) : RED, label, v ?? '–'); }).join('');` }));
+        return line(ok ? (k === 'conf_online' ? GREEN : GREY) : RED, label, escH(v ?? '–')); }).join('');` }));
   }
   if (e.conf_online) left.push(heading(T(l, "cloud_7d"), "mdi:cloud-check-outline"), { type: "history-graph", hours_to_show: 168,
     entities: [{ entity: e.conf_online, name: T(l, "n_conf_online") }] });
@@ -1111,7 +1111,7 @@ function luxDiagnosticsView(m, e, l, fuse) {
       const D = ${JSON.stringify(devKeys.map((k) => [k, e[k], T(l, "n_" + k)]))};
       return D.map(([k, id, label]) => { const s = states[id]; let v = s ? s.state : '–';
         if (k === 'ts') v = when(v); else if (s && s.attributes.unit_of_measurement) v += ' ' + s.attributes.unit_of_measurement;
-        return line(GREY, label, v); }).join('');` }));
+        return line(GREY, label, escH(v)); }).join('');` }));
   }
   // Last on the view, small: who stands behind the integration and what support to expect.
   right.push(full({ type: "markdown", text_only: true, content: `<font color="gray">${T(l, "disclaimer")}</font>` }));

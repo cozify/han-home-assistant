@@ -261,8 +261,9 @@ def test_names_and_errors_are_escaped_in_button_card_html():
 
     js = (Path(__file__).parent.parent / "custom_components" / "cozify_han" / "frontend"
           / "cozify-han-strategy.js").read_text(encoding="utf-8")
-    assert "const h = ${ESC_JS};" in js
-    for needle in ("h(d.name)", "h(err)", "h(named.join(', '))", "h(at(E.data_source, 'last_error')"):
+    assert "const escH = ${ESC_JS};" in js
+    for needle in ("escH(d.name)", "escH(err)", "escH(named.join(', '))", "escH(at(E.data_source, 'last_error')",
+                   "escH(v ?? '–')", "line(GREY, label, escH(v))"):
         assert needle in js, needle
     assert "tile.name = `[[[ return ${ESC_JS}(" in js
     assert not re.search(r"line\([^;]*, d\.name \+", js)
