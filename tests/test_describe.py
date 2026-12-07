@@ -80,7 +80,7 @@ def test_models_checked_against_the_manufacturer_1_21_1():
     """A heat-pump dryer has no 2 kW heater: its generic starter must not be guessed."""
     from custom_components.cozify_han.nilm.signatures import find_model
     assert find_model("dryer", "Miele TWE720 WP Eco FIN")["skip_base"] is True
-    assert find_model("dishwasher", "Miele G 6995 SCVi XXL teraes NER")["power_w"] == 1950     # as measured
+    assert find_model("dishwasher", "Miele G 6995 SCVi XXL teraes NER")["power_w"] == 1950     # rated power
     assert find_model("fridge", "Miele K 28202 D edt/cs EU1")["confirmed"] == "exact"
     assert find_model("washer", "Miele WMH121WPS PWash2.0 & TDos FIN")["power_w"] == 2100
     assert find_model("freezer", "Miele FN 28262 edt/cs EU1")["confirmed"] == "exact"
@@ -114,7 +114,7 @@ def test_a_dishwasher_and_a_washing_machine_at_the_same_power_are_asked_about():
         return NilmEngine(Store(":memory:"), lib)._close(
             Cycle(1000.0, 1620.0, [watts, 0.0, 0.0], [0.0, 0.0, 0.0], 25.0))
 
-    # with the dishwasher's measured power in the catalogue, its own steps are its own again
+    # with the dishwasher's rated power in the catalogue, its own steps are its own again
     assert [close(w).label for w in (1819.0, 1881.0)] == ["Dishwasher (heating)"] * 2
     between = close(2030.0)                         # as close to the one as to the other: asked, not picked
     assert between.label is None and between.status == "new"

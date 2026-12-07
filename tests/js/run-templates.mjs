@@ -54,6 +54,35 @@ for (const language of ["en", "fi", "sv"]) {
     walk(out, `${language}/${on ? "all" : "minimal"}`);
   }
 }
+// Several houses: every navigate action must open a view that exists (the paths carry a per-house prefix).
+{
+  const house = (entry_id, title) => ({ entry_id, title, host: "10.0.0.2", loaded: true, learning: false, learning_elsewhere: false,
+    test: false, report: false, setup: true, sse: true, pricing: { configured: true, tariffs: false, low: 10, high: 20, cheap_hours: 3 },
+    entities, appliances: [], seed_names: [] });
+  const hass = { language: "en", locale: { language: "en" }, states, user: { is_admin: true },
+    callWS: async () => ({ meters: [house("e1", "Home"), house("e2", "Cottage")] }) };
+  const out = await strategy.generate({ advanced: true, language: "en" }, hass);
+  const paths = new Set(out.views.map((v) => v.path));
+  let checked = 0;
+  const visit = (value) => {
+    if (Array.isArray(value)) return value.forEach(visit);
+    if (!value || typeof value !== "object") return;
+    if (value.action === "navigate" && typeof value.navigation_path === "string") {
+      let to = value.navigation_path;
+      const m = to.match(/^\s*\[\[\[([\s\S]*)\]\]\]\s*$/);
+      if (m) to = new Function(m[1])();
+      const [, dash, view] = to.split("/");
+      if (dash === window.location.pathname.split("/")[1]) {
+        checked += 1;
+        if (!paths.has(view)) failures.push(`two houses: ${to} opens no view (views: ${[...paths].join(", ")})`);
+      }
+    }
+    Object.values(value).forEach(visit);
+  };
+  visit(out);
+  if (!checked) failures.push("two houses: no navigate action inside the dashboard found");
+  if (![...paths].some((p) => p.endsWith("-diagnostics"))) failures.push("two houses: no per-house diagnostics view");
+}
 if (failures.length) {
   console.error(`${failures.length} of ${templates} templates throw:\n` + [...new Set(failures)].join("\n"));
   process.exit(1);
