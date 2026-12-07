@@ -152,7 +152,8 @@ class Pricing:
 def slot_minutes(slots: list[list]) -> int:
     """Length of a price slot (15 or 60 minutes), from the spacing of the starts."""
     gaps = sorted(b[0] - a[0] for a, b in zip(slots, slots[1:]) if b[0] > a[0])
-    return max(1, round(gaps[len(gaps) // 2] / 60000)) if gaps else 60
+    # the lower median: a missing slot (a double gap) must not stretch the slot length
+    return max(1, round(gaps[(len(gaps) - 1) // 2] / 60000)) if gaps else 60
 
 
 def price_at(slots: list[list], ms: float) -> float | None:
