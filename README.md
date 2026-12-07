@@ -9,6 +9,10 @@ If you find this integration useful, we would be grateful if you could add a sta
 
 ## New in version 1.1.0
 
+> **Support.** This integration is not covered by the professional support of Cozify. It is a contribution to the ecosystem by Cozify, supported on a best-effort basis and open to the community for further development. Problems can be reported from the integration itself (*Configure → Report a problem*) or as an issue on GitHub; pull requests are welcome.
+
+**Languages.** English is the default. With Home Assistant set to Swedish or Finnish, the setup and option pages, the repair notices, the entity names and the dashboard are in that language (the dashboard follows the language of the user who looks at it). Entity ids are the same in every language.
+
 Live readings over Server-Sent Events, automatic discovery, an electricity price sensor, a ready-made dashboard and experimental appliance learning. Existing sensors, names and history are unchanged. See [CHANGELOG.md](CHANGELOG.md).
 
 ## NOTE! - Change in version 1.0.14

@@ -81,3 +81,13 @@ def test_signature_id_matches_engine_rule(tmp_path):
     e.store.add_cycle(Cycle(0, 600, [0, 0, 700], [0, 0, 0], 1))
     e.label(1, "Luft avfuktare")
     assert signature_id("Luft avfuktare") in {s.id for s in e.store.personal_signatures()}
+
+
+def test_the_charger_and_the_multi_split_indoor_unit_are_in_the_catalogue():
+    from custom_components.cozify_han.nilm.signatures import find_model
+    assert find_model("ev", "2 x Wallbox Pulsar Max")["id"] == "wallbox_pulsar_max"
+    assert find_model("air_heat_pump", "Panasonic CS-TZ25WKEW multisplit")["id"] == "panasonic_cs_tz25wkew"
+    assert find_model("air_heat_pump", "Panasonic cs-tz25wkew")["confirmed"] == "family"
+    assert find_model("air_heat_pump", "Panasonic NZ25VKE")["id"] == "panasonic_cs_nz25vke"      # the single split, not the multi-split
+    assert find_model("air_heat_pump", "Panasonic CS-NZ25YKE")["id"] == "panasonic_cs_nz25vke"
+    assert find_model("air_heat_pump", "Panasonic") is None                                                  # a brand alone is not a model

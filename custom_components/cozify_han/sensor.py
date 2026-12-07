@@ -26,6 +26,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import async_timeout
 
 from .const import DEFAULT_PREFER_SSE, DOMAIN
+from .names import local as local_name
 from .stream import HanStream
 from .config_flow import unique_id_from_info
 
@@ -37,6 +38,7 @@ PRICES_REFRESH_SECONDS = 60
 # Device status (/han), configuration (/configuration) and meter identity
 # (/meter/id) change rarely: read them every 5 minutes, not on every poll.
 SLOW_REFRESH_SECONDS = 300
+KEEP_ON_MISS_SECONDS = 60   # how long the earlier readings are shown when the meter does not answer
 
 # Unit shown for the price sensor: the HAN reports prices in minor currency
 # units per kWh (e.g. cents/kWh, öre/kWh).
@@ -73,7 +75,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
                     break
         except Exception as err:
             if attempt == 2:
-                _LOGGER.warning("Laitetietojen haku epäonnistui alustuksessa: %s", err)
+                _LOGGER.warning("Could not read the device information at start: %s", err)
             else:
                 await asyncio.sleep(2)
 
@@ -115,7 +117,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             else:
                 price_cache["data"] = {}
         except Exception as err:
-            _LOGGER.debug("Hintatietojen haku epäonnistui: %s", err)
+            _LOGGER.debug("Could not read the prices: %s", err)
             price_cache["data"] = {}
         return price_cache["data"]
 
@@ -149,7 +151,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             if r_meter_id.status == 200:
                 meter_id = await r_meter_id.json()
         except Exception as err:
-            _LOGGER.debug("Mittarin identity-haku epäonnistui: %s", err)
+            _LOGGER.debug("Could not read the meter identity: %s", err)
         slow_cache["data"] = {"config": config, "status": status, "meter_id": meter_id}
         slow_cache["fetched"] = monotonic()
         return slow_cache["data"]
@@ -165,6 +167,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
         return out
 
     # 2. Coordinator: the meter readings on every poll, the rest only when due
+    # A meter that many things read at once does not always answer in time. One missed reading
+    # must not turn every sensor "unavailable": the earlier values are kept for up to a minute.
+    missed = {"since": None, "count": 0}
+
     async def async_update_data():
         combined_data = {}
         try:
@@ -176,10 +182,23 @@ async def async_setup_entry(hass, entry, async_add_entities):
                 combined_data.update(await async_fetch_slow())
                 # Sähkön hinta (spot-hinta kun spot-hinnoittelu on käytössä)
                 combined_data["prices"] = await async_fetch_prices()
+                if missed["count"]:
+                    _LOGGER.debug("The meter answers again after %s missed readings", missed["count"])
+                missed["since"], missed["count"] = None, 0
                 return combined_data
         except Exception as err:
-            _LOGGER.error("Datan haku epäonnistui: %s", err)
-            raise UpdateFailed(f"Yhteysvirhe laitteeseen: {err}")
+            earlier = coordinator.data if coordinator is not None else None
+            missed["count"] += 1
+            if missed["since"] is None:
+                missed["since"] = monotonic()
+            if earlier and monotonic() - missed["since"] < KEEP_ON_MISS_SECONDS:
+                _LOGGER.debug("No answer from the meter (%s in a row), keeping the earlier values: %r",
+                              missed["count"], err)
+                return earlier
+            _LOGGER.error("Could not read the meter: %s", err or type(err).__name__)
+            raise UpdateFailed(f"No connection to the device: {err or type(err).__name__}")
+
+    coordinator = None
 
     scan_interval = entry.options.get("update_interval", 5)
 
@@ -326,6 +345,17 @@ class CozifyBaseEntity(CoordinatorEntity):
         self._device_info_data = device_info_data or {}
 
     @property
+    def name(self):
+        """The name in the language of Home Assistant (English, Swedish or Finnish)."""
+        english = getattr(self, "_attr_name", None)
+        return local_name(english, self.hass.config.language) if self.hass is not None else english
+
+    @property
+    def suggested_object_id(self):
+        """Entity ids come from the English name in every language, so documents and automations fit everyone."""
+        return getattr(self, "_attr_name", None)
+
+    @property
     def device_info(self):
         data = self.coordinator.data or {}
         conf = data.get("config") or {}
@@ -378,9 +408,16 @@ class CozifyEnergySensor(CozifyBaseEntity, SensorEntity):
         if not self.coordinator.data:
             return None
         try:
-            return float(self.coordinator.data.get("realtime", {}).get(self._key, 0))
+            value = float(self.coordinator.data.get("realtime", {}).get(self._key, 0))
         except Exception:
             return None
+        # The stream and the polled reading round differently (31890.38 then 31890.378): a counter
+        # that only grows must not step back by that, or Home Assistant warns and counts a reset.
+        last = getattr(self, "_last_value", None)
+        if last is not None and 0 < last - value < 0.05:
+            return last
+        self._last_value = value
+        return value
 
 
 class CozifyArraySensor(CozifyBaseEntity, SensorEntity):

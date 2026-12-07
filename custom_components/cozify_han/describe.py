@@ -7,6 +7,8 @@ is not understood is kept as written and follows the exported data, so the word 
 """
 from __future__ import annotations
 
+import functools
+
 import json
 import re
 
@@ -16,6 +18,7 @@ DESCRIBED = "described"         # option: [{"name": "Torktumlaren", "model": "Mi
 NIGHT_BONUS = 0.12
 
 
+@functools.lru_cache(maxsize=1)
 def _words() -> dict:
     try:
         return json.loads((LIB_DIR / "words.json").read_text(encoding="utf-8"))

@@ -291,6 +291,16 @@ class NilmRuntime:
             if base is not None and now is not None and now >= base:
                 got[eid] = now - base
         self.meters.counters_read(got)
+        self.meters.energy_read({eid: self.meter_kwh(m) for eid, m in self.meters.meters.items()
+                                 if m.role in ("charger", "vehicle")})
+
+    def meter_kwh(self, m) -> float:
+        """One measured device's energy today: its own counter when it has one, else what we added up."""
+        base, counter = self._counter_base.get(m.entity_id), self._counters.get(m.entity_id)
+        now = self._counter_kwh(counter) if counter else None
+        if base is not None and now is not None and now >= base:
+            return now - base
+        return m.wh / 1000.0
 
     def _name_group(self, eid: str) -> None:
         """Indoor units of one heat pump are one appliance with a name of its own, not one room's name."""

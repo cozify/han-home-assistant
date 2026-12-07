@@ -499,3 +499,38 @@ def test_a_plug_is_never_rescaled_and_a_wild_estimate_is_left_alone():
     far.add("sensor.ac_current_power", "AC", role="climate")
     _cooling(far, "sensor.ac_current_power", 4.0)             # something else moved with it
     assert far.meters["sensor.ac_current_power"].scale() == 1.0
+
+
+def test_a_car_and_its_charger_are_found_from_the_energy_of_the_day():
+    """1.23.4: after a restart the charging was over, and car and charger were both counted: 23.2 + 23.6 kWh."""
+    m = Meters()
+    m.add("sensor.left_power", "Wallbox Left", role="charger")
+    m.add("sensor.right_power", "Wallbox Right", role="charger")
+    m.add("sensor.car_power", "Polestar 4 SUV", role="vehicle")
+    day = {"sensor.left_power": 23.6, "sensor.right_power": 0.0, "sensor.car_power": 23.2}
+    m.energy_read(day)
+    m.energy_read(day)
+    assert not m.is_twin("sensor.car_power", "sensor.left_power")       # twice is not enough
+    m.energy_read(day)
+    assert m.is_twin("sensor.car_power", "sensor.left_power")
+    assert not m.is_twin("sensor.car_power", "sensor.right_power")
+    # two chargers that fit equally well: not decided
+    n = Meters()
+    for eid, role in (("sensor.l", "charger"), ("sensor.r", "charger"), ("sensor.car", "vehicle")):
+        n.add(eid, eid, role=role)
+    for _ in range(4):
+        n.energy_read({"sensor.l": 20.0, "sensor.r": 20.3, "sensor.car": 19.6})
+    assert not n.is_twin("sensor.car", "sensor.l") and not n.is_twin("sensor.car", "sensor.r")
+
+
+def test_idle_indoor_units_are_found_too():
+    """1.23.4: in winter the counters crept 0.001 kWh in a quarter of an hour and were never compared."""
+    m = Meters()
+    for eid in ("sensor.a_current_power", "sensor.b_current_power", "sensor.plug_power"):
+        m.add(eid, eid)
+    for i in range(40):                                   # a reading every ten minutes, 0.0004 kWh apart
+        k = 0.030 + 0.0004 * i
+        m.counters_read({"sensor.a_current_power": k, "sensor.b_current_power": k + 0.0005,
+                         "sensor.plug_power": 0.030 + 0.004 * i})
+    assert m.is_twin("sensor.a_current_power", "sensor.b_current_power")
+    assert not m.is_twin("sensor.a_current_power", "sensor.plug_power")

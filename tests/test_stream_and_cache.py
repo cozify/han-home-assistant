@@ -181,3 +181,40 @@ def test_firmware_without_sse_is_rechecked_every_15_minutes():
 
     assert stream_mod.UNSUPPORTED_RETRY_S == 900
     assert stream_mod.READ_TIMEOUT_S == 30
+
+
+# --- 1.23.4: a meter that misses a reading now and then -----------------------------------------
+
+async def test_one_missed_reading_does_not_make_the_sensors_unavailable(hass, mock_han):
+    """Many things read the same meter; it timed out about every third minute and every sensor blinked."""
+    import aiohttp
+    from custom_components.cozify_han import sensor as sensor_mod
+    mock = mock_han()
+    await _setup(hass, {"use_sse": False})
+    before = hass.states.get(POWER_L1).state
+    assert before not in ("unavailable", "unknown")
+    mock.clear_requests()
+    mock.get(f"http://{HOST}/meter", exc=aiohttp.ClientError())
+    mock.get(f"http://{HOST}/sse", status=404)
+    with patch.object(sensor_mod, "monotonic", return_value=1000.0):
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=6))
+        await hass.async_block_till_done()
+        assert hass.states.get(POWER_L1).state == before            # kept
+    with patch.object(sensor_mod, "monotonic", return_value=1000.0 + sensor_mod.KEEP_ON_MISS_SECONDS + 1):
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=12))
+        await hass.async_block_till_done()
+        assert hass.states.get(POWER_L1).state == "unavailable"     # a minute without an answer is a fault
+
+
+async def test_the_import_counter_does_not_step_back_by_a_rounding(hass, mock_han):
+    from .conftest import METER
+    mock = mock_han()
+    await _setup(hass, {"use_sse": False})
+    counter = "sensor.cozify_han_total_power_imported"
+    first = float(hass.states.get(counter).state)
+    mock.clear_requests()
+    mock.get(f"http://{HOST}/meter", json={**METER, "ic": first - 0.002})
+    mock.get(f"http://{HOST}/sse", status=404)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=6))
+    await hass.async_block_till_done()
+    assert float(hass.states.get(counter).state) == first

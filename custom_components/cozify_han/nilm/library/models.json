@@ -183,6 +183,63 @@
       "measured": null,
       "src": "Siemens specification sheets of the sister model EX675LYC1E (same hob without frame)",
       "confirmed": "family"
+    },
+    {
+      "id": "wallbox_pulsar_max",
+      "brand": "Wallbox",
+      "model": "Pulsar Max",
+      "aliases": [
+        "Pulsar Max",
+        "PulsarMax",
+        "PLP2",
+        "Wallbox Pulsar"
+      ],
+      "kind": "ev",
+      "base": "ev_charger_3ph",
+      "phases": 3,
+      "facts": "Wall charger in three versions: 7.4 kW (230 V, 32 A, one phase), 11 kW (400 V, 16 A, three phases) and 22 kW (400 V, 32 A, three phases). The current can be set from 6 A up to the rated current, so an 11 kW unit charges at 4.1-11 kW on three phases. Wi-Fi and Bluetooth; power sharing between several chargers.",
+      "measured": "Two 11 kW units sharing 3x16 A: one car alone charged at 10.4-11.5 kW on three phases. One home, 2026-12-07.",
+      "src": "Wallbox, Pulsar Max Tethered/Socket technical datasheet (Wallbox_Datasheet_PulsarMax_Tethered_Socket_EN_b, 06/25)",
+      "confirmed": "exact"
+    },
+    {
+      "id": "panasonic_cs_tz25wkew",
+      "brand": "Panasonic",
+      "model": "CS-TZ25WKEW",
+      "aliases": [
+        "CS-TZ25WKEW",
+        "TZ25WKEW",
+        "CS-TZ25",
+        "TZ25WKE"
+      ],
+      "kind": "air_heat_pump",
+      "base": "heatpump_compressor",
+      "phases": 1,
+      "facts": "Wall-mounted indoor unit of the TZ super-compact series, 2.5 kW class, R32. With its own outdoor unit (single split) it cools 2.5 kW (0.85-3.0) and draws about 0.65 kW (0.21-0.88) when cooling. It is also sold for multi-split outdoor units (CU-2Z..TBE to CU-5Z..TBE): there several indoor units share one compressor, the power is the outdoor unit's and depends on its size and on how many indoor units run, and every indoor unit reports that same power.",
+      "measured": null,
+      "src": "Panasonic, TZ super-compact R32 specifications (aircon.panasonic.eu) and product information sheet for multi-split combinations with CS-TZ25WKEW (ptc.panasonic.eu, download 144332)",
+      "confirmed": "family"
+    },
+    {
+      "id": "panasonic_cs_nz25vke",
+      "brand": "Panasonic",
+      "model": "CS-NZ25VKE",
+      "aliases": [
+        "CS-NZ25VKE",
+        "CU-NZ25VKE",
+        "NZ25VKE",
+        "CS-NZ25YKE",
+        "CU-NZ25YKE",
+        "NZ25YKE",
+        "CS-NZ25"
+      ],
+      "kind": "air_heat_pump",
+      "base": "heatpump_compressor",
+      "phases": 1,
+      "facts": "Wall-mounted NZ Etherea for the Nordic climate, 2.5 kW class, R32, single split with its own outdoor unit (CU-NZ25). The figures are those of the later NZ25YKE: it heats 3.4 kW (0.85-6.5) and draws 0.17-1.78 kW when heating; a year of cooling is about 109 kWh on the energy label.",
+      "measured": null,
+      "src": "Panasonic, NZ25YKE Etherea Inverter+ R32 specifications (aircon.panasonic.eu, model cs-nz25yke-cu-nz25yke); the VKE generation is named in Panasonic operating instructions ACXF55-24700 (2019)",
+      "confirmed": "family"
     }
   ],
   "_fields": {
