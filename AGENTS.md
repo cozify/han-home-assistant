@@ -55,8 +55,8 @@ after 60 days without activity; if the watch has stopped, enable it again under 
 **Required on `main`** (ruleset "Protect default branch"): `Hassfest`, `HACS`, `Dashboard templates`
 and the checks of the two supported Home Assistant releases (now `Load check (HA 2026.11.*)` and
 `Load check (HA 2026.12.*)`). When a release moves from the load check to pytest, or the window
-moves, change these names in the ruleset as soon as that pull request is merged. A required check that
-no longer runs makes every pull request wait for ever.
+moves, change these names in the ruleset once the new checks have passed on that pull request and
+before merging it: the pull request no longer runs the old check, so it would wait for it for ever.
 
 ## Marketplace requirements
 

@@ -57,7 +57,7 @@ jobs:
                 `- [ ] Drop the oldest, ${oldest}.`,
                 "- [ ] Raise `homeassistant` in `hacs.json` and the pin in `requirements_test.txt` to the new oldest release.",
                 "- [ ] Update the supported versions in `README.md`.",
-                "- [ ] Change the required checks of the \"Protect default branch\" ruleset to the two supported releases.",
+                "- [ ] Once the new checks pass on the pull request, and before merging it, change the required checks of the \"Protect default branch\" ruleset to the two supported releases.",
                 "- [ ] Release, so that the new minimum reaches the Marketplace.",
               ].join("\n"));
             }
@@ -82,6 +82,6 @@ jobs:
               await open(`The test package now covers Home Assistant ${v}: run the full tests on it`, [
                 `pytest-homeassistant-custom-component ${hit.pv} brings Home Assistant ${hit.ha}.`,
                 "",
-                `- [ ] Move ${v} from the load check to the pytest matrix in \`.github/workflows/tests.yml\`, with package ${hit.pv}. If ${v} is one of the two supported releases, change its required check in the \"Protect default branch\" ruleset to the pytest job.`,
+                `- [ ] Move ${v} from the load check to the pytest matrix in \`.github/workflows/tests.yml\`, with package ${hit.pv}. If ${v} is one of the two supported releases, change its required check in the \"Protect default branch\" ruleset to the pytest job once it passes on the pull request, before merging.`,
               ].join("\n"));
             }
