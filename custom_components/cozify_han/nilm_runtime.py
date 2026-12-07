@@ -1814,19 +1814,48 @@ def _load_model(path: str) -> Model | None:
     return m
 
 
+OWNER = "nilm_owner"     # the one entry whose appliance learning runs (one database, no entry column yet)
+
+
+def release_nilm(hass: HomeAssistant, entry_id: str) -> None:
+    data = hass.data.get(DOMAIN, {})
+    if data.get(OWNER) == entry_id:
+        data.pop(OWNER, None)
+
+
 async def async_setup_nilm(hass: HomeAssistant, entry) -> NilmRuntime | None:
     if not entry.options.get("appliance_learning", False):
         return None
-    path = hass.config.path(f".storage/{DOMAIN}_appliances.db")
-    store = await hass.async_add_executor_job(Store, path)
-    model = await hass.async_add_executor_job(_load_model, hass.config.path(MODEL_FILE))
-    # Building the engine reads the seed library and the local database: keep it off the event loop.
-    rt = await hass.async_add_executor_job(NilmRuntime, hass, entry, store, model)
-    rt.start()
-    await hass.async_add_executor_job(rt.purge_stale_hints)
-    await hass.async_add_executor_job(rt.refresh_stats)
-    rt.async_auto_pick()
-    hass.data.setdefault(DOMAIN, {})[f"nilm_{entry.entry_id}"] = rt
+    data = hass.data.setdefault(DOMAIN, {})
+    owner = data.get(OWNER)
+    if owner not in (None, entry.entry_id):
+        _LOGGER.warning("Appliance learning already runs for another Cozify HAN. It works for one HAN at a "
+                        "time for now, so it stays off for %s", entry.title)
+        return None
+    data[OWNER] = entry.entry_id        # claimed before the first await, so two entries cannot both start
+    store = rt = None
+    try:
+        path = hass.config.path(f".storage/{DOMAIN}_appliances.db")
+        store = await hass.async_add_executor_job(Store, path)
+        model = await hass.async_add_executor_job(_load_model, hass.config.path(MODEL_FILE))
+        # Building the engine reads the seed library and the local database: keep it off the event loop.
+        rt = await hass.async_add_executor_job(NilmRuntime, hass, entry, store, model)
+        rt.start()
+        await hass.async_add_executor_job(rt.purge_stale_hints)
+        await hass.async_add_executor_job(rt.refresh_stats)
+        rt.async_auto_pick()
+    except Exception:  # learning must never take the meter sensors down with it
+        _LOGGER.exception("Appliance learning could not start; the meter sensors work without it")
+        try:
+            if rt is not None:
+                await rt.async_stop()
+            elif store is not None:
+                await hass.async_add_executor_job(store.close)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Cleaning up after the failed start failed too", exc_info=True)
+        release_nilm(hass, entry.entry_id)
+        return None
+    data[f"nilm_{entry.entry_id}"] = rt
 
     # The services are registered once but the runtime is replaced every time the
     # entry reloads (e.g. after changing options), so look it up at call time.

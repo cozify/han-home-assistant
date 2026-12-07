@@ -2,7 +2,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from .const import DOMAIN
 from .dashboard import async_setup_dashboard
-from .nilm_runtime import async_setup_nilm
+from .nilm_runtime import async_setup_nilm, release_nilm
 
 # Named appliances, and the entities for naming events from a dashboard
 LATER_PLATFORMS = ["binary_sensor", "select", "text", "button"]
@@ -52,5 +52,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     rt = hass.data.get(DOMAIN, {}).pop(f"nilm_{entry.entry_id}", None)
     if rt is not None:
         await rt.async_stop()
+    release_nilm(hass, entry.entry_id)
     hass.data.get(DOMAIN, {}).pop(f"coordinator_{entry.entry_id}", None)
     return await hass.config_entries.async_unload_platforms(entry, ["sensor", *LATER_PLATFORMS])
