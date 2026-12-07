@@ -217,6 +217,7 @@ class CostSensor(_PriceEntity, RestoreEntity, SensorEntity):
 
     _attr_device_class = SensorDeviceClass.MONETARY
     _attr_state_class = SensorStateClass.TOTAL
+    _unrecorded_attributes = frozenset({"energy_kwh", "energy_cost", "meter_kwh"})   # change with every reading
     _attr_suggested_display_precision = 2
 
     def __init__(self, coordinator, entry, price, info, meter: CostMeter, key: str, name: str) -> None:
