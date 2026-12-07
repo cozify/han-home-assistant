@@ -18,6 +18,14 @@ PRICES = {
 
 
 @pytest.fixture(autouse=True)
+async def finish_pending_work(hass):
+    """Saving options reloads the entry in the background; let it finish before Home Assistant stops,
+    or the reloaded coordinator's timer is left behind (seen on HA 2026.9)."""
+    yield
+    await hass.async_block_till_done()
+
+
+@pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     """Allow loading custom_components in every test."""
     yield
