@@ -1,6 +1,6 @@
 # Problem reports from the Cozify Home Assistant integrations: the shared standard (version 3)
 
-Cozify HAN and Cozify HUB let a user report a problem the same way, so that support finds the reports the same way in Freshdesk and one tool decodes both. This file is the standard. Cozify HAN 1.23.1 follows it (`custom_components/cozify_han/report.py`, `tools/decode_report.py`).
+Cozify HAN and Cozify HUB let a user report a problem the same way, so that support finds the reports the same way in Freshdesk and one tool decodes both. This file is the standard. Cozify HAN 1.1.0 follows it (`custom_components/cozify_han/report.py`, `tools/decode_report.py`).
 
 Changes in version 3 (2026-12-07): the mail and the file are plain text from top to bottom. The packed block of versions 1 and 2 is gone; the JSON is only in the file, readable. Changes in version 2: a summary in the mail, the function is on in every build, rooms and other devices are never named, and address keys are matched whatever their case.
 
@@ -26,7 +26,7 @@ Two pages:
 
 - `<Product>` is `Cozify HAN` or `Cozify HUB`. The subject starts with it.
 - The word `HomeAssistant` (one word, this spelling) is in every subject. Support searches for it.
-- Example: `Cozify HAN HomeAssistant: appliance recognition (1.22.0)`.
+- Example: `Cozify HAN HomeAssistant: appliance recognition (1.1.0)`.
 
 Body, in this order. **Everything is plain text the user can read. Nothing is packed, encoded or compressed**: nobody wants to send information they cannot read.
 
@@ -97,4 +97,4 @@ Swedish, Finnish and English. No apostrophes in the texts of the pages (they bre
 
 ## Reading a report
 
-The mail is read as it is, by support and by the developer, and can be pasted into a chat as it is. `python tools/decode_report.py report-file.txt` prints the JSON from the file. It also accepts a file that was quoted (`> `) or has CRLF line ends, and reports made by HAN 1.22.x, which had the data packed. `--fixture path.json` saves it as a test fixture with the user's text removed. The tool needs only Python and is the same for both products.
+The mail is read as it is, by support and by the developer, and can be pasted into a chat as it is. `python tools/decode_report.py report-file.txt` prints the JSON from the file. It also accepts a file that was quoted (`> `) or has CRLF line ends, and reports from development builds before 1.1.0, which had the data packed. `--fixture path.json` saves it as a test fixture with the user's text removed. The tool needs only Python and is the same for both products.
