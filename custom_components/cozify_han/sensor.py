@@ -873,6 +873,8 @@ class CozifyDataSourceSensor(CozifyBaseEntity, SensorEntity):
     """Where the readings come from right now: the live stream (sse) or polling."""
 
     _attr_should_poll = False
+    # these change with every stream message; keep them out of the recorder
+    _unrecorded_attributes = frozenset({"stream_messages", "last_stream_message", "reconnects"})
 
     def __init__(self, coordinator, entry, stream, device_info_data):
         super().__init__(coordinator, entry, device_info_data)

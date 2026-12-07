@@ -52,6 +52,9 @@ class CozifyApplianceSensor(CozifyBaseEntity, BinarySensorEntity):
     """A named appliance: on while it runs."""
 
     _attr_device_class = BinarySensorDeviceClass.RUNNING
+    # these change with every reading; keep them out of the recorder
+    _unrecorded_attributes = frozenset({"power_w", "last_power_w", "energy_today_kwh", "energy_week_kwh",
+                                        "energy_month_kwh", "cost_today", "runs_today", "last_run_kwh"})
 
     def __init__(self, coordinator, entry, runtime, name: str, device_info_data):
         super().__init__(coordinator, entry, device_info_data)
