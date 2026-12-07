@@ -154,6 +154,8 @@ class NilmRuntime:
         # Metered devices (EV chargers, plugs) and temperature trends (1.6.0)
         self.meters = Meters(on_learned=self._save_meter)
         self.meters.price_at = lambda ts: self.price_at(ts) if self.price_at else None
+        self.meters.known_twins = store.load_twins()
+        self.meters.on_twin = self._on_twin
         self._meter_sums = store.load_meters()
         self._daily = store.load_daily(dt_util.now().date().isoformat())   # metered energy so far today
         self._counters: dict[str, str] = {}         # power sensor -> the same device's energy counter
@@ -278,6 +280,21 @@ class NilmRuntime:
             if not any(cyc.start - METER_SLOW_S <= m.last_on <= cyc.end + METER_SLOW_S for m in own):
                 return "new"
         return None
+
+    def _read_counters(self) -> None:
+        """Executor: the measured devices' own energy today, to see which of them are one load."""
+        got = {}
+        for eid, counter in self._counters.items():
+            base, now = self._counter_base.get(eid), self._counter_kwh(counter)
+            if base is not None and now is not None and now >= base:
+                got[eid] = now - base
+        self.meters.counters_read(got)
+
+    def _on_twin(self, a: str, b: str) -> None:
+        """Two devices turned out to measure the same load: remembered, and shown as one from now on."""
+        self.store.save_twin(a, b)
+        _LOGGER.info("%s and %s measure the same load and are counted once", a, b)
+        self.hass.loop.call_soon_threadsafe(lambda: self.hass.async_create_task(self.async_appliances_changed()))
 
     def _save_meter(self, m) -> None:
         self.store.save_meter(m.entity_id, m.sxx, m.sxy, m.n)
@@ -492,6 +509,7 @@ class NilmRuntime:
             self._reliability_at = _now()
             self.refresh_reliability()
             self.save_daily()
+            self._read_counters()
         gone = self.store.rejected()
         auto = {n: c for n, c in self.store.auto_labels(_now() - 30 * 86400).items()
                 if c >= AUTO_APPLIANCE_N and n not in gone}
@@ -514,7 +532,7 @@ class NilmRuntime:
         for m in sorted(self.meters.meters.values(), key=lambda x: -x.watts):
             s = m.shares()
             metered.append({
-                "name": m.name, "entity": m.entity_id, "watts": round(m.watts),
+                "name": m.name, "entity": m.entity_id, "watts": round(m.watts), "scale": round(m.scale(), 2),
                 "shares": [round(v * 100) for v in s] if s else None,
                 "observations": m.n, "subtracted": bool(s), "mirror": m.mirror,
             })
@@ -616,7 +634,7 @@ class NilmRuntime:
         if name in self.thermal:
             return self.thermal[name]["power_w"]
         m = self.metered_appliances().get(name)
-        return round(m.watts) if m is not None else None
+        return round(m.watts * m.scale()) if m is not None else None
 
     def _hold(self, name: str) -> float:
         """How long an appliance stays on after a cycle: a wash or dish program pauses between its steps."""
@@ -687,7 +705,7 @@ class NilmRuntime:
         base = self._counter_base.get(m.entity_id)
         now = self._counter_kwh(counter) if counter and base is not None else None
         if now is not None and now >= base:
-            return round(now - base, 3)
+            return round((now - base) * m.scale(), 3)     # a heat pump's own counter is an estimate too
         return round(max(kwh, m.wh / 1000.0), 3)
 
     def cost_of(self, name: str) -> float | None:
