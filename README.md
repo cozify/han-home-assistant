@@ -1,5 +1,4 @@
 [![Current release](https://img.shields.io/github/v/release/cozify/han-home-assistant?style=plastic&label=Current%20release&include_prereleases)](https://github.com/cozify/han-home-assistant)
-[![hacs_badge](https://img.shields.io/badge/HACS-Default-orange.svg?style=plastic)](https://github.com/hacs/integration)
 [![Stars](https://img.shields.io/github/stars/cozify/han-home-assistant?style=plastic)](https://github.com/cozify/han-home-assistant/stargazers)
 [![Last Commit](https://img.shields.io/github/last-commit/cozify/han-home-assistant?style=plastic)](https://github.com/cozify/han-home-assistant/commits/main)
 [![License](https://img.shields.io/github/license/cozify/han-home-assistant?style=plastic)](https://github.com/cozify/han-home-assistant/blob/main/LICENSE)
@@ -9,7 +8,7 @@ If you find this integration useful, we would be grateful if you could add a sta
 
 ## New in version 1.1.0
 
-> **Support.** This integration is not covered by the professional support of Cozify. It is a contribution to the ecosystem by Cozify, supported on a best-effort basis and open to the community for further development. Problems can be reported from the integration itself (*Configure → Report a problem*) or as an issue on GitHub; pull requests are welcome.
+> **Support.** Cozify supports this integration on a best-effort basis. It is a contribution to the ecosystem by Cozify and open to the community for further development. Problems can be reported from the integration itself (*Configure → Report a problem* prepares a mail to Cozify support) or as an issue on GitHub; pull requests are welcome.
 
 **Languages.** English is the default. With Home Assistant set to Swedish or Finnish, the setup and option pages, the repair notices, the entity names and the dashboard are in that language (the dashboard follows the language of the user who looks at it). Entity ids are the same in every language.
 
@@ -38,14 +37,19 @@ Custom integration for Home Assistant to fetch real-time energy data from the Co
 
 ## Installation
 
-### Cozify HAN installation (HACS Default)
+### Step 1: Install from the Marketplace
 
-1. Open HACS from the Home Assistant sidebar.
-2. Type into the search field at the top (Search) or click the + (Plus) button in the bottom-right corner and search for: Cozify HAN.
-3. Click the Cozify HAN search result.
-4. Select Integration as the category and click Add.
-5. Click Download in the bottom-right corner.
-6. Restart Home Assistant so that the new files are loaded.
+Cozify HAN is in the Home Assistant Marketplace (Home Assistant 2026.11 or later). On older versions, install it from HACS.
+
+<!-- ha-marketplace:exclude-start -->
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=cozify&repository=han-home-assistant&category=integration)
+
+1. Go to **Settings → Marketplace** and search for **Cozify HAN**.
+2. Open the result and select **Install**, check the version and select **Install** again.
+<!-- ha-marketplace:exclude-end -->
+3. Restart Home Assistant if Settings → Repairs asks for it.
+
+To try a release candidate before it is released, enable the **Pre-release** switch of the repository under **Settings → Devices & services → Marketplace** (the entity is disabled by default).
 
 ### Step 2: Enable integration
 
@@ -65,7 +69,7 @@ Options (**Configure** on the integration): update interval, live stream (on by 
 strategy:
   type: custom:cozify-han
   advanced: false   # true adds the Technology and Diagnostics tabs
-  luxury: true      # glowing cards when button-card (HACS) is installed
+  luxury: true      # glowing cards when button-card (Marketplace) is installed
   language: en      # en, fi or sv; leave out to follow Home Assistant
 ```
 

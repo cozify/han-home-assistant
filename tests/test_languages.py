@@ -1,4 +1,4 @@
-"""1.24.0: English by default, Swedish and Finnish from Home Assistant's language; and the note about support."""
+"""English by default, Swedish and Finnish from Home Assistant's language; and the note about support."""
 import json
 import re
 from pathlib import Path
@@ -11,8 +11,8 @@ from custom_components.cozify_han.const import DOMAIN
 from .test_appliance_learning import _setup
 
 BASE = Path(__file__).parent.parent / "custom_components" / "cozify_han"
-SUPPORT = {"en": "not covered by the professional support of Cozify", "sv": "omfattas inte av Cozifys professionella support",
-           "fi": "ei kuulu Cozifyn ammattimaisen tuen piiriin"}
+SUPPORT = {"en": "Cozify supports this integration on a best-effort basis", "sv": "Cozify stöder den här integrationen i mån av möjlighet",
+           "fi": "Cozify tukee tätä integraatiota mahdollisuuksien mukaan"}
 
 
 def _flat(d, prefix=""):
@@ -45,7 +45,7 @@ def test_the_note_about_support_is_shown_where_people_look():
     js = (BASE / "frontend" / "cozify-han-strategy.js").read_text(encoding="utf-8")
     assert all(words in js for words in SUPPORT.values()) and 'T(l, "disclaimer")' in js
     readme = (BASE.parent.parent / "README.md").read_text(encoding="utf-8")
-    assert SUPPORT["en"] in readme and "best-effort" in readme and "open to the community" in readme
+    assert SUPPORT["en"] in readme and "open to the community" in readme
 
 
 async def test_entity_names_follow_the_language_and_the_ids_do_not(hass, mock_han, tmp_path):

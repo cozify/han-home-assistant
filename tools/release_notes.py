@@ -3,7 +3,7 @@
 Usage: python3 tools/release_notes.py 1.1.0
 
 Exits with an error if the version is missing from CHANGELOG.md or differs from
-the version in manifest.json. Used by .github/workflows/release.yml and the tests.
+the version in manifest.json. Used by the tests.
 """
 
 from __future__ import annotations
@@ -17,8 +17,8 @@ ROOT = Path(__file__).resolve().parent.parent
 CHANGELOG = ROOT / "CHANGELOG.md"
 MANIFEST = ROOT / "custom_components" / "cozify_han" / "manifest.json"
 
-# "## 1.1.0 – 2026-12-04" (en dash or hyphen)
-HEADING = re.compile(r"^## (\d+\.\d+\.\d+) [–-] (\d{4}-\d{2}-\d{2})\s*$")
+# "## 1.1.0 – 2026-12-04" or "## 1.1.0-rc1 – 2026-12-04" (en dash or hyphen)
+HEADING = re.compile(r"^## (\d+\.\d+\.\d+(?:-rc\d+)?) [–-] (\d{4}-\d{2}-\d{2})\s*$")
 
 
 def manifest_version() -> str:

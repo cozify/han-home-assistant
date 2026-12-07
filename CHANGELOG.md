@@ -2,7 +2,7 @@
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
-## 1.1.0 – 2026-12-05
+## 1.1.0-rc1 – 2026-12-07
 
 The biggest update since the first release. Readings now arrive as a live stream the moment the Cozify HAN sends them, Home Assistant finds the HAN on the network by itself, and a new sensor shows the electricity price the HAN is using. The integration asks much less of the device. New, experimental and off by default: the integration can learn to recognise your appliances from the meter readings alone, entirely locally. A ready-made dashboard shows all of this in a few clicks. And a new guided setting, *Price and tariffs*, turns the HAN's energy price into the price you really pay (margin, transfer tariff, tax, monthly fees) and the cost of today and this month.
 
@@ -39,7 +39,7 @@ The biggest update since the first release. Readings now arrive as a live stream
 
 **English, Swedish and Finnish.** English is the default; with Home Assistant in Swedish or Finnish the pages, the entity names and the dashboard are in that language. Entity ids are the same in every language.
 
-**Support.** This integration is not covered by the professional support of Cozify. It is a contribution to the ecosystem by Cozify, supported on a best-effort basis and open to the community for further development.
+**Support.** Cozify supports this integration on a best-effort basis. It is a contribution to the ecosystem by Cozify and open to the community for further development.
 
 **A Cost tab on the dashboard.** One row of buttons picks the period (today, the last 24 hours, the last 7 days, this month, this year); the total cost, the electricity used and the charts follow it. New sensors give cost and electricity used for those periods.
 
@@ -56,7 +56,7 @@ The biggest update since the first release. Readings now arrive as a live stream
 
 ### Quality
 
-- 186 automated tests (pytest-homeassistant-custom-component) run on every change on GitHub, together with hassfest and the HACS validation, including a check that every entity from 1.0.14 keeps its unique id, entity id and name.
+- 186 automated tests (pytest-homeassistant-custom-component) run on every change on GitHub, together with hassfest and the Marketplace (HACS action) validation, including a check that every entity from 1.0.14 keeps its unique id, entity id and name.
 - In daily use on a real installation (firmware 1.0.1.17) since November 2026.
 
 <details>
