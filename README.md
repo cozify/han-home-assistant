@@ -166,4 +166,4 @@ GitHub release. The Marketplace offers it to everyone within about 10 hours.
 works back to the version in `hacs.json`.
 
 ---
-*Note: This integration is officially supported by Cozify Oy.*
+*Note: Cozify Oy develops and tests this integration. Support is given on a best-effort basis.*
