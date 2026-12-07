@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 
 import logging
+import os
 import time
 from collections import Counter
 from datetime import datetime, timedelta
@@ -1814,15 +1815,31 @@ def _load_model(path: str) -> Model | None:
     return m
 
 
-OWNER = "nilm_owner"     # the entry whose runtime is running now (cleared when it stops)
+OWNER = "learning_owner"     # the entry whose runtime is running now (cleared when it stops)
+LEGACY_DB = f"{DOMAIN}_appliances.db"   # before 1.1.0: one database for every HAN
+
+
+def db_path(hass: HomeAssistant, entry_id: str) -> str:
+    """Each HAN has its own learning database, so one HAN can never clean up another's appliances."""
+    return hass.config.path(f".storage/{DOMAIN}_appliances_{entry_id}.db")
+
+
+def _claim_legacy_db(legacy: str, own: str) -> None:
+    """The shared database of the development builds becomes the first learning HAN's own."""
+    if not os.path.exists(legacy) or os.path.exists(own):
+        return
+    for suffix in ("", "-journal", "-wal", "-shm"):
+        if os.path.exists(legacy + suffix):
+            os.replace(legacy + suffix, own + suffix)
 
 
 def learning_owner(hass: HomeAssistant) -> str | None:
     """The one HAN whose appliance learning runs: the oldest entry that has it on and is enabled.
 
-    One database without an entry column holds the learning, so it must always belong to the same
-    HAN: derived from the entries (kept in their order across restarts), never from which entry
-    happened to start first.
+    The services and the dashboard address one runtime, so the choice must not move between HANs on
+    its own: derived from the entries (kept in their order across restarts), never from which entry
+    happened to start first. Each HAN keeps its own database (db_path), so a change of owner loses
+    nothing.
     """
     for e in hass.config_entries.async_entries(DOMAIN):
         if e.options.get("appliance_learning") and e.disabled_by is None:
@@ -1848,7 +1865,8 @@ async def async_setup_nilm(hass: HomeAssistant, entry) -> NilmRuntime | None:
     data[OWNER] = entry.entry_id
     store = rt = None
     try:
-        path = hass.config.path(f".storage/{DOMAIN}_appliances.db")
+        path = db_path(hass, entry.entry_id)
+        await hass.async_add_executor_job(_claim_legacy_db, hass.config.path(f".storage/{LEGACY_DB}"), path)
         store = await hass.async_add_executor_job(Store, path)
         model = await hass.async_add_executor_job(_load_model, hass.config.path(MODEL_FILE))
         # Building the engine reads the seed library and the local database: keep it off the event loop.
@@ -1873,7 +1891,8 @@ async def async_setup_nilm(hass: HomeAssistant, entry) -> NilmRuntime | None:
     # The services are registered once but the runtime is replaced every time the
     # entry reloads (e.g. after changing options), so look it up at call time.
     def _runtime() -> NilmRuntime:
-        runtimes = [v for k, v in hass.data.get(DOMAIN, {}).items() if k.startswith("nilm_")]
+        runtimes = [v for k, v in hass.data.get(DOMAIN, {}).items()
+                    if k.startswith("nilm_") and isinstance(v, NilmRuntime)]
         if not runtimes:
             raise HomeAssistantError("Appliance learning is not turned on")
         return runtimes[-1]

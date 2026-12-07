@@ -56,8 +56,8 @@ The biggest update since the first release. Readings now arrive as a live stream
 
 ### Known limitations of appliance learning (experimental)
 
-- It runs for one Cozify HAN at a time: with several HANs, the first one that turns it on learns and the others keep it off (a warning in the log). The data of several houses in one database comes later.
-- Its local database is not trimmed yet and is kept when the integration is removed (`.storage/cozify_han_appliances.db`; delete it by hand to start over).
+- It runs for one Cozify HAN at a time: with several HANs, the one added first that has it on learns and the others keep it off (a warning in the log). Each HAN keeps its own database, so moving the learning to another HAN loses nothing.
+- Its local database is not trimmed yet and is kept when the integration is removed (`.storage/cozify_han_appliances_<entry id>.db`; delete it by hand to start over).
 - *Learn from history* and the first start of the day read a lot of recorded data on a busy installation; Home Assistant can be slow for a moment while it runs.
 
 ### Quality
