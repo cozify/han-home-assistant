@@ -6,7 +6,7 @@ import pytest
 from homeassistant.const import CONF_HOST
 from homeassistant.core import State
 from homeassistant.data_entry_flow import FlowResultType
-from pytest_homeassistant_custom_component.common import MockConfigEntry, mock_restore_cache
+from .common import MockConfigEntry, mock_restore_cache
 
 from custom_components.cozify_han.report import PROBLEM_REPORT
 from custom_components.cozify_han.const import DOMAIN
@@ -35,7 +35,7 @@ async def _setup(hass, options=None, entry_id="price_entry"):
 
 
 def _meter(hass, entry, kwh):
-    coordinator = hass.data[DOMAIN][f"coordinator_{entry.entry_id}"][0]
+    coordinator = entry.runtime_data.coordinator
     data = dict(coordinator.data)
     data["realtime"] = {**data["realtime"], "ic": kwh}
     coordinator.async_set_updated_data(data)

@@ -16,7 +16,7 @@ from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .pricing import DEFAULTS as PRICE_DEFAULTS, parse_day_month
-from .const import DEFAULT_PREFER_SSE, DOMAIN
+from .const import DEFAULT_PREFER_SSE, DOMAIN, ENTITY_NAMES, NAMES_ENGLISH, NAMES_LANGUAGE
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -101,6 +101,7 @@ def _models_from(have: list[str], user_input: dict) -> dict:
 class CozifyHanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Adding a Cozify HAN."""
     VERSION = 1
+    MINOR_VERSION = 2   # 2: entity names follow the entity_names option (1.1.1)
 
     def __init__(self) -> None:
         self._host: str | None = None
@@ -463,6 +464,12 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
                     "prefer_sse",
                     default=opts.get("prefer_sse", DEFAULT_PREFER_SSE)
                 ): bool,
+                vol.Optional(
+                    ENTITY_NAMES,
+                    default=opts.get(ENTITY_NAMES, NAMES_LANGUAGE)
+                ): selector.SelectSelector(selector.SelectSelectorConfig(
+                    options=[NAMES_ENGLISH, NAMES_LANGUAGE], translation_key=ENTITY_NAMES,
+                    mode=selector.SelectSelectorMode.LIST)),
                 vol.Optional(
                     "appliance_learning",
                     default=opts.get("appliance_learning", False)

@@ -1,0 +1,74 @@
+name: "Release"
+
+# Builds the ZIP the Marketplace installs (hacs.json: zip_release) and attaches it to a release.
+#
+# The way to release (AGENTS.md, Making a release): create the release as a DRAFT with its notes, then
+# push its tag to the release commit. This workflow then checks that the manifest version is the tag,
+# builds cozify_han.zip from the tagged commit, attaches it to the draft and publishes the draft (a
+# pre-release stays one). Published releases are immutable, so the ZIP has to be on the draft first.
+# If it fails, fix the cause and re-run the job, or run it by hand with the tag (Actions → Release).
+#
+# A release published directly still gets the ZIP here, unless the repository's releases are immutable;
+# then this fails, and that version cannot be installed: make the next one through a draft.
+
+on:
+  push:
+    tags: ["*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag of the draft release to build, attach and publish"
+        required: true
+  release:
+    types: ["published"]
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: "ubuntu-latest"
+    name: "Release ZIP"
+    env:
+      TAG: "${{ github.event.release.tag_name || inputs.tag || github.ref_name }}"
+      GH_TOKEN: "${{ github.token }}"
+    steps:
+      - name: "Find the release"
+        id: release
+        run: |
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft > release.json; then
+            echo "::error::no release for $TAG: create the draft release with its notes, then re-run this job"
+            exit 1
+          fi
+          draft=$(python3 -c 'import json; print(str(json.load(open("release.json"))["isDraft"]).lower())')
+          if [ "$GITHUB_EVENT_NAME" != "release" ] && [ "$draft" != "true" ]; then
+            echo "::error::the release $TAG is already published; this publishes drafts"
+            exit 1
+          fi
+          echo "draft=$draft" >> "$GITHUB_OUTPUT"
+
+      - name: "Check out the tag"
+        uses: "actions/checkout@v6"
+        with:
+          ref: "refs/tags/${{ github.event.release.tag_name || inputs.tag || github.ref_name }}"
+
+      - name: "The manifest version is the tag"
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("custom_components/cozify_han/manifest.json"))["version"])')
+          if [ "$version" != "$TAG" ]; then
+            echo "::error::manifest.json says $version, the tag is $TAG"
+            exit 1
+          fi
+
+      - name: "Build cozify_han.zip"
+        run: |
+          cd custom_components/cozify_han
+          zip -r -X "$RUNNER_TEMP/cozify_han.zip" . -x "*__pycache__*" "*.pyc"
+          unzip -l "$RUNNER_TEMP/cozify_han.zip"
+
+      - name: "Attach it to the release"
+        run: gh release upload "$TAG" "$RUNNER_TEMP/cozify_han.zip" --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: "Publish the draft"
+        if: steps.release.outputs.draft == 'true'
+        run: gh release edit "$TAG" --draft=false --repo "$GITHUB_REPOSITORY"

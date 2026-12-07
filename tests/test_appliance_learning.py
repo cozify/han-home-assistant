@@ -4,7 +4,7 @@ from itertools import count
 from unittest.mock import patch
 
 from homeassistant.const import CONF_HOST
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events
+from .common import MockConfigEntry, async_capture_events
 
 from custom_components.cozify_han.const import DOMAIN
 from custom_components.cozify_han.nilm_runtime import EVENT_DETECTED, EVENT_UNKNOWN
@@ -31,7 +31,7 @@ def _meter(p1, p2=100, p3=100):
 
 
 async def _feed(hass, entry, segs):
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     clock = count(int(time.time()) + 1000 + _feed.calls * 100_000, 10)   # always after real samples
     _feed.calls += 1
     with patch("custom_components.cozify_han.nilm_runtime._now", lambda: next(clock)):
@@ -49,7 +49,7 @@ async def test_off_by_default_creates_no_learning_entities(hass, mock_han):
     mock_han()
     entry = await _setup(hass, {})
     assert hass.states.get(UNKNOWN) is None
-    assert f"nilm_{entry.entry_id}" not in hass.data.get(DOMAIN, {})
+    assert getattr(entry, "runtime_data", None) is None or entry.runtime_data.nilm is None
 
 
 async def test_unknown_event_fires_and_can_be_labelled(hass, mock_han, tmp_path):
@@ -111,10 +111,17 @@ async def test_services_still_work_after_reload(hass, mock_han, tmp_path):
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
-    # would raise "Cannot operate on a closed database" with the old runtime
-    await hass.services.async_call(DOMAIN, "ignore_cycle", {"cycle_id": 1}, blocking=True)
-    await hass.services.async_call(
-        DOMAIN, "label_cycle", {"cycle_id": 1, "name": "Kettle", "category": "kitchen"}, blocking=True)
+    # would raise "Cannot operate on a closed database" with the old runtime; with the new one the
+    # database is read, and an event that does not exist is refused instead of ignored silently
+    import pytest
+    from homeassistant.exceptions import ServiceValidationError
+
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(DOMAIN, "ignore_cycle", {"cycle_id": 1}, blocking=True)
+    assert err.value.translation_key == "unknown_cycle"
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN, "label_cycle", {"cycle_id": 1, "name": "Kettle", "category": "kitchen"}, blocking=True)
 
 
 async def test_named_appliance_gets_its_own_entity(hass, mock_han, tmp_path):
@@ -139,7 +146,7 @@ async def test_named_appliance_gets_its_own_entity(hass, mock_han, tmp_path):
     await _feed(hass, entry, [(30, (200, 100, 100)), (90, (200, 100, 740)), (30, (200, 100, 100))])
     assert hass.states.get("binary_sensor.cozify_han_luftavfuktare").state == "on"   # within the hold
 
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     last_end = rt.seen["Luftavfuktare"]["end"]
     assert rt.running("Luftavfuktare", now=last_end + 60) is True
     later = last_end + nilm_runtime.HOLD_S + 60

@@ -23,7 +23,8 @@ from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 from .pricing import FLAT, TARIFF_STATES, CostMeter, Pricing, RollingMeter, cheap_now, cheapest_period, price_at
-from .sensor import MINOR_UNITS, CozifyBaseEntity
+from .entity import CozifyBaseEntity
+from .sensor import MINOR_UNITS
 
 
 class PriceRuntime:

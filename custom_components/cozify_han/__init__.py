@@ -1,19 +1,42 @@
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from .const import DOMAIN
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
+from .const import ENTITY_NAMES, NAMES_ENGLISH
+from .coordinator import HanConfigEntry, async_setup_han
 from .dashboard import async_setup_dashboard
-from .nilm_runtime import async_setup_nilm, release_nilm
+from .const import DOMAIN
+from .nilm_runtime import async_register_services, async_setup_nilm, release_nilm
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 # Named appliances, and the entities for naming events from a dashboard
 LATER_PLATFORMS = ["binary_sensor", "select", "text", "button"]
 # Imported here so that sensor.py is loaded at once
 from . import sensor 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the integration's actions once, whatever entries there are."""
+    async_register_services(hass)
+    return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """1.1 -> 1.2: an entry made before 1.1.1 keeps English entity names, as it had in 1.0.14."""
+    if entry.version > 1:
+        return False
+    if entry.minor_version < 2:
+        options = dict(entry.options)
+        options.setdefault(ENTITY_NAMES, NAMES_ENGLISH)
+        hass.config_entries.async_update_entry(entry, options=options, minor_version=2)
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: HanConfigEntry) -> bool:
     """Set up the integration."""
-    
-    # Register the update listener (reloads only when the options change)
-    hass.data.setdefault(DOMAIN, {})[f"options_{entry.entry_id}"] = dict(entry.options)
+    # Read the HAN first: if it does not answer, Home Assistant retries the setup later
+    entry.runtime_data = await async_setup_han(hass, entry)
+    # Reloads only when the options change (compared with the options the entry was loaded with)
     entry.async_on_unload(entry.add_update_listener(update_listener))
 
     # sensor is imported at the top, so forwarding to it below does not block the event loop
@@ -43,15 +66,18 @@ async def update_listener(hass: HomeAssistant, entry: ConfigEntry):
     Only an options change reloads the integration. Other entry updates, such as
     setting the unique id at the first start of 1.4.0, must not restart it.
     """
-    if hass.data.get(DOMAIN, {}).get(f"options_{entry.entry_id}") == dict(entry.options):
+    han = getattr(entry, "runtime_data", None)
+    if han is not None and han.options == dict(entry.options):
         return
     await hass.config_entries.async_reload(entry.entry_id)
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload the integration."""
-    rt = hass.data.get(DOMAIN, {}).pop(f"nilm_{entry.entry_id}", None)
-    if rt is not None:
-        await rt.async_stop()
+    if not await hass.config_entries.async_unload_platforms(entry, ["sensor", *LATER_PLATFORMS]):
+        return False
+    han = entry.runtime_data
+    if han.nilm is not None:
+        await han.nilm.async_stop()
+        han.nilm = None
     release_nilm(hass, entry.entry_id)
-    hass.data.get(DOMAIN, {}).pop(f"coordinator_{entry.entry_id}", None)
-    return await hass.config_entries.async_unload_platforms(entry, ["sensor", *LATER_PLATFORMS])
+    return True

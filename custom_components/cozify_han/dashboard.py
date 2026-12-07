@@ -22,6 +22,7 @@ from homeassistant.loader import async_get_integration
 from .report import PROBLEM_REPORT
 from .pricing import FLAT, Pricing
 from .household import answered as household_answered
+from .coordinator import nilm_for
 from .const import DEFAULT_PREFER_SSE, DOMAIN
 
 URL_BASE = f"/{DOMAIN}"
@@ -90,7 +91,7 @@ def meters(hass: HomeAssistant) -> list[dict]:
             "loaded": entry.state is ConfigEntryState.LOADED,
             # running, not just switched on: with several HANs only one learns, and the others'
             # dashboards must not offer actions that would reach that one
-            "learning": f"nilm_{entry.entry_id}" in hass.data.get(DOMAIN, {}),
+            "learning": nilm_for(entry) is not None,
             "learning_elsewhere": bool(options.get("appliance_learning"))
             and hass.data.get(DOMAIN, {}).get("learning_owner") not in (None, entry.entry_id),
             "test": bool(options.get("test_device")),

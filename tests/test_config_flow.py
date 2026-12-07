@@ -6,7 +6,7 @@ from homeassistant.const import CONF_HOST
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from .common import MockConfigEntry
 
 from custom_components.cozify_han.const import DOMAIN
 
@@ -141,9 +141,32 @@ async def test_serial_comes_from_status_when_startup_read_fails(hass, aioclient_
         return await real_get(self, url, *a, **k)
 
     real_get = aiohttp.ClientSession.get
-    with _patch("custom_components.cozify_han.sensor.asyncio.sleep", return_value=None), \
+    with _patch("custom_components.cozify_han.coordinator.asyncio.sleep", return_value=None), \
             _patch.object(aiohttp.ClientSession, "get", flaky_get):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
     assert hass.states.get("sensor.cozify_han_serial_number").state == HAN_INFO["serial"]
     assert entry.unique_id == HAN_INFO["serial"]
+
+
+async def test_discovered_device_that_does_not_answer_is_ignored(hass, aioclient_mock):
+    aioclient_mock.get(f"http://{HOST}/han", status=503)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_ZEROCONF}, data=_zeroconf())
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "cannot_connect"
+
+
+async def test_address_that_is_not_a_han(hass, aioclient_mock):
+    aioclient_mock.get(f"http://{HOST}/han", text="null")
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_HOST: HOST})
+    assert result["type"] is FlowResultType.FORM and result["errors"] == {"base": "cannot_connect"}
+
+
+async def test_address_that_does_not_answer(hass, aioclient_mock):
+    import aiohttp
+
+    aioclient_mock.get(f"http://{HOST}/han", exc=aiohttp.ClientError("no route"))
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_HOST: HOST})
+    assert result["type"] is FlowResultType.FORM and result["errors"] == {"base": "cannot_connect"}

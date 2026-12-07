@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from homeassistant.const import CONF_HOST
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from .common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.cozify_han.const import DOMAIN
 from custom_components.cozify_han.stream import SseParser
@@ -43,7 +43,7 @@ async def test_slow_endpoints_are_not_read_on_every_poll(hass, mock_han):
     # /han is also read once at startup for the device info
     assert len(_calls(aioclient_mock, "/han")) == 2
 
-    with patch("custom_components.cozify_han.sensor.monotonic", return_value=10**9):
+    with patch("custom_components.cozify_han.coordinator.monotonic", return_value=10**9):
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=400))
         await hass.async_block_till_done()
     assert len(_calls(aioclient_mock, "/configuration")) == 2
@@ -156,6 +156,7 @@ async def test_stream_is_retried_after_it_drops(hass, mock_han):
             return FakeResp([line + b"\n" for line in body.split(b"\n")])
 
     class Coord:
+        last_update_success = True
         data = {}
 
         def async_set_updated_data(self, d):
@@ -205,6 +206,7 @@ def _flapping_stream(stream_mod, sleeps, stop_after):
             return FakeResp([line + b"\n" for line in body.split(b"\n")])
 
     class Coord:
+        last_update_success = True
         data = {}
 
         def async_set_updated_data(self, d):
@@ -239,6 +241,7 @@ async def test_pushed_state_wins_and_a_stalled_refresh_does_not_hold_the_stream(
     from custom_components.cozify_han import stream as stream_mod
 
     class Coord:
+        last_update_success = True
         data = {"status": {"online": True, "fw": "1"}, "config": {"tariff": "fixed"}}
 
         def async_set_updated_data(self, d):
@@ -296,7 +299,7 @@ def test_firmware_without_sse_is_rechecked_every_15_minutes():
 async def test_one_missed_reading_does_not_make_the_sensors_unavailable(hass, mock_han):
     """Many things read the same meter; it timed out about every third minute and every sensor blinked."""
     import aiohttp
-    from custom_components.cozify_han import sensor as sensor_mod
+    from custom_components.cozify_han import coordinator as sensor_mod
     mock = mock_han()
     await _setup(hass, {"use_sse": False})
     before = hass.states.get(POWER_L1).state

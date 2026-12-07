@@ -5,6 +5,9 @@ from homeassistant.components.button import ButtonEntity
 
 from .naming import NamingEntity, shared
 
+# Actions change the shared appliance learning state: one at a time (nothing is sent to the HAN)
+PARALLEL_UPDATES = 1
+
 
 async def async_setup_entry(hass, entry, async_add_entities):
     got = shared(hass, entry)

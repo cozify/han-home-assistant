@@ -54,7 +54,7 @@ async def test_describe_step_adds_changes_and_removes(hass, mock_han, tmp_path):
     assert entry.options["described"] == [
         {"name": "Torktumlaren", "model": "", "text": "Bosch, en timme på eftermiddagen"}]
     assert entry.options["appliance_learning"] is True
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     assert any(s.name == "Torktumlaren" and s.id.startswith("desc:") for s in rt.engine.library.sigs)
     got = await hass.services.async_call(DOMAIN, "export_cycles", {}, blocking=True, return_response=True)
     assert got["described"][0]["understood_as"] == "dryer"

@@ -2,7 +2,7 @@
 from homeassistant.const import CONF_HOST
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import area_registry as ar, entity_registry as er, issue_registry as ir
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from .common import MockConfigEntry
 
 from custom_components.cozify_han.const import DOMAIN
 from custom_components.cozify_han.houses import excluded_areas, suggest_areas, unassigned_areas
