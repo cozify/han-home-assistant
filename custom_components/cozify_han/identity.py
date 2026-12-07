@@ -1,0 +1,142 @@
+"""The HAN's identity: the uuid in its own /han answer.
+
+The uuid identifies the HAN everywhere: the config entry's unique id and the device's identifier. The MAC
+address is a connection of the device, never its identity. Entries and devices made by earlier versions
+were identified by the serial number or the MAC address; `async_reconcile` moves them to the uuid and
+keeps the same device, so its id, area, name, entities and automations stay as they were.
+"""
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from homeassistant.config_entries import SOURCE_IGNORE, ConfigEntry
+from homeassistant.const import CONF_HOST
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
+
+from .const import DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
+
+# Minor version 3: the entry's unique id and its device's identifier are the HAN's uuid.
+UUID_MINOR_VERSION = 3
+
+_logged: set[tuple[str, str]] = set()     # (entry id, what): each of these is logged once per entry
+
+
+def _log_once(entry: ConfigEntry, what: str, level: int, message: str, *args: Any) -> None:
+    if (entry.entry_id, what) not in _logged:
+        _logged.add((entry.entry_id, what))
+        _LOGGER.log(level, message, *args)
+
+
+def uuid_from_info(info: dict[str, Any] | None) -> str | None:
+    """The uuid of a /han answer (firmware 0.0.1.35 and later), or None."""
+    uuid = str((info or {}).get("uuid") or "").strip().lower()
+    return uuid or None
+
+
+def unique_id_from_info(info: dict[str, Any] | None) -> str | None:
+    """The config entry's unique id: the uuid; firmware without one falls back to the serial, then the MAC."""
+    info = info or {}
+    if uuid := uuid_from_info(info):
+        return uuid
+    if serial := info.get("serial"):
+        return str(serial)
+    mac = info.get("mac")
+    return str(mac).lower() if mac else None
+
+
+def _legacy_unique_ids(info: dict[str, Any]) -> set[str]:
+    """What earlier versions used as the unique id of this HAN."""
+    ids = set()
+    if serial := info.get("serial"):
+        ids.add(str(serial))
+    if mac := info.get("mac"):
+        ids.update({str(mac), str(mac).lower()})
+    return ids
+
+
+@callback
+def async_find_legacy_entry(hass: HomeAssistant, info: dict[str, Any], host: str,
+                            include_ignore: bool = False) -> ConfigEntry | None:
+    """An entry for this HAN made by an earlier version: by its serial or MAC as the unique id, or with no
+    unique id at all (before 1.4.0) by its address. A HAN the user ignored counts only when asked to."""
+    legacy = _legacy_unique_ids(info)
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry.source == SOURCE_IGNORE:
+            if include_ignore and entry.unique_id in legacy:
+                return entry
+            continue
+        if entry.unique_id in legacy or (entry.unique_id is None and entry.data.get(CONF_HOST) == host):
+            return entry
+    return None
+
+
+def _han_device(hass: HomeAssistant, entry: ConfigEntry) -> dr.DeviceEntry | None:
+    """The entry's own HAN device, whatever identified it (the uuid, the MAC, or the entry id)."""
+    for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
+        if any(domain == DOMAIN for domain, _ in device.identifiers):
+            return device
+    return None
+
+
+def _uuid_taken(hass: HomeAssistant, entry: ConfigEntry, uuid: str) -> bool:
+    return any(other.unique_id == uuid for other in hass.config_entries.async_entries(DOMAIN)
+               if other.entry_id != entry.entry_id)
+
+
+@callback
+def async_reconcile(hass: HomeAssistant, entry: ConfigEntry,
+                    info: dict[str, Any]) -> tuple[set[tuple[str, str]], set[tuple[str, str]], bool]:
+    """Give the entry and its device the HAN's uuid, keeping the device that exists.
+
+    Returns the identifiers and connections the entities' device info must use, and whether the entry is
+    done (unique id and device on the uuid). When it is not, the device keeps what identified it before,
+    so nothing creates a second device.
+    """
+    device = _han_device(hass, entry)
+    mac = info.get("mac")
+    legacy_identifiers = set(device.identifiers) if device else {(DOMAIN, mac or entry.entry_id)}
+    uuid = uuid_from_info(info)
+
+    if uuid is None:
+        if info:
+            _log_once(entry, "no_uuid", logging.WARNING,
+                      "The HAN at %s does not report a uuid (firmware older than 0.0.1.35); it is identified "
+                      "by its serial number or MAC address until its firmware is updated", entry.data.get(CONF_HOST))
+            # Entries made before 1.4.0 have no unique id: the serial lets discovery recognise this HAN
+            uid = unique_id_from_info(info)
+            if entry.unique_id is None and uid and not _uuid_taken(hass, entry, uid):
+                hass.config_entries.async_update_entry(entry, unique_id=uid)
+        return legacy_identifiers, set(), False
+
+    if entry.unique_id != uuid and _uuid_taken(hass, entry, uuid):
+        _log_once(entry, "uuid_taken", logging.WARNING,
+                  "Another Cozify HAN entry already has this HAN's uuid; the entry %s is left as it is. "
+                  "Remove the duplicate entry", entry.title)
+        return legacy_identifiers, set(), False
+
+    identifiers = {(DOMAIN, uuid)}
+    connections = {(dr.CONNECTION_NETWORK_MAC, dr.format_mac(str(mac)))} if mac else set()
+    if device is not None and set(device.identifiers) != identifiers:
+        try:
+            changes: dict[str, Any] = {"new_identifiers": identifiers}
+            if connections - set(device.connections):     # the full set: merge_* is deprecated (2026.12)
+                changes["new_connections"] = set(device.connections) | connections
+            dr.async_get(hass).async_update_device(device.id, **changes)
+        except dr.DeviceCollisionError as err:
+            _log_once(entry, "device_collision", logging.WARNING,
+                      "Could not move the HAN device of %s to its uuid: %s", entry.title, err)
+            return legacy_identifiers, set(), False
+        _LOGGER.info("The HAN device of %s is now identified by its uuid", entry.title)
+
+    updates: dict[str, Any] = {}
+    if entry.unique_id != uuid:
+        updates["unique_id"] = uuid
+    if entry.minor_version < UUID_MINOR_VERSION:
+        updates["minor_version"] = UUID_MINOR_VERSION
+    if updates:
+        hass.config_entries.async_update_entry(entry, **updates)
+    return identifiers, connections, True

@@ -19,8 +19,7 @@ try:    # Home Assistant 2026.12+: the coordinator logs an unreachable device on
 except ImportError:     # older releases log the first failure (once) themselves
     UpdateFailedUnreachable = UpdateFailed
 
-from .config_flow import unique_id_from_info
-from .const import DOMAIN
+from .identity import async_reconcile, uuid_from_info
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,6 +42,9 @@ class HanData:
     extras: Any                       # async_extras(current, pushed): everything except the meter readings
     nilm: Any = None                  # appliance learning runtime, when it is on
     options: dict[str, Any] = field(default_factory=dict)   # the options the entry was loaded with
+    # The device's identifiers and connections for the entities' device info (identity.async_reconcile)
+    device_identifiers: set[tuple[str, str]] = field(default_factory=set)
+    device_connections: set[tuple[str, str]] = field(default_factory=set)
 
 
 type HanConfigEntry = ConfigEntry[HanData]
@@ -72,27 +74,6 @@ async def async_setup_han(hass: HomeAssistant, entry: ConfigEntry) -> HanData:
                 _LOGGER.warning("Could not read the device information at start: %s", err)
             else:
                 await asyncio.sleep(2)
-
-    # Entries made before 1.4.0 have no unique id: use the serial, so that
-    # discovery recognises this HAN and can follow a changed IP address.
-    if entry.unique_id is None and (uid := unique_id_from_info(device_info_init)):
-        taken = any(e.unique_id == uid for e in hass.config_entries.async_entries(DOMAIN)
-                    if e.entry_id != entry.entry_id)
-        if not taken:
-            hass.config_entries.async_update_entry(entry, unique_id=uid)
-
-    if entry.unique_id is None and not device_info_init:
-        # /han did not answer at startup: set the unique id from the first status we get
-        def _late_unique_id() -> None:
-            status = (coordinator.data or {}).get("status") or {}
-            uid2 = unique_id_from_info(status)
-            if entry.unique_id is None and uid2 and not any(
-                    e.unique_id == uid2 for e in hass.config_entries.async_entries(DOMAIN)
-                    if e.entry_id != entry.entry_id):
-                hass.config_entries.async_update_entry(entry, unique_id=uid2)
-        late_unique_id = _late_unique_id
-    else:
-        late_unique_id = None
 
     # Latest /prices response, refreshed at most every PRICES_REFRESH_SECONDS
     price_cache = {"data": {}, "fetched": None}
@@ -219,11 +200,41 @@ async def async_setup_han(hass: HomeAssistant, entry: ConfigEntry) -> HanData:
     )
 
     await coordinator.async_config_entry_first_refresh()
-    if late_unique_id is not None:
-        late_unique_id()
-        if entry.unique_id is None:
-            entry.async_on_unload(coordinator.async_add_listener(late_unique_id))
+    han = HanData(coordinator=coordinator, device_info=device_info_init, host=host, session=session,
+                  extras=async_extras, options=dict(entry.options))
+    _async_setup_identity(hass, entry, han)
+    return han
 
 
-    return HanData(coordinator=coordinator, device_info=device_info_init, host=host, session=session,
-                   extras=async_extras, options=dict(entry.options))
+def _async_setup_identity(hass: HomeAssistant, entry: ConfigEntry, han: HanData) -> None:
+    """Move the entry and its device to the HAN's uuid before the platforms are set up.
+
+    The first refresh has read /han (it fails when /han does not answer), so its status is there even when
+    the first read above failed. If the HAN does not tell a uuid yet, the entry keeps its earlier identity
+    and the move is tried again whenever a later status arrives, and at the next start.
+    """
+    coordinator = han.coordinator
+    info = han.device_info or (coordinator.data or {}).get("status") or {}
+    han.device_identifiers, han.device_connections, done = async_reconcile(hass, entry, info)
+    if done:
+        return
+    state = {"status": info, "unsub": None}
+
+    def _later() -> None:
+        status = (coordinator.data or {}).get("status") or {}
+        if not status or status is state["status"]:
+            return      # nothing new: the status is read again only every few minutes
+        state["status"] = status
+        han.device_identifiers, han.device_connections, finished = async_reconcile(hass, entry, status)
+        if (finished or uuid_from_info(status)) and state["unsub"] is not None:
+            state["unsub"]()        # tried with a uuid: what is left waits for the next start
+            state["unsub"] = None
+
+    state["unsub"] = coordinator.async_add_listener(_later)
+
+    def _unload() -> None:
+        if state["unsub"] is not None:
+            state["unsub"]()
+            state["unsub"] = None
+
+    entry.async_on_unload(_unload)

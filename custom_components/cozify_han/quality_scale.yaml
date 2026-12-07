@@ -28,7 +28,9 @@ rules:
   runtime-data: done
   test-before-configure: done
   test-before-setup: done
-  unique-config-entry: done
+  unique-config-entry:
+    status: done
+    comment: The unique id is the uuid the HAN reports at /han, on every path (zeroconf, DHCP, manual address).
 
   # Silver
   action-exceptions: done
@@ -47,7 +49,9 @@ rules:
   # Gold
   devices: done
   diagnostics: todo
-  discovery: done
+  discovery:
+    status: done
+    comment: mDNS _cozify._tcp matched by its vendor and model TXT records; the _http._tcp name and the DHCP host name match too. Every path reads the identity from /han.
   discovery-update-info: done
   docs-data-update: done
   docs-examples: done

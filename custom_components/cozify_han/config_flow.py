@@ -17,6 +17,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .pricing import DEFAULTS as PRICE_DEFAULTS, parse_day_month
 from .const import DEFAULT_PREFER_SSE, DOMAIN, ENTITY_NAMES, NAMES_ENGLISH, NAMES_LANGUAGE
+from .identity import UUID_MINOR_VERSION, async_find_legacy_entry, unique_id_from_info
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -66,15 +67,6 @@ async def async_fetch_han_info(hass: HomeAssistant, host: str) -> dict[str, Any]
     return info
 
 
-def unique_id_from_info(info: dict[str, Any]) -> str | None:
-    """The HAN's serial number (or MAC address) identifies it even when its IP changes."""
-    serial = info.get("serial")
-    if serial:
-        return str(serial)
-    mac = info.get("mac")
-    return str(mac).lower() if mac else None
-
-
 def _household_fields(opts) -> dict:
     """How the home is heated and which big appliances it has (the same questions at setup and under Configure)."""
     from .household import HAVE, HEATING, HEATINGS, KINDS
@@ -101,7 +93,8 @@ def _models_from(have: list[str], user_input: dict) -> dict:
 class CozifyHanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Adding a Cozify HAN."""
     VERSION = 1
-    MINOR_VERSION = 2   # 2: entity names follow the entity_names option (1.1.1)
+    # 2: entity names follow the entity_names option (1.1.1); 3: the unique id and the device are the uuid
+    MINOR_VERSION = UUID_MINOR_VERSION
 
     def __init__(self) -> None:
         self._host: str | None = None
@@ -126,6 +119,8 @@ class CozifyHanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 if uid := unique_id_from_info(info):
                     await self.async_set_unique_id(uid)
                     self._abort_if_unique_id_configured(updates={CONF_HOST: host})
+                if self._async_update_legacy_entry(info, host):
+                    return self.async_abort(reason="already_configured")
                 name = (user_input.get("name") or "").strip()
                 self._title, self._data = name or f"Cozify HAN ({host})", {CONF_HOST: host}
                 return await self.async_step_home()
@@ -183,19 +178,42 @@ class CozifyHanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             info = await async_fetch_han_info(self.hass, host)
         except CannotConnect:
             return self.async_abort(reason="cannot_connect")
-        uid = unique_id_from_info(info) or name.lower()
+        # The identity is the uuid in the HAN's own answer, never the mDNS or DHCP name
+        if not (uid := unique_id_from_info(info)):
+            return self.async_abort(reason="no_identity")
         await self.async_set_unique_id(uid)
         # Already added: follow a changed IP address instead of asking again.
         self._abort_if_unique_id_configured(updates={CONF_HOST: host})
-        # Added before 1.4.0 (no unique id yet): recognise it by its address.
-        for entry in self._async_current_entries(include_ignore=False):
-            if entry.unique_id is None and entry.data.get(CONF_HOST) == host:
-                self.hass.config_entries.async_update_entry(entry, unique_id=uid)
-                return self.async_abort(reason="already_configured")
+        if self._async_update_legacy_entry(info, host):
+            return self.async_abort(reason="already_configured")
         self._host = host
         self._name = info.get("hostname") or name
         self.context["title_placeholders"] = {"name": self._name}
         return await self.async_step_discovery_confirm()
+
+    @callback
+    def _async_update_legacy_entry(self, info: dict[str, Any], host: str) -> bool:
+        """An entry an earlier version made for this HAN (unique id = serial or MAC, or none before 1.4.0):
+        give it the uuid and the current address instead of adding the HAN again. The device moves to the
+        uuid when the entry is next set up."""
+        # as _abort_if_unique_id_configured: an ignored HAN stays ignored when discovered, not when added by hand
+        entry = async_find_legacy_entry(self.hass, info, host,
+                                        include_ignore=self.source != config_entries.SOURCE_USER)
+        if entry is None:
+            return False
+        updates: dict[str, Any] = {}
+        uid = unique_id_from_info(info)
+        if uid and entry.unique_id != uid:
+            updates["unique_id"] = uid
+        if entry.source != config_entries.SOURCE_IGNORE and entry.data.get(CONF_HOST) != host:
+            updates["data"] = {**entry.data, CONF_HOST: host}
+        if updates:
+            self.hass.config_entries.async_update_entry(entry, **updates)
+        state = config_entries.ConfigEntryState
+        if ("data" in updates and entry.state in (state.LOADED, state.SETUP_RETRY)) or (
+                self.source != config_entries.SOURCE_USER and entry.state is state.SETUP_RETRY):
+            self.hass.config_entries.async_schedule_reload(entry.entry_id)      # found, so it answers now
+        return True
 
     async def async_step_discovery_confirm(self, user_input=None):
         """Ask once before adding a discovered HAN."""

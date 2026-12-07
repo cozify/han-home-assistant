@@ -13,7 +13,8 @@ if importlib.util.find_spec("pytest_homeassistant_custom_component"):
 
 HOST = "192.0.2.10"
 
-HAN_INFO = {"name": "Cozify HAN", "version": "1.0.1.17", "serial": "SN-TEST", "mac": "aa:bb:cc:dd:ee:ff"}
+UUID = "00000000-0000-0000-0000-0000000000a1"
+HAN_INFO = {"uuid": UUID, "name": "Cozify HAN", "version": "1.0.1.17", "serial": "SN-TEST", "mac": "aa:bb:cc:dd:ee:ff"}
 METER = {"ic": 1000.5, "ec": 0.0, "p": [600, 200, 200, 200], "pi": [600, 200, 200, 200],
          "pe": [0, 0, 0, 0], "u": [230, 231, 232], "i": [1.0, 1.1, 1.2], "r": [0, 0, 0, 0], "ts": 1735682400}
 CONFIG = {"p": 10.0, "t": "Europe/Helsinki", "v": "1.0.1.17", "s": True, "m": {"f": 25}}

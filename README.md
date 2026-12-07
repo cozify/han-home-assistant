@@ -46,7 +46,7 @@ Custom integration for Home Assistant to fetch real-time energy data from the Co
 - **Reactive Power:** Support for reactive power monitoring (VAr).
 - **Energy Statistics:** Total imported and exported energy for Home Assistant Energy Dashboard.
 - **Live readings:** Readings arrive as a live stream (Server-Sent Events) the moment the HAN sends them, with polling as an automatic fallback.
-- **Automatic discovery:** Home Assistant finds the Cozify HAN on your network and follows it if its IP address changes.
+- **Automatic discovery:** Home Assistant finds the Cozify HAN on your network and follows it if its IP address changes. The HAN is recognised by its own unique identifier (the `uuid` it reports at `http://<address>/han`), however it was found or added; installations from earlier versions move to it at the first start with the HAN reachable, keeping the same device, entities and history.
 - **Electricity Price:** The price currently in use by the HAN (the spot price when spot pricing is enabled on the device), including the known price slots.
 - **Price and cost:** The price you really pay (spot margin, transfer tariff, tax, monthly fees), the cost of today and this month, and a *Cheap Electricity Now* sensor. Set up under **Configure → Price and tariffs**.
 - **Ready-made dashboard:** Power, price, phases, consumption and recognised appliances in a few clicks.

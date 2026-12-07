@@ -51,7 +51,8 @@
     },
     "abort": {
       "already_configured": "Tämä laite on jo määritetty.",
-      "cannot_connect": "Cozify HAN löytyi, mutta siihen ei saatu yhteyttä."
+      "cannot_connect": "Cozify HAN löytyi, mutta siihen ei saatu yhteyttä.",
+      "no_identity": "Laite vastasi, mutta ei kertonut, mikä Cozify HAN se on."
     }
   },
   "options": {

@@ -51,7 +51,8 @@
     },
     "abort": {
       "already_configured": "This HAN is already set up.",
-      "cannot_connect": "Found a Cozify HAN, but could not connect to it."
+      "cannot_connect": "Found a Cozify HAN, but could not connect to it.",
+      "no_identity": "The device answered, but did not tell which Cozify HAN it is."
     }
   },
   "options": {
