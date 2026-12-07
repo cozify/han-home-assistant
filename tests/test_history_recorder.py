@@ -6,8 +6,7 @@ import pytest
 from homeassistant.const import CONF_HOST
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events
-from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
+from .common import MockConfigEntry, async_capture_events, async_wait_recording_done
 
 from custom_components.cozify_han.const import DOMAIN
 from custom_components.cozify_han.nilm_runtime import EVENT_DETECTED, EVENT_UNKNOWN
@@ -111,7 +110,7 @@ async def test_todays_charging_is_read_from_history(
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     await rt.async_backfill_today()
     m = rt.meters.meters[charger.entity_id]
     assert m.role == "charger" and 5900 < m.wh < 6100 and m.peak == 6000
@@ -127,7 +126,7 @@ async def test_past_days_are_filled_from_history(recorder_mock, hass, mock_han, 
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     await rt._async_history_usage()                       # nothing recorded yet: must not fail
     assert rt.store.usage_days() <= {dt_util.now().date().isoformat()}
     rt.store.add_usage([("2026-01-01", "__total__", 30.0, None), ("2026-01-01", "Bastun", 6.0, 0.5)])

@@ -2,6 +2,36 @@
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.1.1-rc2 – 2026-12-07
+
+Everything in 1.1.1-rc1, plus groundwork for the Home Assistant integration quality scale (Bronze): the integration now names its entities the way Home Assistant recommends, keeps its state where Home Assistant expects it and has its actions registered once. Nothing changes in how it works.
+
+**Do I need to do anything?** No. Entity ids, history, automations and the dashboard stay as they are. Two names can look different: if you have renamed the Cozify HAN device, its entities' names now start with your device name; and appliance entities (appliance learning) are named "Cozify HAN Sauna" instead of "Sauna". Names you have given entities yourself are kept.
+
+<details>
+<summary>Technical details</summary>
+
+- Entities set `has_entity_name`; the name is the device name plus the entity's own name.
+- Per-entry state lives in `entry.runtime_data`; the actions are registered in `async_setup`.
+- `quality_scale.yaml` lists every rule of the quality scale and its state.
+- The full tests run on Home Assistant 2026.7–2026.12.
+
+</details>
+
+## 1.1.1-rc1 – 2026-12-07
+
+You choose the language of the entity names: **English** or **Home Assistant's language**. Finnish, Swedish and English are supported; with any other language the names are in English. In 1.1.0 the names always followed the language of Home Assistant, although the release notes said that names stay as they are.
+
+**Do I need to do anything?** No. Update and restart Home Assistant: if you added the HAN before this version, the names are English again, as before 1.1.0. To change the choice, open **Configure → General → Entity names**; no reinstall is needed. A HAN added from this version on follows Home Assistant's language. Entity ids, history, automations and the dashboard stay as they are either way, and names you have given entities yourself are kept.
+
+<details>
+<summary>Technical details</summary>
+
+- New option `entity_names` (`english` or `language`) under *Configure → General*.
+- The config entry moves to minor version 2; an entry made before it gets `entity_names: english` (an option already set is kept).
+
+</details>
+
 ## 1.1.0 – 2026-12-07
 
 The biggest update since the first release. Readings now arrive as a live stream the moment the Cozify HAN sends them, Home Assistant finds the HAN on the network by itself, and a new sensor shows the electricity price the HAN is using. The integration asks much less of the device. New, experimental and off by default: the integration can learn to recognise your appliances from the meter readings alone, entirely locally. A ready-made dashboard shows all of this in a few clicks. And a new guided setting, *Price and tariffs*, turns the HAN's energy price into the price you really pay (margin, transfer tariff, tax, monthly fees) and the cost of today and this month.

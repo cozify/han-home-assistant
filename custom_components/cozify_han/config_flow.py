@@ -16,7 +16,7 @@ from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .pricing import DEFAULTS as PRICE_DEFAULTS, parse_day_month
-from .const import DEFAULT_PREFER_SSE, DOMAIN
+from .const import DEFAULT_PREFER_SSE, DOMAIN, ENTITY_NAMES, NAMES_ENGLISH, NAMES_LANGUAGE
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -101,6 +101,7 @@ def _models_from(have: list[str], user_input: dict) -> dict:
 class CozifyHanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Adding a Cozify HAN."""
     VERSION = 1
+    MINOR_VERSION = 2   # 2: entity names follow the entity_names option (1.1.1)
 
     def __init__(self) -> None:
         self._host: str | None = None
@@ -220,7 +221,32 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
         """Choose what to change: the integration itself, or price and tariffs."""
         from .report import PROBLEM_REPORT
         return self.async_show_menu(step_id="init", menu_options=[
-            "guide", "describe", "house", "household", "general", "pricing", *(["report"] if PROBLEM_REPORT else [])])
+            "guide", "describe", "house", "household", "general", "pricing", "alarms", "dashboard",
+            *(["report"] if PROBLEM_REPORT else [])])
+
+    async def async_step_alarms(self, user_input=None):
+        """The limits of the fuse and effect tariff alarms. They live in the alarms' own storage, so nothing reloads."""
+        runtime = self.hass.data.get(DOMAIN, {}).get(f"alarms_{self.config_entry.entry_id}")
+        if runtime is None:
+            return self.async_abort(reason="alarms_not_ready")
+        if user_input is not None:
+            runtime.set_option("warn_pct", float(user_input["warn_pct"]))
+            runtime.set_option("effect_limit_w", float(user_input["effect_limit"]) * 1000.0)
+            runtime.set_option("periods", float(user_input["periods"]))
+            return self.async_create_entry(title="", data=dict(self.config_entry.options))
+        box = lambda low, high, step, unit: selector.NumberSelector(selector.NumberSelectorConfig(  # noqa: E731
+            min=low, max=high, step=step, unit_of_measurement=unit, mode=selector.NumberSelectorMode.BOX))
+        return self.async_show_form(step_id="alarms", data_schema=vol.Schema({
+            vol.Optional("warn_pct", default=round(runtime.alarms.warn_pct)): box(50, 99, 1, "%"),
+            vol.Optional("effect_limit", default=round(runtime.alarms.effect_limit_w / 1000.0, 1)): box(0, 50, 0.1, "kW"),
+            vol.Optional("periods", default=round(runtime.alarms.periods)): box(1, 8, 1, "x 15 min"),
+        }))
+
+    async def async_step_dashboard(self, user_input=None):
+        """Where to add the ready-made dashboard. Closing changes nothing and reloads nothing."""
+        if user_input is not None:
+            return self.async_create_entry(title="", data=dict(self.config_entry.options))
+        return self.async_show_form(step_id="dashboard", data_schema=vol.Schema({}))
 
     async def async_step_report(self, user_input=None):
         """Report a problem: what it is about and what happened, in the user's own words."""
@@ -284,7 +310,13 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
             if name:
                 saved = [d for d in saved if (d.get("name") or "").strip().lower() != name.lower()]
                 if text or model:           # nothing but the name removes the appliance
-                    saved.append({"name": name, "model": model, "text": text})
+                    item = {"name": name, "model": model, "text": text}
+                    from .ai import AI_ENTITY, AI_TASK, async_understand
+                    o = self.config_entry.options
+                    got = await async_understand(self.hass, o.get(AI_ENTITY) if AI_TASK else None, name, model, text)
+                    if got:
+                        item["ai"] = got    # what the user's own AI Task made of the words (checked)
+                    saved.append(item)
             return self._save({DESCRIBED: saved})
         listed = "\n".join(
             f"- **{d['name']}**" + (f" ({d['model']})" if d.get("model") else "") + (f": {d['text']}" if d.get("text") else "")
@@ -447,10 +479,13 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
     async def async_step_general(self, user_input=None):
         """Update interval, live stream and appliance learning."""
         if user_input is not None:
-            return self._save(user_input)
+            from .ai import AI_TASK
+            off = {"ai_task_entity": ""}
+            return self._save({**(off if AI_TASK else {}), **user_input})   # emptied = off
 
         opts = self.config_entry.options
         current_interval = opts.get("update_interval", DEFAULT_INTERVAL)
+        from .ai import AI_TASK
 
         return self.async_show_form(
             step_id="general",
@@ -463,6 +498,12 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
                     "prefer_sse",
                     default=opts.get("prefer_sse", DEFAULT_PREFER_SSE)
                 ): bool,
+                vol.Optional(
+                    ENTITY_NAMES,
+                    default=opts.get(ENTITY_NAMES, NAMES_LANGUAGE)
+                ): selector.SelectSelector(selector.SelectSelectorConfig(
+                    options=[NAMES_ENGLISH, NAMES_LANGUAGE], translation_key=ENTITY_NAMES,
+                    mode=selector.SelectSelectorMode.LIST)),
                 vol.Optional(
                     "appliance_learning",
                     default=opts.get("appliance_learning", False)
@@ -483,5 +524,10 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
                     "appliance_exclude_entities",
                     default=opts.get("appliance_exclude_entities", [])
                 ): selector.EntitySelector(selector.EntitySelectorConfig(multiple=True)),
+                **({vol.Optional(
+                    "ai_task_entity",
+                    description={"suggested_value": opts.get("ai_task_entity") or None}
+                ): selector.EntitySelector(selector.EntitySelectorConfig(domain="ai_task")),
+                } if AI_TASK else {}),
             })
         )

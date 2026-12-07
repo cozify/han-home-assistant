@@ -43,7 +43,7 @@ async def test_name_an_event_from_the_dashboard(hass, mock_han, tmp_path):
     assert err.value.translation_key == "enter_name"
 
     await hass.services.async_call("text", "set_value", {"entity_id": NAME, "value": " Vattenkokare "}, blocking=True)
-    await hass.services.async_call("select", "select_option", {"entity_id": CATEGORY, "option": "kitchen"}, blocking=True)
+    await hass.services.async_call("select", "select_option", {"entity_id": CATEGORY, "option": "kettle"}, blocking=True)
     assert hass.states.get(NAME).state == "Vattenkokare"
     await _press(hass, LABEL)
     await hass.async_block_till_done()
@@ -71,7 +71,7 @@ async def test_ignore_an_event_from_the_dashboard(hass, mock_han, tmp_path):
 async def test_suggestion_fills_in_the_name(hass, mock_han, tmp_path):
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     rt.stats = {**rt.stats, "unknown_events": [
         {"id": 7, "start": 1735682400, "end": 1735682600, "power_w": 2100, "phases": 1, "suggestion": "Torktumlare"}]}
     rt.async_pick(7)
@@ -187,7 +187,7 @@ async def test_asks_about_one_event_at_a_time(hass, mock_han, tmp_path):
     """1.12.0: the event with a suggestion is picked first; Skip moves on; naming picks the next."""
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     rt.stats = {**rt.stats, "unknown_events": [
         {"id": 9, "start": 1735682400, "end": 1735682600, "power_w": 900, "phases": 1, "suggestion": None},
         {"id": 8, "start": 1735680000, "end": 1735680300, "power_w": 2100, "phases": 3, "suggestion": "Torktumlare"},
@@ -218,7 +218,7 @@ async def test_recognised_sauna_counts_as_the_users_own(hass, mock_han, tmp_path
     from custom_components.cozify_han.nilm.signatures import Cycle
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     import time as _t
     now = _t.time()
     cid = rt.store.add_cycle(Cycle(now - 9000, now - 8000, [2300, 2300, 0], [0, 0, 0], 2.0))
@@ -253,7 +253,6 @@ async def test_one_tap_names_the_event(hass, mock_han, tmp_path):
     with pytest.raises(HomeAssistantError):
         await _press(hass, "button.cozify_han_suggested_name_3")
 
-
 def test_names_and_errors_are_escaped_in_button_card_html():
     """Appliance and device names come from users and other integrations; button-card renders HTML."""
     import re
@@ -267,3 +266,19 @@ def test_names_and_errors_are_escaped_in_button_card_html():
         assert needle in js, needle
     assert "tile.name = `[[[ return ${ESC_JS}(" in js
     assert not re.search(r"line\([^;]*, d\.name \+", js)
+
+
+def test_every_dashboard_text_key_exists_in_all_languages():
+    """A key used by the strategy but missing from a language shows as raw text on the dashboard."""
+    import re
+    from pathlib import Path
+    js = (Path(__file__).parent.parent / "custom_components" / "cozify_han" / "frontend"
+          / "cozify-han-strategy.js").read_text()
+    block = re.search(r"const STR = \{.*?\n\};", js, re.S).group(0)
+    langs = {m.group(1): set(re.findall(r"\b([A-Za-z_0-9]+):\s*\"", m.group(2)))
+             for m in re.finditer(r"\n  (en|sv|fi): \{(.*?)\n  \},?", block, re.S)}
+    used = set(re.findall(r"\bT\(l, \"([A-Za-z_0-9]+)\"", js))
+    used |= set(re.findall(r"\"(set_[a-z_]+)\"", js)) | {"settings"}
+    used |= {f"{k}_d" for k in ("set_learning", "set_advanced", "set_sse", "set_configure", "set_report", "set_repairs")}
+    for lang, keys in langs.items():
+        assert not [k for k in used if k not in keys and not k.endswith("_")], lang

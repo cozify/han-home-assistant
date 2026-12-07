@@ -4,7 +4,6 @@ import time
 import pytest
 from homeassistant.exceptions import HomeAssistantError
 
-from custom_components.cozify_han.const import DOMAIN
 from custom_components.cozify_han.nilm import Library
 from custom_components.cozify_han.nilm.meters import BASE_MINUTES, Meters
 from custom_components.cozify_han.nilm.signatures import Cycle
@@ -39,7 +38,7 @@ def test_always_on_is_the_lowest_ten_minutes_without_measured_devices():
 async def _three(hass, tmp_path, mock_han):
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     now = time.time()
     first = rt.store.add_cycle(Cycle(now - 4000, now - 3700, [2000, 0, 0], [0, 0, 0], 0.0))
     await hass.async_add_executor_job(rt.engine.label, first, "Diskmaskin", "kitchen")

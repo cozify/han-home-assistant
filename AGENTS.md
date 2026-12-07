@@ -31,15 +31,52 @@ Contributors' guidelines are in `.github/CONTRIBUTING.md`.
 - **Versions:** semantic versioning, `X.Y.Z` (Z fixes, Y features, X needs action from users),
   release candidates `X.Y.Z-rcN`, tags without `v`.
 
+## Quality scale
+
+The target is the [Home Assistant integration quality scale](https://contributors.home-assistant.io/core/quality-scale/),
+one tier at a time: **Bronze now (reached), then Silver, then Gold**. Custom integrations get no tier
+and the Marketplace shows none; the scale is our own bar. Every rule and its state is in
+`custom_components/cozify_han/quality_scale.yaml` (`done`, `todo`, or `exempt` with a reason).
+hassfest does not read the file for custom integrations, so `tests/test_quality_scale.py` checks that
+every rule is listed and that Bronze has no `todo` (extend the check to each tier as it is reached). A change that breaks a `done`
+rule is a bug; a change that completes a rule updates the file in the same pull request.
+
+**Bronze** (20 rules) is what it takes to be a sound integration: set up from the UI with a config
+flow that tests the connection before creating the entry and allows one entry per device; setup fails
+cleanly (`ConfigEntryNotReady`) when the device is unreachable; config-flow tests cover every path;
+per-entry state in `entry.runtime_data`; actions registered in `async_setup`; a shared coordinator
+and base entity (`coordinator.py`, `entity.py`); entities with a unique id and `has_entity_name`;
+polling at a sensible interval; brand images; README covering what it is, installing, removing and
+the actions. Here it is reached; conditions, triggers and dependencies are exempt (there are none).
+
+**To Silver** (reliable in daily use), four rules are left:
+
+- `parallel-updates`: set `PARALLEL_UPDATES` in every platform module (`0` where entities only read
+  the coordinator, `1` where they write to the device).
+- `log-when-unavailable`: log once (info) when the HAN stops answering and once when it is back, not
+  on every failed poll.
+- `docs-configuration-parameters`: README describes every option of the options flow.
+- `test-coverage`: above 95 % for the integration's modules (`pytest --cov=custom_components.cozify_han`).
+
+Done already: action exceptions, unloading, entity availability, installation parameters, an owner;
+re-authentication is exempt (the local API needs no credentials).
+
+**Then Gold** (the best experience): `diagnostics` (redacted), `reconfiguration-flow` (change the
+host), `entity-translations`, `exception-translations` and `icon-translations` (names, errors and icons
+from `translations/`/`icons.json` instead of code), `entity-disabled-by-default` (rarely used
+entities off), README `docs-known-limitations` and `docs-troubleshooting`. Platinum adds
+`strict-typing`.
+
 ## Supported Home Assistant versions
 
 The two latest monthly Home Assistant releases are **supported**: their checks block the merge, and a
 break there is fixed. The four releases before them **work**: they are tested, and one that breaks
 raises the minimum instead of being fixed. `hacs.json` `homeassistant` is the oldest of the six.
 
-`.github/workflows/tests.yml` runs the full tests on every release that
-`pytest-homeassistant-custom-component` covers, and `tests/load_check.py` (every module imports) on
-newer ones. `.github/workflows/ha-release-watch.yml` opens an issue when a new Home Assistant release
+`.github/workflows/tests.yml` runs the full tests on all six releases: up to 2026.10 on
+`pytest-homeassistant-custom-component` (it ended at 2026.10.4), from 2026.11 on Home Assistant's own
+`pytest-homeassistant`. Never install both in one environment; `tests/common.py` imports the helpers
+from whichever is present. `.github/workflows/ha-release-watch.yml` opens an issue when a new Home Assistant release
 moves the window or the test package catches up. Moving the window means: the matrix in `tests.yml`,
 `hacs.json`, the pin in `requirements_test.txt`, the supported versions in `README.md`, the required
 checks on `main` (below), and a release. GitHub disables scheduled workflows in a public repository
@@ -48,14 +85,13 @@ after 60 days without activity; if the watch has stopped, enable it again under 
 ## Checks
 
 - `validate.yml`: `hacs/action` and `hassfest`.
-- `tests.yml`: pytest per Home Assistant release, the load check, and **Dashboard templates**
+- `tests.yml`: pytest per Home Assistant release and **Dashboard templates**
   (`node tests/js/run-templates.mjs`): it generates the dashboard in every language and runs every
   button-card `[[[ … ]]]` template. A template that throws renders nothing, and no Python test sees it.
 
 **Required on `main`** (ruleset "Protect default branch"): `Hassfest`, `HACS`, `Dashboard templates`
-and the checks of the two supported Home Assistant releases (now `Load check (HA 2026.11.*)` and
-`Load check (HA 2026.12.*)`). When a release moves from the load check to pytest, or the window
-moves, change these names in the ruleset once the new checks have passed on that pull request and
+and the checks of the two supported Home Assistant releases (now `pytest (HA 2026.11)` and
+`pytest (HA 2026.12)`). When the window moves, change these names in the ruleset once the new checks have passed on that pull request and
 before merging it: the pull request no longer runs the old check, so it would wait for it for ever.
 
 ## Marketplace requirements

@@ -1,7 +1,6 @@
 """A temperature that follows one kind of run names it (fridge, freezer, water heater)."""
 import random
 
-from custom_components.cozify_han.const import DOMAIN
 from custom_components.cozify_han.nilm import series
 from custom_components.cozify_han.nilm.signatures import Cycle
 
@@ -43,7 +42,7 @@ async def test_matched_series_names_the_runs_and_new_ones(hass, mock_han, tmp_pa
     import time
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     runs, temps = _fridge()
     shift = time.time() - 2 * 86400 - 600
     for s, e in runs:
@@ -86,16 +85,16 @@ def test_usage_pattern_describes_a_fridge_and_a_sauna():
 
 
 async def test_fridge_from_temperature_is_derived_and_keeps_its_name(hass, mock_han, tmp_path):
-    """1.17.1: it is not measured by a device, and its name is the sensor's, so there is nothing to rename."""
+    """A fridge seen in its own temperature is derived; it can still be renamed and described."""
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     rt.thermal = {"Kylskåpet": {"entity": "sensor.f", "power_w": 40, "kwh": 0.2, "cost": None, "pattern": None,
                                 "running": False, "runs_today": 3}}
     assert rt.source("Kylskåpet") == "derived"
-    rt.async_edit(name="Kylskåpet")
+    rt.async_pick_edit("Kylskåpet")                    # it has a name field like every other appliance
+    await hass.async_block_till_done()
+    assert hass.states.get("text.cozify_han_new_appliance_name").state == "Kylskåpet"
+    rt.async_pick_edit(None)
     await hass.async_block_till_done()
     assert hass.states.get("text.cozify_han_new_appliance_name").state == "unavailable"
-    rt.async_edit(name=None)
-    await hass.async_block_till_done()
-    assert hass.states.get("text.cozify_han_new_appliance_name").state != "unavailable"

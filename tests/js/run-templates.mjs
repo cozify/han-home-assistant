@@ -48,10 +48,28 @@ for (const language of ["en", "fi", "sv"]) {
       entities, appliances: on ? ["sensor.han_fridge"] : [], seed_names: on ? [{ sv: "Kylskåp", fi: "Jääkaappi", en: "Fridge" }] : [] };
     const hass = { language, locale: { language }, states, user: { is_admin: true },
       callWS: async () => ({ meters: [meter] }) };
-    const out = await strategy.generate({ advanced: true, language }, hass);
-    // overview, cost, appliances, technology, diagnostics: every view is generated and checked
-    if (out.views.length !== 5) failures.push(`${language}: ${out.views.length} views, expected 5`);
+    const out = await strategy.generate({ advanced: true, language: "xx" }, hass);
+    // overview, cost, appliances (only with learning), settings, technology, diagnostics: every view is generated and checked
+    const expected = on ? 6 : 5;
+    if (out.views.length !== expected) failures.push(`${language}: ${out.views.length} views, expected ${expected}`);
+    // tab labels: icons on every tab with 6 or more tabs, text only below that (same rule as the Hub dashboard)
+    const iconed = out.views.filter((v) => v.icon).length;
+    if (iconed !== (on ? 6 : 0)) failures.push(`${language}: ${iconed} tab icons with ${out.views.length} tabs`);
     walk(out, `${language}/${on ? "all" : "minimal"}`);
+    // Settings: no number sliders; one Price card that shows the current values and opens Change settings
+    const settings = out.views.find((v) => v.path === "settings");
+    const text = JSON.stringify(settings);
+    if (!settings) failures.push(`${language}: no settings view`);
+    else {
+      if (text.includes("numeric-input")) failures.push(`${language}: the settings view has a numeric-input tile`);
+      const cards = settings.sections.flatMap((s) => s.cards);
+      const price = cards.find((c) => c.icon === "mdi:cash-multiple");
+      const body = price && price.custom_fields && String(price.custom_fields.d).match(/^\s*\[\[\[([\s\S]*)\]\]\]\s*$/);
+      const shown = body ? new Function("states", body[1])(states) : "";
+      if (!price || price.tap_action.action !== "navigate" || !price.tap_action.navigation_path.endsWith("/integration/cozify_han")
+        || !/^\S+ 1[.,]00 .* · .* 1[.,]00 .* · .* 1[.,]00 \+ 1[.,]00 /.test(shown) || (price.triggers_update || []).length !== 4)
+        failures.push(`${language}: the settings view has no Price summary card (${shown})`);
+    }
   }
 }
 // Several houses: every navigate action must open a view that exists (the paths carry a per-house prefix).

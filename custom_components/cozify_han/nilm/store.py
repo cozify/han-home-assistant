@@ -231,6 +231,13 @@ class Store:
         return n
 
     @_locked
+    def set_category(self, name: str, category: str) -> int:
+        """The type (group) of an appliance the user named; it decides the icon."""
+        n = self.db.execute("UPDATE personal SET category=? WHERE name=?", (category, name)).rowcount
+        self.db.commit()
+        return n
+
+    @_locked
     def translate_labels(self, names: dict[str, str]) -> None:
         """Automatic names follow the language of Home Assistant."""
         for old, new in names.items():

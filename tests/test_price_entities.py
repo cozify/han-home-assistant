@@ -6,7 +6,7 @@ import pytest
 from homeassistant.const import CONF_HOST
 from homeassistant.core import State
 from homeassistant.data_entry_flow import FlowResultType
-from pytest_homeassistant_custom_component.common import MockConfigEntry, mock_restore_cache
+from .common import MockConfigEntry, mock_restore_cache
 
 from custom_components.cozify_han.report import PROBLEM_REPORT
 from custom_components.cozify_han.const import DOMAIN
@@ -35,7 +35,7 @@ async def _setup(hass, options=None, entry_id="price_entry"):
 
 
 def _meter(hass, entry, kwh):
-    coordinator = hass.data[DOMAIN][f"coordinator_{entry.entry_id}"][0]
+    coordinator = entry.runtime_data.coordinator
     data = dict(coordinator.data)
     data["realtime"] = {**data["realtime"], "ic": kwh}
     coordinator.async_set_updated_data(data)
@@ -134,7 +134,8 @@ async def test_settings_menu_and_seasonal_steps(hass, mock_han):
     entry = await _setup(hass, {"prefer_sse": False, "update_interval": 10})
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.MENU and result["menu_options"] == [
-        "guide", "describe", "house", "household", "general", "pricing", *(["report"] if PROBLEM_REPORT else [])]
+        "guide", "describe", "house", "household", "general", "pricing", "alarms", "dashboard",
+        *(["report"] if PROBLEM_REPORT else [])]
     result = await _to_tariff_menu(hass, entry)
     assert result["type"] is FlowResultType.MENU and result["step_id"] == "tariff"
     assert result["menu_options"] == ["tariff_flat", "tariff_day_night", "tariff_season"]

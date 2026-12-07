@@ -1,8 +1,5 @@
-import asyncio
 import logging
 import re
-from datetime import timedelta
-from time import monotonic
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.util import dt as dt_util
 
@@ -16,29 +13,13 @@ from homeassistant.const import (
     UnitOfEnergy,
     UnitOfElectricCurrent,
     UnitOfElectricPotential,
-    CONF_HOST,
 )
-from homeassistant.helpers.update_coordinator import (
-    CoordinatorEntity,
-    DataUpdateCoordinator,
-    UpdateFailed,
-)
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import DEFAULT_PREFER_SSE, DOMAIN
-from .names import local as local_name
+from .entity import CozifyBaseEntity
 from .stream import HanStream
-from .config_flow import unique_id_from_info
 
 _LOGGER = logging.getLogger(__name__)
-
-# The HAN price (/prices) only changes at price slot boundaries, so there is
-# no need to poll it as often as the meter readings.
-PRICES_REFRESH_SECONDS = 60
-# Device status (/han), configuration (/configuration) and meter identity
-# (/meter/id) change rarely: read them every 5 minutes, not on every poll.
-SLOW_REFRESH_SECONDS = 300
-KEEP_ON_MISS_SECONDS = 60   # how long the earlier readings are shown when the meter does not answer
 
 # Unit shown for the price sensor: the HAN reports prices in minor currency
 # units per kWh (e.g. cents/kWh, öre/kWh).
@@ -82,170 +63,9 @@ def listen_once_safe(hass, event_type, callback):
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    # Set all the sensors
-    host = entry.data[CONF_HOST]
-    session = async_get_clientsession(hass)
-
-    # 1. Preliminary data fetch
-    device_info_init = {}
-    for attempt in range(3):   # the HAN can be busy right after a restart
-        try:
-            async with asyncio.timeout(5):
-                response = await session.get(f"http://{host}/han", ssl=False)
-                if response.status == 200:
-                    device_info_init = await response.json()
-                    break
-        except Exception as err:
-            if attempt == 2:
-                _LOGGER.warning("Could not read the device information at start: %s", err)
-            else:
-                await asyncio.sleep(2)
-
-    # Entries made before 1.4.0 have no unique id: use the serial, so that
-    # discovery recognises this HAN and can follow a changed IP address.
-    if entry.unique_id is None and (uid := unique_id_from_info(device_info_init)):
-        taken = any(e.unique_id == uid for e in hass.config_entries.async_entries(DOMAIN)
-                    if e.entry_id != entry.entry_id)
-        if not taken:
-            hass.config_entries.async_update_entry(entry, unique_id=uid)
-
-    if entry.unique_id is None and not device_info_init:
-        # /han did not answer at startup: set the unique id from the first status we get
-        def _late_unique_id() -> None:
-            status = (coordinator.data or {}).get("status") or {}
-            uid2 = unique_id_from_info(status)
-            if entry.unique_id is None and uid2 and not any(
-                    e.unique_id == uid2 for e in hass.config_entries.async_entries(DOMAIN)
-                    if e.entry_id != entry.entry_id):
-                hass.config_entries.async_update_entry(entry, unique_id=uid2)
-        late_unique_id = _late_unique_id
-    else:
-        late_unique_id = None
-
-    # Latest /prices response, refreshed at most every PRICES_REFRESH_SECONDS
-    price_cache = {"data": {}, "fetched": None}
-
-    async def async_fetch_prices():
-        """Return the /prices response; empty dict if the HAN does not offer it."""
-        last = price_cache["fetched"]
-        if last is not None and monotonic() - last < PRICES_REFRESH_SECONDS:
-            return price_cache["data"]
-        # Also throttles retries when the endpoint is missing or failing
-        price_cache["fetched"] = monotonic()
-        try:
-            r_prices = await session.get(f"http://{host}/prices", ssl=False)
-            if r_prices.status == 200:
-                price_cache["data"] = await r_prices.json(content_type=None)
-            else:
-                price_cache["data"] = {}
-        except Exception as err:
-            _LOGGER.debug("Could not read the prices: %s", err)
-            price_cache["data"] = {}
-        return price_cache["data"]
-
-    # Rarely changing endpoints, refreshed at most every SLOW_REFRESH_SECONDS
-    slow_cache = {"data": {}, "fetched": None}
-
-    async def async_fetch_slow(force_ok_required: bool = False) -> dict:
-        """Return config, status and meter_id, read again only every few minutes.
-
-        If a refresh fails and we have earlier values, keep those: only the meter
-        readings decide whether the HAN counts as unavailable.
-        """
-        last = slow_cache["fetched"]
-        if last is not None and monotonic() - last < SLOW_REFRESH_SECONDS:
-            return slow_cache["data"]
-        have_cache = bool(slow_cache["data"])
-        try:
-            r_conf = await session.get(f"http://{host}/configuration", ssl=False)
-            r_conf.raise_for_status()           # an error page must not replace the last good values
-            config = await r_conf.json()
-            r_han = await session.get(f"http://{host}/han", ssl=False)
-            r_han.raise_for_status()
-            status = await r_han.json()
-        except Exception as err:
-            if have_cache and not force_ok_required:
-                _LOGGER.debug("Status/configuration refresh failed, keeping earlier values: %s", err)
-                slow_cache["fetched"] = monotonic()
-                return slow_cache["data"]
-            raise
-        meter_id = {}
-        try:
-            r_meter_id = await session.get(f"http://{host}/meter/id", ssl=False)
-            if r_meter_id.status == 200:
-                meter_id = await r_meter_id.json()
-        except Exception as err:
-            _LOGGER.debug("Could not read the meter identity: %s", err)
-        slow_cache["data"] = {"config": config, "status": status, "meter_id": meter_id}
-        slow_cache["fetched"] = monotonic()
-        return slow_cache["data"]
-
-    async def async_extras(_current: dict | None = None, pushed: dict | None = None) -> dict:
-        """Everything except the meter readings (used by polling and by the live stream).
-
-        Status or configuration the HAN just pushed replaces the cached copy, so the next message
-        does not bring the old values back before the cache is read again from the HAN.
-        """
-        if pushed and slow_cache["data"]:
-            slow_cache["data"] = {**slow_cache["data"],
-                                  **{k: v for k, v in pushed.items() if k in ("status", "config")}}
-        out = {}
-        try:
-            out.update(await async_fetch_slow())
-        except Exception as err:
-            _LOGGER.debug("Status/configuration not available: %s", err)
-        out["prices"] = await async_fetch_prices()
-        return out
-
-    # 2. Coordinator: the meter readings on every poll, the rest only when due
-    # A meter that many things read at once does not always answer in time. One missed reading
-    # must not turn every sensor "unavailable": the earlier values are kept for up to a minute.
-    missed = {"since": None, "count": 0}
-
-    async def async_update_data():
-        combined_data = {}
-        try:
-            async with asyncio.timeout(10):
-                # the meter readings
-                r_meter = await session.get(f"http://{host}/meter", ssl=False)
-                combined_data["realtime"] = await r_meter.json()
-                # configuration, status and the meter identity (cached)
-                combined_data.update(await async_fetch_slow())
-                # the electricity price (the spot price when spot pricing is on)
-                combined_data["prices"] = await async_fetch_prices()
-                if missed["count"]:
-                    _LOGGER.debug("The meter answers again after %s missed readings", missed["count"])
-                missed["since"], missed["count"] = None, 0
-                return combined_data
-        except Exception as err:
-            earlier = coordinator.data if coordinator is not None else None
-            missed["count"] += 1
-            if missed["since"] is None:
-                missed["since"] = monotonic()
-            if earlier and monotonic() - missed["since"] < KEEP_ON_MISS_SECONDS:
-                _LOGGER.debug("No answer from the meter (%s in a row), keeping the earlier values: %r",
-                              missed["count"], err)
-                return earlier
-            _LOGGER.error("Could not read the meter: %s", err or type(err).__name__)
-            raise UpdateFailed(f"No connection to the device: {err or type(err).__name__}")
-
-    coordinator = None
-
-    scan_interval = entry.options.get("update_interval", 5)
-
-    coordinator = DataUpdateCoordinator(
-        hass,
-        _LOGGER,
-        name="Cozify HAN sensor",
-        update_method=async_update_data,
-        update_interval=timedelta(seconds=scan_interval),
-    )
-
-    await coordinator.async_config_entry_first_refresh()
-    if late_unique_id is not None:
-        late_unique_id()
-        if entry.unique_id is None:
-            entry.async_on_unload(coordinator.async_add_listener(late_unique_id))
+    han = entry.runtime_data
+    coordinator, device_info_init, host, session = han.coordinator, han.device_info, han.host, han.session
+    async_extras = han.extras
 
     sensors = [
         # --- ENERGY (kWh) ---
@@ -334,11 +154,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
     async_add_entities(sensors)
 
-    # shared with the binary_sensor platform (named appliances)
-    hass.data.setdefault(DOMAIN, {})[f"coordinator_{entry.entry_id}"] = (coordinator, device_info_init)
-
     # --- Appliance learning (only when enabled in the options) ---
-    rt = hass.data.get(DOMAIN, {}).get(f"nilm_{entry.entry_id}")
+    rt = han.nilm
     if rt is not None:
         rt.price_at = price.price_at     # cost per appliance
         rt.currency = lambda: price.currency
@@ -367,61 +184,6 @@ async def async_setup_entry(hass, entry, async_add_entities):
             hass.async_create_task(rt.async_process(coordinator.data))
 
         entry.async_on_unload(coordinator.async_add_listener(_feed))
-
-
-class CozifyBaseEntity(CoordinatorEntity):
-    def __init__(self, coordinator, entry, device_info_data=None):
-        super().__init__(coordinator)
-        self._entry = entry
-        self._device_info_data = device_info_data or {}
-
-    @property
-    def name(self):
-        """The name in the language of Home Assistant (English, Swedish or Finnish)."""
-        english = getattr(self, "_attr_name", None)
-        return local_name(english, self.hass.config.language) if self.hass is not None else english
-
-    @property
-    def suggested_object_id(self):
-        """Entity ids come from the English name in every language, so documents and automations fit everyone."""
-        return getattr(self, "_attr_name", None)
-
-    @property
-    def device_info(self):
-        data = self.coordinator.data or {}
-        conf = data.get("config") or {}
-        meter_id = data.get("meter_id") or {}
-
-        version = conf.get("v") or self._device_info_data.get("version")
-        serial = self._device_info_data.get("serial")
-        mac = self._device_info_data.get("mac", self._entry.entry_id)
-
-        manufacturer_id = meter_id.get("manufacturerId")
-        device_type = meter_id.get("deviceType")
-        fuse = (conf.get("m") or {}).get("f")
-
-        # model: just HAN Reader
-        model = "HAN Reader"
-
-        # hw_version: manufacturer, type and fuse
-        hw_parts = []
-        if manufacturer_id:
-            hw_parts.append(manufacturer_id)
-        if device_type:
-            hw_parts.append(f"type {device_type}")
-        if fuse:
-            hw_parts.append(f"fuse {fuse}A")
-        hw_version = ", ".join(hw_parts) or None
-
-        return {
-            "identifiers": {(DOMAIN, mac)},
-            "name": f"{self._device_info_data.get('name', 'Cozify HAN')}",
-            "manufacturer": "Cozify",
-            "model": model,
-            "sw_version": version,
-            "serial_number": serial,  # shows the serial number in the device list
-            "configuration_url": f"http://{self._entry.data[CONF_HOST]}/ui",
-        }
 
 
 class CozifyEnergySensor(CozifyBaseEntity, SensorEntity):

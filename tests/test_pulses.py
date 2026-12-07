@@ -81,11 +81,10 @@ def test_a_pulse_after_a_small_drift_and_phases_that_fall_a_reading_apart():
 async def test_a_toaster_on_the_coffee_machines_phase_is_not_the_coffee_machine(hass, mock_han, tmp_path):
     """1397 W on L2 for 140 s must not be named the coffee machine while its plug shows 0 W."""
     import time
-    from custom_components.cozify_han.const import DOMAIN
     from .test_appliance_learning import _setup
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     rt.engine.label(rt.store.add_cycle(Cycle(1000.0, 1050.0, [0.0, 1490.0, 0.0], [0.0, 0.0, 0.0], 0.0)),
                     "Coffee machine", "kitchen")
     rt.meters.add("sensor.plug_power", "Coffee machine")

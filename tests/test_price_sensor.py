@@ -5,7 +5,7 @@ from unittest.mock import patch
 from homeassistant.const import CONF_HOST
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from .common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.cozify_han.const import DOMAIN
 from custom_components.cozify_han.sensor import CozifyPriceSensor
@@ -83,7 +83,7 @@ async def test_prices_fetch_is_throttled(hass, mock_han):
 
     # After the window a new price is picked up
     mock_han({**PRICES, "price": 12.5})
-    with patch("custom_components.cozify_han.sensor.monotonic", return_value=10**9):
+    with patch("custom_components.cozify_han.coordinator.monotonic", return_value=10**9):
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=120))
         await hass.async_block_till_done()
     assert float(hass.states.get(ENTITY_ID).state) == 12.5
