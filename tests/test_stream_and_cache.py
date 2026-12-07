@@ -161,7 +161,7 @@ async def test_stream_is_retried_after_it_drops(hass, mock_han):
         def async_set_updated_data(self, d):
             self.data = d
 
-    async def extras(_):
+    async def extras(_, pushed=None):
         return {}
 
     async def fake_sleep(s):
@@ -210,7 +210,7 @@ def _flapping_stream(stream_mod, sleeps, stop_after):
         def async_set_updated_data(self, d):
             self.data = d
 
-    async def extras(_):
+    async def extras(_, pushed=None):
         return {}
 
     hs = stream_mod.HanStream(FakeSession(), HOST, Coord(), extras)
@@ -244,8 +244,13 @@ async def test_pushed_state_wins_and_a_stalled_refresh_does_not_hold_the_stream(
         def async_set_updated_data(self, d):
             self.data = d
 
-    async def stale_extras(_):
-        return {"status": {"online": True, "fw": "1"}, "config": {"tariff": "fixed"}, "prices": {}}
+    # like sensor.async_extras: the 5-minute cache, updated by what the HAN pushes
+    cache = {"status": {"online": True, "fw": "1"}, "config": {"tariff": "fixed"}}
+
+    async def stale_extras(_, pushed=None):
+        if pushed:
+            cache.update({k: v for k, v in pushed.items() if k in ("status", "config")})
+        return {**cache, "prices": {}}
 
     coord = Coord()
     hs = stream_mod.HanStream(None, HOST, coord, stale_extras)
@@ -253,8 +258,11 @@ async def test_pushed_state_wins_and_a_stalled_refresh_does_not_hold_the_stream(
     assert coord.data["status"]["online"] is False and coord.data["status"]["fw"] == "1"
     await hs._handle("HAN_CONFIGURATION_MESSAGE", '{"type":"HAN_CONFIGURATION_MESSAGE","tariff":"spot"}')
     assert coord.data["config"]["tariff"] == "spot"
+    assert coord.data["status"]["online"] is False          # the earlier push survives the next message
+    await hs._handle("HAN_METER_MESSAGE", _meter_message(5, 1735682400000).split("data: ")[1].strip())
+    assert coord.data["status"]["online"] is False and coord.data["config"]["tariff"] == "spot"
 
-    async def stalled(_):
+    async def stalled(_, pushed=None):
         await asyncio.sleep(3600)
 
     hs2 = stream_mod.HanStream(None, HOST, coord, stalled)

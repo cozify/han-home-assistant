@@ -180,8 +180,15 @@ async def async_setup_entry(hass, entry, async_add_entities):
         slow_cache["fetched"] = monotonic()
         return slow_cache["data"]
 
-    async def async_extras(_current: dict | None = None) -> dict:
-        """Everything except the meter readings (used by polling and by the live stream)."""
+    async def async_extras(_current: dict | None = None, pushed: dict | None = None) -> dict:
+        """Everything except the meter readings (used by polling and by the live stream).
+
+        Status or configuration the HAN just pushed replaces the cached copy, so the next message
+        does not bring the old values back before the cache is read again from the HAN.
+        """
+        if pushed and slow_cache["data"]:
+            slow_cache["data"] = {**slow_cache["data"],
+                                  **{k: v for k, v in pushed.items() if k in ("status", "config")}}
         out = {}
         try:
             out.update(await async_fetch_slow())
