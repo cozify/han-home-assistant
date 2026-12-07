@@ -79,9 +79,14 @@ async def test_the_report_has_what_is_needed_and_nothing_private(hass, hass_clie
 @on
 async def test_names_can_be_left_out(hass, mock_han, tmp_path):
     entry, rt = await _learning_home(hass, mock_han, tmp_path)
+    # recognised cycles carry signature ids made from the name
+    with rt.store._lock:
+        rt.store.db.execute("UPDATE cycles SET sig_id = CASE WHEN id % 2 THEN 'p_diskmaskin' ELSE 'desc:diskmaskin' END")
+        rt.store.db.commit()
     made = await report.async_build(hass, entry, "appliances", "day", "x", False)
     whole = json.dumps(made["report"], ensure_ascii=False)
-    assert "diskmaskin" not in whole.lower() and "appliance 1" in whole     # the signature ids too (p_diskmaskin)
+    assert "diskmaskin" not in whole.lower() and "appliance 1" in whole
+    assert "signature 1" in whole and "signature 2" in whole
 
 
 @on
