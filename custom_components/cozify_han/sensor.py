@@ -206,12 +206,12 @@ async def async_setup_entry(hass, entry, async_add_entities):
         combined_data = {}
         try:
             async with asyncio.timeout(10):
-                # Mittaukset
+                # the meter readings
                 r_meter = await session.get(f"http://{host}/meter", ssl=False)
                 combined_data["realtime"] = await r_meter.json()
-                # Konfiguraatio, status ja mittarin identity (välimuistista)
+                # configuration, status and the meter identity (cached)
                 combined_data.update(await async_fetch_slow())
-                # Sähkön hinta (spot-hinta kun spot-hinnoittelu on käytössä)
+                # the electricity price (the spot price when spot pricing is on)
                 combined_data["prices"] = await async_fetch_prices()
                 if missed["count"]:
                     _LOGGER.debug("The meter answers again after %s missed readings", missed["count"])
@@ -287,7 +287,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         # --- PRICE ---
         CozifyPriceSensor(coordinator, entry, device_info_init),
 
-        # --- KONFIGURAATION AND DIAGNOSTICS ---
+        # --- CONFIGURATION AND DIAGNOSTICS ---
         CozifyHANConfigSensor(coordinator, entry, "v", "Firmware Version", None, "mdi:git", EntityCategory.DIAGNOSTIC, device_info_init),
         CozifyHANConfigSensor(coordinator, entry, "price", "Fixed Electricity Price", "c/kWh", "mdi:cash", EntityCategory.DIAGNOSTIC, device_info_init),
         CozifyHANConfigSensor(coordinator, entry, "timezone", "Timezone", None, "mdi:clock-outline", EntityCategory.DIAGNOSTIC, device_info_init),
@@ -304,7 +304,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         CozifyHANConfigSensor(coordinator, entry, "wifiIp", "WiFi IP Address", None, "mdi:wifi", EntityCategory.DIAGNOSTIC, device_info_init),
         CozifyHANConfigSensor(coordinator, entry, "ethIp", "Ethernet IP Address", None, "mdi:lan", EntityCategory.DIAGNOSTIC, device_info_init),
 
-        # --- LASKENNALLISET MAKSIMIT ---
+        # --- CALCULATED MAXIMUMS ---
         CozifyMaxCurrentSensor(coordinator, entry, "Current Max L1", 0, device_info_init),
         CozifyMaxCurrentSensor(coordinator, entry, "Current Max L2", 1, device_info_init),
         CozifyMaxCurrentSensor(coordinator, entry, "Current Max L3", 2, device_info_init),
@@ -312,7 +312,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         CozifyPeakImportPowerSensor(coordinator, entry, device_info_init),
         CozifyPeakExportPowerSensor(coordinator, entry, device_info_init),
 
-        # --- JÄRJESTELMÄTIEDOT ---
+        # --- SYSTEM INFORMATION ---
         CozifyTimestampSensor(coordinator, entry, device_info_init),
         CozifyDiagnosticSensor(coordinator, entry, "MAC Address", device_info_init.get("mac"), device_info_init, "mac"),
         CozifyDiagnosticSensor(coordinator, entry, "Serial Number", device_info_init.get("serial"), device_info_init, "serial"),
@@ -400,10 +400,10 @@ class CozifyBaseEntity(CoordinatorEntity):
         device_type = meter_id.get("deviceType")
         fuse = (conf.get("m") or {}).get("f")
 
-        # model: pelkkä HAN Reader
+        # model: just HAN Reader
         model = "HAN Reader"
 
-        # hw_version: valmistaja, tyyppi ja sulake
+        # hw_version: manufacturer, type and fuse
         hw_parts = []
         if manufacturer_id:
             hw_parts.append(manufacturer_id)
@@ -419,7 +419,7 @@ class CozifyBaseEntity(CoordinatorEntity):
             "manufacturer": "Cozify",
             "model": model,
             "sw_version": version,
-            "serial_number": serial,  # Tämä tuo sarjanumeron näkyviin listaukseen
+            "serial_number": serial,  # shows the serial number in the device list
             "configuration_url": f"http://{self._entry.data[CONF_HOST]}/ui",
         }
 

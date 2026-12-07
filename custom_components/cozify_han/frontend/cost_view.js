@@ -1,70 +1,68 @@
-// Kostnad-standard: gemensamma byggstenar för kostnads- och besparingsflikar.
-// Används av dashboardstrategierna i Cozify HAN och Cozify Hub.
-// Samma utseende som kostnadsflikarna på Laxvägen, Grönbo och Billaddning.
+// The cost view: shared building blocks for cost tabs in the dashboard strategy.
 //
-// Ordning på fliken (alltid samma):
-//   1. rubrik  2. periodväljare  3. totalbricka  4. nuläge (mätare/brickor)
-//   5. grafer som följer väljaren  6. historiktabeller sist
+// Order of the tab (always the same):
+//   1. heading  2. period selector  3. total card  4. current state (gauges, tiles)
+//   5. charts that follow the selector  6. history tables last
 //
-// Texter: allt som visas är svenska som standard. Med `texts` (valfritt, till costView eller
-// till varje funktion) byts de visade texterna, så att samma flik fungerar för alla användare:
-//   { options: {"Idag": "Today", ...},      knapparnas text (alternativens VÄRDEN ändras aldrig)
-//     titles:  {"Idag": "TODAY", ...},      totalbrickans rubrik per period
-//     suffix:  {"Idag": "today", ...},      grafrubrikernas slut per period
-//     collecting: "collecting history",     underraden när värdet saknas
-//     history: "History",                   rubriken över historiken
-//     comma: "." }                          decimaltecken
+// Texts: everything shown is English by default. `texts` (optional, to costView or to each
+// function) replaces the shown texts, so the same tab works in every language:
+//   { options: {today: "Today", ...},       the buttons' text (the option VALUES never change)
+//     titles:  {today: "TODAY", ...},       the total card's title per period
+//     suffix:  {today: "today", ...},       the end of the chart titles per period
+//     collecting: "collecting history",     the line under the value while it is missing
+//     history: "History",                   the heading above the history
+//     comma: "." }                          the decimal separator
 //
-// Kräver: custom:button-card och custom:apexcharts-card.
-// Om korten saknas ska strategin falla tillbaka på inbyggda kort
-// (tile + statistics-graph) i samma ordning.
+// Needs custom:button-card and custom:apexcharts-card. Without them the strategy falls back to
+// built-in cards (tile + statistics-graph) in the same order.
 
-export const PERIODS = ["Idag", "24 h", "7 d", "Månad", "År"];
+// The options of the period select: the same keys the period sensors end with.
+export const PERIODS = ["today", "24h", "7d", "month", "year"];
 
 const PERIOD_TITLES = {
-  "Idag": "IDAG",
-  "24 h": "SENASTE 24 H",
-  "7 d": "SENASTE 7 DYGN",
-  "Månad": "DENNA MÅNAD",
-  "År": "DETTA ÅR",
+  today: "TODAY",
+  "24h": "LAST 24 H",
+  "7d": "LAST 7 DAYS",
+  month: "THIS MONTH",
+  year: "THIS YEAR",
 };
 
 const TITLE_SUFFIX = {
-  "Idag": "idag", "24 h": "24 h", "7 d": "7 d", "Månad": "månad", "År": "år",
+  today: "today", "24h": "24 h", "7d": "7 d", month: "month", year: "year",
 };
 
-// Tidsinställningar för apexcharts per period.
-//   live  = effekt, pris och annat med tät upplösning
-//   daily = en stapel per dygn (Idag/24 h/7 d visar alla 7 dygn)
-//   event = en stapel per händelse (t.ex. laddning)
+// Time settings for apexcharts per period.
+//   live  = power, price and the like at a fine resolution
+//   daily = one bar per day (today, 24 h and 7 d all show 7 days)
+//   event = one bar per event (a charging session, for example)
 export const SPANS = {
   live: {
-    "Idag":  { graph_span: "24h", span: { start: "day" }, group: { duration: "5min", func: "avg" } },
-    "24 h":  { graph_span: "24h", group: { duration: "5min", func: "avg" } },
-    "7 d":   { graph_span: "7d", group: { duration: "1h", func: "avg" } },
-    "Månad": { graph_span: "31d", span: { start: "month" }, statistics: { type: "mean", period: "hour", align: "middle" } },
-    "År":    { graph_span: "60d", span: { end: "day", offset: "+1d" }, statistics: { type: "mean", period: "day", align: "middle" } },
+    today: { graph_span: "24h", span: { start: "day" }, group: { duration: "5min", func: "avg" } },
+    "24h": { graph_span: "24h", group: { duration: "5min", func: "avg" } },
+    "7d": { graph_span: "7d", group: { duration: "1h", func: "avg" } },
+    month: { graph_span: "31d", span: { start: "month" }, statistics: { type: "mean", period: "hour", align: "middle" } },
+    year: { graph_span: "60d", span: { end: "day", offset: "+1d" }, statistics: { type: "mean", period: "day", align: "middle" } },
   },
   daily: {
-    "Idag":  { graph_span: "7d", span: { end: "day", offset: "+1d" }, suffix: "7 d" },
-    "24 h":  { graph_span: "7d", span: { end: "day", offset: "+1d" }, suffix: "7 d" },
-    "7 d":   { graph_span: "7d", span: { end: "day", offset: "+1d" } },
-    "Månad": { graph_span: "31d", span: { start: "month" } },
-    "År":    { graph_span: "366d", span: { start: "year" } },
+    today: { graph_span: "7d", span: { end: "day", offset: "+1d" }, suffix: "7d" },
+    "24h": { graph_span: "7d", span: { end: "day", offset: "+1d" }, suffix: "7d" },
+    "7d": { graph_span: "7d", span: { end: "day", offset: "+1d" } },
+    month: { graph_span: "31d", span: { start: "month" } },
+    year: { graph_span: "366d", span: { start: "year" } },
   },
   event: {
-    "Idag":  { graph_span: "24h", span: { start: "day" } },
-    "24 h":  { graph_span: "24h" },
-    "7 d":   { graph_span: "7d", span: { end: "day", offset: "+1d" } },
-    "Månad": { graph_span: "31d", span: { start: "month" } },
-    "År":    { graph_span: "366d", span: { start: "year" } },
+    today: { graph_span: "24h", span: { start: "day" } },
+    "24h": { graph_span: "24h" },
+    "7d": { graph_span: "7d", span: { end: "day", offset: "+1d" } },
+    month: { graph_span: "31d", span: { start: "month" } },
+    year: { graph_span: "366d", span: { start: "year" } },
   },
 };
 
-// 1. Periodväljaren: fem glödande knappar på en rad.
-// periodEntity är en select eller input_select med alternativen i PERIODS.
+// 1. The period selector: five glowing buttons in a row.
+// periodEntity is a select or input_select with the options in PERIODS.
 export function periodSelector(periodEntity, texts = {}) {
-  const domain = periodEntity.split(".")[0]; // "select" eller "input_select"
+  const domain = periodEntity.split(".")[0]; // "select" or "input_select"
   return {
     type: "grid",
     columns: 5,
@@ -104,18 +102,18 @@ export function periodSelector(periodEntity, texts = {}) {
   };
 }
 
-// 2. Totalbrickan: stor siffra för vald period.
-//   title    t.ex. "TOTAL KOSTNAD" eller "BESPARING"
-//   values   { "Idag": "sensor.x_today", "24 h": ..., "7 d": ..., "Månad": ..., "År": ... }
-//   unit     t.ex. "€"
-//   subs     valfritt: samma nycklar, sensorer vars state visas som underrad (t.ex. kWh)
-//   subUnit  enhet för underraden
+// 2. The total card: one big number for the chosen period.
+//   title    e.g. "TOTAL COST"
+//   values   { today: "sensor.x_today", "24h": ..., "7d": ..., month: ..., year: ... }
+//   unit     e.g. "€"
+//   subs     optional: the same keys, sensors whose state is the line under the value (e.g. kWh)
+//   subUnit  the unit of that line
 export function heroCard({ periodEntity, title, values, unit = "€", subs = null, subUnit = "kWh", texts = {} }) {
   const v = JSON.stringify(values);
   const s = JSON.stringify(subs || {});
   const t = JSON.stringify({ ...PERIOD_TITLES, ...(texts.titles || {}) });
   const comma = texts.comma || ",";
-  const collecting = texts.collecting || "samlar historik";
+  const collecting = texts.collecting || "collecting history";
   return {
     type: "custom:button-card",
     entity: periodEntity,
@@ -127,7 +125,7 @@ export function heroCard({ periodEntity, title, values, unit = "€", subs = nul
     name: `[[[ const t=${t}; return '${title} · '+t[entity.state]; ]]]`,
     label: `[[[ const e=${v}[entity.state]; const x=parseFloat((states[e]||{}).state); return isNaN(x)?'–':x.toFixed(2).replace('.','${comma}')+' ${unit}'; ]]]`,
     custom_fields: {
-      // Sensorn kan ha attributet partial: true (fönstret är inte fyllt än); då sägs det på underraden.
+      // A sensor can have the attribute partial: true (its window is not full yet); the line under says so.
       sub: `[[[ const e=${s}[entity.state]; const c=${v}[entity.state]; const part=((states[c]||{}).attributes||{}).partial||((states[e]||{}).attributes||{}).partial; if(!e) return part?'${collecting}':''; const x=parseFloat((states[e]||{}).state); return isNaN(x)?'${collecting}':x.toFixed(1).replace('.','${comma}')+' ${subUnit}'+(part?' · ${collecting}':''); ]]]`,
     },
     styles: {
@@ -151,12 +149,12 @@ export function heroCard({ periodEntity, title, values, unit = "€", subs = nul
   };
 }
 
-// 5. En graf som följer väljaren: fem villkorskort, ett per period.
-//   kind    "live" | "daily" | "event" (se SPANS)
-//   title   grafens rubrik utan period
-//   chart   apexcharts-konfiguration utan graph_span och span
-//           (series, yaxis, apex_config). För kind "live" läggs group_by
-//           eller statistics på varje serie automatiskt.
+// 5. A chart that follows the selector: five conditional cards, one per period.
+//   kind    "live" | "daily" | "event" (see SPANS)
+//   title   the chart's title without the period
+//   chart   apexcharts configuration without graph_span and span
+//           (series, yaxis, apex_config). For kind "live", group_by or statistics is added to
+//           each series.
 export function periodCharts({ periodEntity, kind, title, chart, texts = {} }) {
   const suffix = { ...TITLE_SUFFIX, ...(texts.suffix || {}) };
   return PERIODS.map((period) => {
@@ -176,9 +174,9 @@ export function periodCharts({ periodEntity, kind, title, chart, texts = {} }) {
         return out;
       });
     }
-    // Grafen ligger i en vertical-stack: ett apexcharts-kort direkt i ett villkorskort fastnar
-    // ibland på "laddar" när villkoret blir sant (kortet tas ur sidan och sätts tillbaka medan
-    // det hämtar data). Inuti en stack startar det om rätt.
+    // The chart sits in a vertical-stack: an apexcharts card directly in a conditional card
+    // sometimes stays "loading" when the condition turns true (the card is taken out of the page
+    // and put back while it fetches data). Inside a stack it restarts properly.
     return {
       type: "conditional",
       conditions: [{ condition: "state", entity: periodEntity, state: period }],
@@ -187,9 +185,9 @@ export function periodCharts({ periodEntity, kind, title, chart, texts = {} }) {
   });
 }
 
-// Hela fliken i standardordning. Varje del är en lista med kort.
-export function costView({ title = "Kostnad", path = "cost", icon = "mdi:cash-multiple",
-  periodEntity, hero, now = [], charts = [], chartsHeading = "Förbrukning och pris", history = [], texts = {} }) {
+// The whole tab in the standard order. Each part is a list of cards.
+export function costView({ title = "Cost", path = "cost", icon = "mdi:cash-multiple",
+  periodEntity, hero, now = [], charts = [], chartsHeading = "Consumption and price", history = [], texts = {} }) {
   const sections = [{
     type: "grid",
     cards: [
@@ -211,7 +209,7 @@ export function costView({ title = "Kostnad", path = "cost", icon = "mdi:cash-mu
   if (history.length) {
     sections.push({
       type: "grid",
-      cards: [{ type: "heading", heading: texts.history || "Historik", heading_style: "title", icon: "mdi:history" }, ...history],
+      cards: [{ type: "heading", heading: texts.history || "History", heading_style: "title", icon: "mdi:history" }, ...history],
     });
   }
   return { title, path, icon, type: "sections", max_columns: 2, sections };

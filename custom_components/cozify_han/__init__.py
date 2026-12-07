@@ -6,17 +6,17 @@ from .nilm_runtime import async_setup_nilm, release_nilm
 
 # Named appliances, and the entities for naming events from a dashboard
 LATER_PLATFORMS = ["binary_sensor", "select", "text", "button"]
-# Lisätään tämä rivi, jotta sensor.py ladataan heti muistiin
+# Imported here so that sensor.py is loaded at once
 from . import sensor 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Asetetaan integraatio."""
+    """Set up the integration."""
     
-    # Rekisteröidään kuuntelija (reloads only when the options change)
+    # Register the update listener (reloads only when the options change)
     hass.data.setdefault(DOMAIN, {})[f"options_{entry.entry_id}"] = dict(entry.options)
     entry.async_on_unload(entry.add_update_listener(update_listener))
 
-    # TÄRKEÄÄ: Koska importtasimme 'sensor' ylhäällä, tämä ei enää "blokkaa"
+    # sensor is imported at the top, so forwarding to it below does not block the event loop
     # Appliance learning (opt-in, local only; off unless enabled in the options)
     from . import describe
     from .nilm.signatures import load_models
@@ -38,7 +38,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 async def update_listener(hass: HomeAssistant, entry: ConfigEntry):
-    """Päivittää asetukset lennosta.
+    """Apply changed options.
 
     Only an options change reloads the integration. Other entry updates, such as
     setting the unique id at the first start of 1.4.0, must not restart it.
@@ -48,7 +48,7 @@ async def update_listener(hass: HomeAssistant, entry: ConfigEntry):
     await hass.config_entries.async_reload(entry.entry_id)
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Poistetaan integraatio."""
+    """Unload the integration."""
     rt = hass.data.get(DOMAIN, {}).pop(f"nilm_{entry.entry_id}", None)
     if rt is not None:
         await rt.async_stop()

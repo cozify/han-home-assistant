@@ -8,8 +8,9 @@ from .const import DOMAIN
 from .naming import CATEGORIES, NONE, NamingEntity, event_option, shared
 from .sensor import CozifyBaseEntity
 
-# The dashboards compare against these exact words, in every language (the Kostnad standard).
-COST_PERIODS = ["Idag", "24 h", "7 d", "Månad", "År"]
+# The options, the same in every language (shown translated): the dashboard compares against them,
+# and they are the keys the period sensors end with (cost_today, kwh_24h, ...).
+COST_PERIODS = ["today", "24h", "7d", "month", "year"]
 
 
 async def async_setup_entry(hass, entry, async_add_entities):

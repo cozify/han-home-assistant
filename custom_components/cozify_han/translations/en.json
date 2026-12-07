@@ -257,7 +257,14 @@
         }
       },
       "cost_period": {
-        "name": "Cost period"
+        "name": "Cost period",
+        "state": {
+          "today": "Today",
+          "24h": "24 h",
+          "7d": "7 d",
+          "month": "Month",
+          "year": "Year"
+        }
       }
     },
     "text": {
