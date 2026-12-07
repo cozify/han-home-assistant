@@ -214,7 +214,41 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
 
     async def async_step_init(self, user_input=None):
         """Choose what to change: the integration itself, or price and tariffs."""
-        return self.async_show_menu(step_id="init", menu_options=["guide", "describe", "house", "household", "general", "pricing"])
+        from .report import PROBLEM_REPORT
+        return self.async_show_menu(step_id="init", menu_options=[
+            "guide", "describe", "house", "household", "general", "pricing", *(["report"] if PROBLEM_REPORT else [])])
+
+    async def async_step_report(self, user_input=None):
+        """Report a problem: what it is about and what happened, in the user's own words."""
+        from . import report
+
+        if user_input is not None:
+            self._report = await report.async_build(
+                self.hass, self.config_entry, user_input["report_area"], user_input["report_when"],
+                user_input.get("report_text") or "", bool(user_input.get("report_names", True)))
+            return await self.async_step_report_send()
+        pick = lambda key, values: selector.SelectSelector(selector.SelectSelectorConfig(  # noqa: E731
+            options=list(values), translation_key=key, mode=selector.SelectSelectorMode.DROPDOWN))
+        return self.async_show_form(step_id="report", data_schema=vol.Schema({
+            vol.Required("report_area", default="appliances"): pick("report_area", report.AREAS),
+            vol.Required("report_when", default="day"): pick("report_when", report.WHENS),
+            vol.Optional("report_text"): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
+            vol.Optional("report_names", default=True): selector.BooleanSelector(),
+        }), description_placeholders={"address": report.SUPPORT})
+
+    async def async_step_report_send(self, user_input=None):
+        """The finished mail and the file. Nothing is sent from here: the user's mail app does it."""
+        from . import report
+
+        if user_input is not None:      # nothing changed: closing must not reload the integration
+            return self.async_create_entry(title="", data=dict(self.config_entry.options))
+        made = self._report
+        return self.async_show_form(step_id="report_fits" if made["fits"] else "report_file", data_schema=vol.Schema({}),
+                                    description_placeholders={"mailto": made["mailto"], "file": made["file_url"],
+                                                              "address": report.SUPPORT, "subject": made["subject"]})
+
+    async_step_report_fits = async_step_report_send
+    async_step_report_file = async_step_report_send
 
     async def async_step_house(self, user_input=None):
         """What this place is called, and which rooms its meter measures."""

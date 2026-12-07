@@ -132,6 +132,12 @@ class Store:
         return total, [[round(v, 2) if isinstance(v, float) else v for v in r] for r in rows]
 
     @_locked
+    def counts_by_source(self) -> dict[str, int]:
+        """How many cycles each kind of name has ("auto:seed|auto": 12), for a problem report."""
+        return {f"{r['src']}|{r['status']}": r["n"] for r in self.db.execute(
+            "SELECT COALESCE(label_src, '-') AS src, status, COUNT(*) AS n FROM cycles GROUP BY 1, 2")}
+
+    @_locked
     def reset_auto(self, min_w: float, not_meter=None) -> int:
         """Forget automatic names of big cycles (the starter library's and the user's signatures'), and
         names taken from a device that is a meter itself, so they can be decided again."""

@@ -18,6 +18,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # TÄRKEÄÄ: Koska importtasimme 'sensor' ylhäällä, tämä ei enää "blokkaa"
     # Appliance learning (opt-in, local only; off unless enabled in the options)
+    from .report import async_setup_report
+    async_setup_report(hass)    # report a problem: the mail and file are prepared here, sent by the user
     await async_setup_nilm(hass, entry)
     from .houses import update_issue
     update_issue(hass)      # rooms that belong to no meter (only with several HANs)

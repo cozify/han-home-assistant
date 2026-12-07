@@ -64,7 +64,8 @@
           "house": "Hus och rum: namn, vilka rum den här mätaren mäter",
           "household": "Hushållet: uppvärmning och de stora apparater du har",
           "guide": "Kom igång-guide: börja här",
-          "describe": "Berätta om en apparat: vad, hur, när, märke"
+          "describe": "Berätta om en apparat: vad, hur, när, märke",
+          "report": "Rapportera ett fel: ett färdigt mejl till supporten"
         }
       },
       "general": {
@@ -199,6 +200,28 @@
         "data_description": {
           "appliance_model": "Märke och modell gör beskrivningen exakt i stället för vag: en modell som integrationen känner till får rätt siffror direkt, och en som den inte känner till kan slås upp i tillverkarens dokumentation och läggas till för alla. De står på typskylten eller i manualen."
         }
+      },
+      "report": {
+        "title": "Rapportera ett fel",
+        "description": "Berätta med egna ord vad som är fel. Nästa sida ger dig ett färdigt mejl till {address} med de data som behövs för att hitta felet. Inget skickas härifrån: din egen mejlapp skickar det, och du ser allt först.\n\nTas aldrig med: serienummer, nätverksadresser, Wi-Fi-namn, lösenord eller nycklar, e-postadresser samt namn på rum och andra enheter.",
+        "data": {
+          "report_area": "Vad gäller det?",
+          "report_when": "När hände det?",
+          "report_text": "Vad hände?",
+          "report_names": "Ta med namnen på mina apparater"
+        },
+        "data_description": {
+          "report_text": "Vad du gjorde, vad du väntade dig och vad du såg i stället.",
+          "report_names": "Med namnen går det att hitta ett fel som att diskmaskinen kallas tvättmaskin. Stäng av för att skicka dem som appliance 1, appliance 2."
+        }
+      },
+      "report_fits": {
+        "title": "Skicka rapporten",
+        "description": "**1.** [Öppna mejlet till {address}]({mailto})\n\nDet är ifyllt. Läs det, lägg till vad du vill ovanför datablocket och skicka.\n\n**2.** Öppnades ingen mejlapp? [Ladda ner rapportfilen]({file}) och bifoga den i ett mejl till **{address}** med ämnet **{subject}**. Länken gäller i 30 minuter.\n\nTryck Skicka när du är klar."
+      },
+      "report_file": {
+        "title": "Skicka rapporten",
+        "description": "Det finns mer data än som ryms i en mejllänk, så den går som fil.\n\n**1.** [Ladda ner rapportfilen]({file}) (länken gäller i 30 minuter)\n\n**2.** [Öppna mejlet till {address}]({mailto}) och bifoga filen innan du skickar.\n\nÖppnades ingen mejlapp? Skriv till **{address}** med ämnet **{subject}** och bifoga filen.\n\nTryck Skicka när du är klar."
       }
     },
     "error": {
@@ -329,6 +352,24 @@
         "dishwasher": "Diskmaskin",
         "washer": "Tvättmaskin",
         "dryer": "Torktumlare"
+      }
+    },
+    "report_area": {
+      "options": {
+        "appliances": "En apparat känns igen fel eller inte alls",
+        "values": "Effekt, energi eller faser visar fel värden",
+        "price": "Pris eller kostnad är fel",
+        "connection": "Anslutningen till mätaren",
+        "dashboard": "Instrumentpanelen",
+        "other": "Något annat"
+      }
+    },
+    "report_when": {
+      "options": {
+        "hour": "Inom den senaste timmen",
+        "today": "I dag",
+        "day": "Inom de senaste 24 timmarna",
+        "week": "Inom den senaste veckan"
       }
     }
   }

@@ -1,0 +1,143 @@
+"""1.22.0: report a problem. A finished mail with the data needed, sent by the user's own mail app."""
+import json
+
+import pytest
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from homeassistant.data_entry_flow import FlowResultType
+
+from custom_components.cozify_han import report
+from custom_components.cozify_han.const import DOMAIN
+from custom_components.cozify_han.nilm.signatures import Cycle
+
+from .conftest import CONFIG, HAN_INFO, HOST
+from .test_appliance_learning import _setup
+
+ROOT = Path(__file__).resolve().parents[1]
+# the feature is off in a build that must not offer it; its parts are still tested where it is on
+on = pytest.mark.skipif(not report.PROBLEM_REPORT, reason="problem report is turned off in this build")
+
+
+def _private():
+    """Everything in the fake meter that says who or where the user is."""
+    found = {HOST, "nilm_entry"}
+    for src in (HAN_INFO, CONFIG):
+        for key, value in src.items():
+            if any(w in key.lower() for w in ("mac", "serial", "ssid", "host")) and isinstance(value, str) and len(value) > 3:
+                found.add(value)
+    return found
+
+
+async def _learning_home(hass, mock_han, tmp_path, n=5):
+    from homeassistant.setup import async_setup_component
+    assert await async_setup_component(hass, "http", {})
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True, "house_name": "Villa Hemlig",
+                                "appliance_context_entities": ["switch.garage_heater"]}, tmp_path)
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    import time
+    now = time.time()
+    for i in range(n):
+        cid = rt.store.add_cycle(Cycle(now - 3000 + i * 300, now - 2400 + i * 300, [1950.0, 0.0, 0.0], [0.0] * 3, 1.0))
+        rt.engine.label(cid, "Diskmaskin", "kitchen")
+    rt.engine.refresh_personal()
+    await rt.async_appliances_changed()
+    return entry, rt
+
+
+@on
+async def test_the_report_has_what_is_needed_and_nothing_private(hass, hass_client, mock_han, tmp_path):
+    entry, rt = await _learning_home(hass, mock_han, tmp_path)
+    made = await report.async_build(hass, entry, "appliances", "day",
+                                    "Diskmaskinen kallas tvättmaskin. Skriv till mig på kalle@example.com", True)
+    assert made["subject"].startswith("Cozify HAN HomeAssistant: appliance recognition (")
+    assert made["fits"] and len(made["mailto"]) <= report.MAILTO_MAX
+    q = parse_qs(urlparse(made["mailto"]).query)
+    assert made["mailto"].startswith("mailto:support@cozify.fi?") and q["subject"] == [made["subject"]]
+    body = q["body"][0]
+    assert "What happened:\nDiskmaskinen kallas tvättmaskin" in body        # the user's words, in clear text on top
+    got = report.decode(body)
+    assert got["schema"] == 1 and got["product"] == "han" and got["kind"] == "problem"
+    assert got["integration"]["domain"] == DOMAIN and got["report"]["area"] == "appliances"
+    learning = got["data"]["learning"]
+    assert "Diskmaskin" in [a["name"] for a in learning["appliances"]]
+    assert learning["events"] and learning["event_columns"][:3] == ["id", "start", "end"]
+    assert got["data"]["meter"] and got["data"]["options"]["appliance_learning"] is True
+    whole = json.dumps(made["report"], ensure_ascii=False) + body
+    for secret in (*_private(), "Villa Hemlig", "switch.garage_heater", entry.entry_id):
+        assert secret not in whole, secret
+    # what the user writes is theirs and stays readable on top; in the data block it is scrubbed like the rest
+    assert "kalle@example.com" not in json.dumps(made["report"], ensure_ascii=False)
+    assert got["data"]["options"]["house_name"] == len("Villa Hemlig")      # that it is set, not what it is
+
+
+@on
+async def test_names_can_be_left_out(hass, mock_han, tmp_path):
+    entry, rt = await _learning_home(hass, mock_han, tmp_path)
+    made = await report.async_build(hass, entry, "appliances", "day", "x", False)
+    whole = json.dumps(made["report"], ensure_ascii=False)
+    assert "Diskmaskin" not in whole and "appliance 1" in whole
+
+
+@on
+async def test_too_much_for_a_link_goes_as_a_file(hass, hass_client, mock_han, tmp_path):
+    entry, rt = await _learning_home(hass, mock_han, tmp_path)
+    made = await report.async_build(hass, entry, "other", "day", "lång text " * 900, True)
+    assert not made["fits"] and report.BEGIN not in made["body"] and "attach the report file" in made["body"]
+    assert len(made["mailto"]) > report.MAILTO_MAX          # the user's own words are never cut
+    client = await hass_client()
+    resp = await client.get(made["file_url"])
+    assert resp.status == 200 and "attachment" in resp.headers["Content-Disposition"]
+    text = await resp.text()
+    assert text.startswith("Subject: Cozify HAN HomeAssistant: other (") and report.decode(text)["report"]["area"] == "other"
+    assert (await client.get(f"/api/{DOMAIN}/report/nope")).status == 404
+
+
+@on
+async def test_the_guide_in_the_options_reloads_nothing(hass, mock_han, tmp_path):
+    entry, rt = await _learning_home(hass, mock_han, tmp_path)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    assert "report" in flow["menu_options"]
+    step = await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "report"})
+    assert step["type"] is FlowResultType.FORM and step["step_id"] == "report"
+    step = await hass.config_entries.options.async_configure(step["flow_id"], {
+        "report_area": "values", "report_when": "hour", "report_text": "Effekten visar noll", "report_names": True})
+    assert step["step_id"] == "report_fits"
+    ph = step["description_placeholders"]
+    assert ph["mailto"].startswith("mailto:support@cozify.fi?subject=Cozify%20HAN%20HomeAssistant%3A%20wrong%20values")
+    assert "authSig=" in ph["file"] and ph["address"] == "support@cozify.fi"
+    before = dict(entry.options)
+    done = await hass.config_entries.options.async_configure(step["flow_id"], {})
+    await hass.async_block_till_done()
+    assert done["type"] is FlowResultType.CREATE_ENTRY and dict(entry.options) == before
+    assert hass.data[DOMAIN][f"nilm_{entry.entry_id}"] is rt          # the same runtime: nothing was reloaded
+
+
+def test_the_tool_decodes_a_quoted_mail_with_crlf(tmp_path):
+    block = report.encode({"schema": 1, "product": "han", "report": {"area": "price", "text": "hemligt"},
+                           "integration": {"version": "1.22.0"}, "data": {"x": list(range(300))}})
+    mail = "Hej,\r\n\r\n> What happened:\r\n> fel pris\r\n" + "".join(f"> {ln}\r\n" for ln in block.split("\n")) + "\r\nMvh\r\n"
+    assert report.decode(mail)["data"]["x"][-1] == 299
+    src = tmp_path / "mail.eml"
+    src.write_text(mail, encoding="utf-8", newline="")
+    out = subprocess.run([sys.executable, str(ROOT / "tools" / "decode_report.py"), str(src)],
+                         capture_output=True, text=True, check=True)
+    assert json.loads(out.stdout)["report"]["area"] == "price"
+    fixture = tmp_path / "fixture.json"
+    subprocess.run([sys.executable, str(ROOT / "tools" / "decode_report.py"), str(src), "--fixture", str(fixture)], check=True)
+    assert json.loads(fixture.read_text(encoding="utf-8"))["report"]["text"] == ""
+
+
+def test_texts_have_no_apostrophes_and_every_language_has_the_steps():
+    base = ROOT / "custom_components" / "cozify_han"
+    for name in ("strings.json", "translations/en.json", "translations/sv.json", "translations/fi.json"):
+        d = json.loads((base / name).read_text(encoding="utf-8"))
+        steps = d["options"]["step"]
+        for key in ("report", "report_fits", "report_file"):
+            assert "'" not in json.dumps(steps[key], ensure_ascii=False), (name, key)
+        assert "report" in steps["init"]["menu_options"]        # the text stays; the menu item follows the switch
+        assert set(d["selector"]["report_area"]["options"]) == set(report.AREAS)
+        assert set(d["selector"]["report_when"]["options"]) == set(report.WHENS)

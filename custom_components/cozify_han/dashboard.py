@@ -19,6 +19,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.loader import async_get_integration
 
+from .report import PROBLEM_REPORT
 from .pricing import FLAT, Pricing
 from .household import answered as household_answered
 from .const import DEFAULT_PREFER_SSE, DOMAIN
@@ -89,6 +90,7 @@ def meters(hass: HomeAssistant) -> list[dict]:
             "loaded": entry.state is ConfigEntryState.LOADED,
             "learning": bool(options.get("appliance_learning")),
             "test": bool(options.get("test_device")),
+            "report": PROBLEM_REPORT,
             "setup": bool(options.get("setup_done") or options.get("test_device") or household_answered(options)),     # a device on the bench: not shown as a house
             "sse": bool(options.get("prefer_sse", DEFAULT_PREFER_SSE)),
             "pricing": {"configured": pricing.configured, "tariffs": pricing.transfer_type != FLAT,

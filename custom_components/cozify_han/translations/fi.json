@@ -64,7 +64,8 @@
           "house": "Talo ja huoneet: nimi, mitkä huoneet tämä mittari mittaa",
           "household": "Kotitalous: lämmitys ja isot laitteet",
           "guide": "Aloitusopas: aloita tästä",
-          "describe": "Kerro laitteesta: mikä, miten, milloin, merkki"
+          "describe": "Kerro laitteesta: mikä, miten, milloin, merkki",
+          "report": "Ilmoita viasta: valmis sähköposti tukeen"
         }
       },
       "general": {
@@ -199,6 +200,28 @@
         "data_description": {
           "appliance_model": "Merkki ja malli tekevät kuvauksesta tarkan eikä epämääräisen: malli, jonka integraatio tuntee, saa heti oikeat luvut, ja tuntematon malli voidaan tarkistaa valmistajan dokumentaatiosta ja lisätä kaikille. Ne löytyvät arvokilvestä tai käyttöohjeesta."
         }
+      },
+      "report": {
+        "title": "Ilmoita viasta",
+        "description": "Kerro omin sanoin, mikä on vialla. Seuraava sivu antaa valmiin sähköpostin osoitteeseen {address} ja mukana ovat tiedot, joita vian löytämiseen tarvitaan. Täältä ei lähetetä mitään: oma sähköpostisovelluksesi lähettää viestin, ja näet kaiken ensin.\n\nMukaan ei koskaan tule: sarjanumero, verkko-osoitteet, Wi-Fi-verkon nimi, salasanat tai avaimet, sähköpostiosoitteet eikä huoneiden ja muiden laitteiden nimiä.",
+        "data": {
+          "report_area": "Mitä asia koskee?",
+          "report_when": "Milloin se tapahtui?",
+          "report_text": "Mitä tapahtui?",
+          "report_names": "Ota mukaan laitteideni nimet"
+        },
+        "data_description": {
+          "report_text": "Mitä teit, mitä odotit ja mitä näit sen sijaan.",
+          "report_names": "Nimien avulla löytyy vika, jossa esimerkiksi astianpesukone tunnistetaan pyykinpesukoneeksi. Poista valinta, niin ne lähetetään muodossa appliance 1, appliance 2."
+        }
+      },
+      "report_fits": {
+        "title": "Lähetä raportti",
+        "description": "**1.** [Avaa sähköposti osoitteeseen {address}]({mailto})\n\nSe on täytetty valmiiksi. Lue se, lisää halutessasi tekstiä tietolohkon yläpuolelle ja lähetä.\n\n**2.** Eikö sähköpostisovellus auennut? [Lataa raporttitiedosto]({file}) ja liitä se viestiin osoitteeseen **{address}** aiheella **{subject}**. Linkki toimii 30 minuuttia.\n\nPaina Lähetä, kun olet valmis."
+      },
+      "report_file": {
+        "title": "Lähetä raportti",
+        "description": "Tietoja on enemmän kuin sähköpostilinkkiin mahtuu, joten ne lähetetään tiedostona.\n\n**1.** [Lataa raporttitiedosto]({file}) (linkki toimii 30 minuuttia)\n\n**2.** [Avaa sähköposti osoitteeseen {address}]({mailto}) ja liitä tiedosto ennen lähettämistä.\n\nEikö sähköpostisovellus auennut? Kirjoita osoitteeseen **{address}** aiheella **{subject}** ja liitä tiedosto.\n\nPaina Lähetä, kun olet valmis."
       }
     },
     "error": {
@@ -329,6 +352,24 @@
         "dishwasher": "Astianpesukone",
         "washer": "Pyykinpesukone",
         "dryer": "Kuivausrumpu"
+      }
+    },
+    "report_area": {
+      "options": {
+        "appliances": "Laite tunnistetaan väärin tai ei lainkaan",
+        "values": "Teho, energia tai vaiheet näyttävät vääriä arvoja",
+        "price": "Hinta tai kustannus on väärin",
+        "connection": "Yhteys mittariin",
+        "dashboard": "Kojelauta",
+        "other": "Jokin muu"
+      }
+    },
+    "report_when": {
+      "options": {
+        "hour": "Viimeisen tunnin aikana",
+        "today": "Tänään",
+        "day": "Viimeisen 24 tunnin aikana",
+        "week": "Viimeisen viikon aikana"
       }
     }
   }

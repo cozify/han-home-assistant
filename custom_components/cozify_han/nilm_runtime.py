@@ -154,6 +154,7 @@ class NilmRuntime:
         # Metered devices (EV chargers, plugs) and temperature trends (1.6.0)
         self.meters = Meters(on_learned=self._save_meter)
         self.meters.price_at = lambda ts: self.price_at(ts) if self.price_at else None
+        self._device_name: dict[str, str] = {}
         self.meters.known_twins = store.load_twins()
         self.meters.on_twin = self._on_twin
         self._meter_sums = store.load_meters()
@@ -290,10 +291,43 @@ class NilmRuntime:
                 got[eid] = now - base
         self.meters.counters_read(got)
 
+    def _name_group(self, eid: str) -> None:
+        """Indoor units of one heat pump are one appliance with a name of its own, not one room's name."""
+        all_ = self.meters.meters
+        group, todo = set(), [eid]
+        while todo:
+            x = todo.pop()
+            if x in group or x not in all_ or not all_[x].estimates:
+                continue
+            group.add(x)
+            todo.extend(o for o in all_ if o not in group and self.meters.is_twin(x, o))
+        names = {all_[x].name for x in group}
+        if len(names) < 2:
+            return
+        # a name the group already has (given by the user, or by an earlier pair) is kept
+        rooms = {self._device_name.get(x) for x in group}
+        own = sorted(n for n in names if n not in rooms)
+        if own:
+            target = own[0]
+        else:
+            label = {"sv": "Luftvärmepump", "fi": "Ilmalämpöpumppu"}.get(self.hass.config.language, "Heat pump")
+            model = ((self.entry.options.get(household.MODELS) or {}).get("air_heat_pump") or "").strip()
+            target = f"{label} ({model})" if model else label
+        first = min(group, key=lambda x: self.meters._rank(all_[x]))
+        old = all_[first].name
+        for x in group:
+            all_[x].name = target
+            self._names[x] = target
+        self.store.name_meters(sorted(group), target)
+        if old != target:
+            self.store.relabel(old, target)     # one unit's days follow it; the others showed the same days
+        _LOGGER.info("%s devices are one heat pump, shown as %s", len(group), target)
+
     def _on_twin(self, a: str, b: str) -> None:
         """Two devices turned out to measure the same load: remembered, and shown as one from now on."""
         self.store.save_twin(a, b)
         _LOGGER.info("%s and %s measure the same load and are counted once", a, b)
+        self._name_group(a)
         self.hass.loop.call_soon_threadsafe(lambda: self.hass.async_create_task(self.async_appliances_changed()))
 
     def _save_meter(self, m) -> None:
@@ -413,6 +447,7 @@ class NilmRuntime:
             else:
                 name = friendly
             if kind == "power":
+                self._device_name[e.entity_id] = name                # what Home Assistant calls it
                 name = self._meter_names.get(e.entity_id, name)      # the name you gave this device
             self._names[e.entity_id] = name
             self._kind[e.entity_id] = kind
