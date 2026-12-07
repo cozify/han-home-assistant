@@ -2,6 +2,25 @@
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.1.1-rc3 – 2026-12-07
+
+Everything in 1.1.1-rc2, plus the Silver level of the Home Assistant integration quality scale: quieter and clearer when the HAN cannot be reached, clear errors from actions, and every setting described in the README.
+
+**Do I need to do anything?** No. Entity ids, names, history, automations and the dashboard stay as they are.
+
+<details>
+<summary>Technical details</summary>
+
+- When the HAN stops answering, one line is logged, and one when it is back (also when the live stream brings it back), instead of an error on every failed poll.
+- `label_cycle` and `ignore_cycle` with an unknown event id fail with an error instead of doing nothing.
+- The *Data Source* sensor is unavailable while the HAN is, like the other entities.
+- The device page shows the hardware version (meter maker, type and fuse).
+- Unloading the integration unloads its entities before it stops appliance learning.
+- Fixed: the timer that closes an appliance picked for a change ran outside Home Assistant's event loop.
+- README: every setup field and every option.
+
+</details>
+
 ## 1.1.1-rc2 – 2026-12-07
 
 Everything in 1.1.1-rc1, plus groundwork for the Home Assistant integration quality scale (Bronze): the integration now names its entities the way Home Assistant recommends, keeps its state where Home Assistant expects it and has its actions registered once. Nothing changes in how it works.
