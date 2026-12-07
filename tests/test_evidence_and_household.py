@@ -75,7 +75,7 @@ async def test_household_step_saves_and_reaches_the_learning(hass, mock_han, tmp
     assert done["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
     assert entry.options["appliance_learning"] is True and entry.options[household.HAVE] == ["sauna", "ev"]
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     assert "water_heater_3ph" in rt.engine.library.skip
     got = await hass.services.async_call(DOMAIN, "export_cycles", {}, blocking=True, return_response=True)
     assert got["household"] == {"heating": "district", "appliances": ["ev", "sauna"], "answered": True,
@@ -86,7 +86,7 @@ async def test_household_step_saves_and_reaches_the_learning(hass, mock_han, tmp
 
 async def test_a_meter_seen_through_another_integration_is_not_a_load(hass, mock_han, tmp_path):
     """A device with three phases and nothing to control is a meter; a charger's phases are not counted twice."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from .common import MockConfigEntry
     other = MockConfigEntry(domain="other_hub")
     other.add_to_hass(hass)
     devs, ents = dr.async_get(hass), er.async_get(hass)
@@ -110,7 +110,7 @@ async def test_a_meter_seen_through_another_integration_is_not_a_load(hass, mock
     box = device("Garage box", "box", "Acme", True)
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     followed = set(rt.meters.meters)
     assert not followed & set(meter)
     assert followed & set(box) == {"sensor.box_power"}
@@ -142,7 +142,7 @@ def test_upgrade_decides_big_automatic_names_again(tmp_path):
 async def test_export_groups_the_pulses_of_one_use_into_a_run(hass, mock_han, tmp_path):
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     t0 = time.time() - 3600
     for start, seconds in ((0, 10), (40, 10), (60, 30), (100, 30), (2000, 50)):      # one coffee, then another
         rt.store.add_cycle(Cycle(t0 + start, t0 + start + seconds, [0.0, 1440.0, 0.0]), None, 1.0,
@@ -159,7 +159,7 @@ async def test_a_small_appliance_has_its_week_even_when_the_table_shows_ten(hass
     from homeassistant.util import dt as dt_util
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     day = dt_util.now().date().isoformat()
     rt.store.add_usage([(day, f"Big {i}", 5.0 + i, None) for i in range(11)] + [(day, "Fridge", 0.6, 0.05)])
     got = rt.periods()
@@ -190,7 +190,7 @@ async def test_a_plug_that_switches_with_a_named_appliance_is_asked_about_and_it
     from homeassistant.helpers import issue_registry as ir
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     rt.engine.label(rt.store.add_cycle(Cycle(1000.0, 1050.0, [0.0, 1490.0, 0.0], [0.0, 0.0, 0.0], 0.0)),
                     "Coffee machine", "kitchen")
     rt.meters.add("sensor.plug_power", "Kaffemaskinen")
@@ -276,7 +276,7 @@ async def test_a_wrong_guess_is_asked_about_again_and_not_guessed_for_that_kind_
     """1.21.2: "Wrong guess" on a "?" appliance: the same consumption may come back, as something else."""
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     now = time.time()
     step = lambda t, w, s: Cycle(t, t + s, [0.0, w, 0.0], [0.0, 0.0, 0.0], 0.0)     # noqa: E731
     first = rt.engine._close(step(now - 9000, 2100.0, 900.0))
@@ -300,7 +300,7 @@ async def test_indoor_units_become_one_heat_pump_with_its_own_name(hass, mock_ha
     """1.22.0: three rooms that show the same outdoor unit are one appliance, not called after one room."""
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True, household.MODELS: {"air_heat_pump": "Panasonic"}}, tmp_path)
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     rooms = {"sensor.a_current_power": "Issis rum", "sensor.b_current_power": "Kontoret", "sensor.c_current_power": "Sovrummet"}
     for eid, name in rooms.items():
         m = rt.meters.add(eid, name, role="climate")
@@ -335,7 +335,7 @@ async def test_the_flow_chart_can_show_today_a_week_or_the_month(hass, mock_han,
     from homeassistant.util import dt as dt_util
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     sel = er.async_get(hass).async_get_entity_id("select", DOMAIN, f"{entry.entry_id}_nilm_period")
     assert hass.states.get(sel).state == "today"
     assert hass.states.get(sel).attributes["options"] == ["today", "week", "month"]
@@ -346,3 +346,15 @@ async def test_the_flow_chart_can_show_today_a_week_or_the_month(hass, mock_han,
     rt.history = rt.periods()
     assert rt.period_kwh("week", "Gone plug") == 0.0            # not an appliance now: not a part of the chart
     assert rt.period_kwh("month", "Nothing") == 0.0
+
+
+async def test_household_without_big_appliances_skips_the_models(hass, mock_han, tmp_path):
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    flow = await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "household"})
+    done = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {household.HEATING: "district", household.HAVE: []})
+    assert done["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options[household.HAVE] == [] and entry.options[household.MODELS] == {}

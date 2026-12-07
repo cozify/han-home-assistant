@@ -4,9 +4,8 @@ from __future__ import annotations
 from homeassistant.components.select import SelectEntity
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .const import DOMAIN
 from .naming import CATEGORIES, NONE, NamingEntity, event_option, shared
-from .sensor import CozifyBaseEntity
+from .entity import CozifyBaseEntity
 
 # The options, the same in every language (shown translated): the dashboard compares against them,
 # and they are the keys the period sensors end with (cost_today, kwh_24h, ...).
@@ -14,9 +13,8 @@ COST_PERIODS = ["today", "24h", "7d", "month", "year"]
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    pair = hass.data.get(DOMAIN, {}).get(f"coordinator_{entry.entry_id}")
-    if pair is not None:
-        async_add_entities([CostPeriodSelect(pair[0], entry, pair[1])])
+    han = entry.runtime_data
+    async_add_entities([CostPeriodSelect(han.coordinator, entry, han.device_info)])
     got = shared(hass, entry)
     if got is None:
         return

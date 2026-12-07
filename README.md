@@ -61,6 +61,13 @@ To try a release candidate before it is released, enable the **Pre-release** swi
 
 Options (**Configure** on the integration): update interval, live stream (on by default) and appliance learning.
 
+### Removing
+
+Settings → Devices & services → **Cozify HAN** → ⋮ → **Delete**. Then remove it from the Marketplace
+(Settings → Marketplace → Cozify HAN → ⋮ → **Remove**) and restart Home Assistant. Nothing is changed on
+the device. Appliance learning keeps its database in Home Assistant's configuration folder
+(`.storage/cozify_han_appliances_*.db`); delete that file too if you do not want to keep what it learned.
+
 ## Ready-made dashboard
 
 **Settings → Dashboards → Add dashboard → Cozify HAN** (under *Community dashboards*). Its options are in the dashboard's raw configuration:
@@ -86,6 +93,17 @@ With firmware that supports it (1.0.1.17 and later), the HAN pushes its readings
 ## Appliance learning (experimental)
 
 Switch on *Appliance learning* under **Configure**. The integration detects power steps per phase, groups them into appliance events and names them from a built-in starter library and from the names you give. Each named appliance gets its own on/off entity. Plugs and chargers that measure their own power, switches, heat pumps and temperatures in Home Assistant are used automatically to name events. *Learn from history* (service `cozify_han.learn_from_history`) finds events in the readings Home Assistant has already recorded. Everything stays local. See [docs/APPLIANCE_LEARNING.md](docs/APPLIANCE_LEARNING.md).
+
+### Actions
+
+These work only while appliance learning is on; otherwise they say so.
+
+| Action | What it does |
+|---|---|
+| `cozify_han.label_cycle` | Names an appliance event: `cycle_id`, `name`, `category`. |
+| `cozify_han.ignore_cycle` | Leaves an event out of the learning: `cycle_id`. |
+| `cozify_han.learn_from_history` | Finds events in the readings Home Assistant has already recorded: `days`, optional `phase_entities` and `entry_id`. |
+| `cozify_han.export_cycles` | Returns the learned events as a response, for checking or for a problem report: optional `days`, `offset`, `limit`. |
 
 ## Price and tariffs
 

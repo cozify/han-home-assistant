@@ -12,7 +12,7 @@ from functools import partial
 
 import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import area_registry as ar
@@ -1888,15 +1888,22 @@ async def async_setup_nilm(hass: HomeAssistant, entry) -> NilmRuntime | None:
             _LOGGER.debug("Cleaning up after the failed start failed too", exc_info=True)
         release_nilm(hass, entry.entry_id)
         return None
-    data[f"nilm_{entry.entry_id}"] = rt
+    entry.runtime_data.nilm = rt
 
-    # The services are registered once but the runtime is replaced every time the
-    # entry reloads (e.g. after changing options), so look it up at call time.
+    return rt
+
+@callback
+def async_register_services(hass: HomeAssistant) -> None:
+    """Register the appliance learning actions once, when the integration loads.
+
+    The runtime is replaced every time an entry reloads (e.g. after changing options), so the actions
+    look it up at call time and refuse when learning is not on.
+    """
     def _runtime() -> NilmRuntime:
-        runtimes = [v for k, v in hass.data.get(DOMAIN, {}).items()
-                    if k.startswith("nilm_") and isinstance(v, NilmRuntime)]
+        runtimes = [rt for e in hass.config_entries.async_loaded_entries(DOMAIN)
+                    if isinstance(rt := getattr(getattr(e, "runtime_data", None), "nilm", None), NilmRuntime)]
         if not runtimes:
-            raise HomeAssistantError("Appliance learning is not turned on")
+            raise ServiceValidationError("Appliance learning is not turned on")
         return runtimes[-1]
 
     async def _label(call: ServiceCall) -> None:
@@ -1943,4 +1950,3 @@ async def async_setup_nilm(hass: HomeAssistant, entry) -> NilmRuntime | None:
     if not hass.services.has_service(DOMAIN, "export_cycles"):
         hass.services.async_register(DOMAIN, "export_cycles", _export, SERVICE_EXPORT,
                                      supports_response=SupportsResponse.ONLY)
-    return rt

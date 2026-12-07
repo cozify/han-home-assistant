@@ -1,0 +1,50 @@
+name: Bug report
+description: Something in the Cozify HAN integration does not work as it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This repository is public. Do not paste serial numbers, tokens, IP or MAC addresses,
+        or names of people and places. Replace them with placeholders.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: integration
+    attributes:
+      label: Integration version
+      placeholder: "1.1.1"
+    validations:
+      required: true
+  - type: input
+    id: homeassistant
+    attributes:
+      label: Home Assistant version
+      placeholder: "2026.12.0"
+    validations:
+      required: true
+  - type: input
+    id: han
+    attributes:
+      label: Cozify HAN firmware version
+      placeholder: "Shown on the Cozify HAN device page"
+    validations:
+      required: true
+  - type: textarea
+    id: devices
+    attributes:
+      label: Sensors or appliances involved
+      description: Entities or appliances the problem concerns, if any.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log
+      description: |
+        Debug log of `custom_components.cozify_han` around the problem.
+        Remove tokens and identifiers first.
+      render: text

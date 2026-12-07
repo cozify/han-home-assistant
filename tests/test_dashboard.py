@@ -71,7 +71,7 @@ async def test_ignore_an_event_from_the_dashboard(hass, mock_han, tmp_path):
 async def test_suggestion_fills_in_the_name(hass, mock_han, tmp_path):
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     rt.stats = {**rt.stats, "unknown_events": [
         {"id": 7, "start": 1735682400, "end": 1735682600, "power_w": 2100, "phases": 1, "suggestion": "Torktumlare"}]}
     rt.async_pick(7)
@@ -187,7 +187,7 @@ async def test_asks_about_one_event_at_a_time(hass, mock_han, tmp_path):
     """1.12.0: the event with a suggestion is picked first; Skip moves on; naming picks the next."""
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     rt.stats = {**rt.stats, "unknown_events": [
         {"id": 9, "start": 1735682400, "end": 1735682600, "power_w": 900, "phases": 1, "suggestion": None},
         {"id": 8, "start": 1735680000, "end": 1735680300, "power_w": 2100, "phases": 3, "suggestion": "Torktumlare"},
@@ -218,7 +218,7 @@ async def test_recognised_sauna_counts_as_the_users_own(hass, mock_han, tmp_path
     from custom_components.cozify_han.nilm.signatures import Cycle
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     import time as _t
     now = _t.time()
     cid = rt.store.add_cycle(Cycle(now - 9000, now - 8000, [2300, 2300, 0], [0, 0, 0], 2.0))

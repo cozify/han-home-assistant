@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from homeassistant.const import CONF_HOST
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events
+from .common import MockConfigEntry, async_capture_events
 
 from custom_components.cozify_han.const import DOMAIN
 from custom_components.cozify_han.nilm import NilmEngine, Store
@@ -139,7 +139,7 @@ async def test_metered_device_names_the_cycle(hass, mock_han, tmp_path):
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     assert plug.entity_id in rt.meters.meters
     detected = async_capture_events(hass, EVENT_DETECTED)
 
@@ -179,7 +179,7 @@ async def test_excluded_area_is_not_followed(hass, mock_han, tmp_path):
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     assert far.entity_id not in rt.meters.meters
 
 
@@ -252,7 +252,7 @@ async def test_other_han_integrations_and_offered_power_are_not_followed(hass, m
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     followed = set(rt.meters.meters)
     assert kettle.entity_id in followed
     assert copy.entity_id not in followed and offered.entity_id not in followed
@@ -296,7 +296,7 @@ async def test_measured_device_is_an_appliance_with_todays_energy(hass, mock_han
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     name = rt.meters.meters[car.entity_id].name
     assert name not in rt.appliances()                     # not until the meter is seen to follow it
 

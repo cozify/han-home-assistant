@@ -11,7 +11,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 
 from .const import DOMAIN
-from .sensor import CozifyBaseEntity
+from .entity import CozifyBaseEntity
 
 ICONS = {
     "heating": "mdi:fire",
@@ -25,12 +25,8 @@ ICONS = {
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    data = hass.data.get(DOMAIN, {})
-    rt = data.get(f"nilm_{entry.entry_id}")
-    shared = data.get(f"coordinator_{entry.entry_id}")
-    if shared is None:
-        return
-    coordinator, device_info = shared
+    han = entry.runtime_data
+    rt, coordinator, device_info = han.nilm, han.coordinator, han.device_info
     from .price_entities import CheapNowBinarySensor, runtime_for
     async_add_entities([CheapNowBinarySensor(coordinator, entry, runtime_for(hass, entry, coordinator), device_info)])
     if rt is None:

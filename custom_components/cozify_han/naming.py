@@ -11,8 +11,7 @@ from __future__ import annotations
 from homeassistant.core import callback
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
-from .sensor import CozifyBaseEntity
+from .entity import CozifyBaseEntity
 
 NONE = "–"   # nothing picked; shown instead of "unknown"
 CATEGORIES = ["other", "heating", "sauna", "kitchen", "laundry", "cooling", "water", "ev"]
@@ -26,12 +25,10 @@ def event_option(ev: dict) -> str:
 
 def shared(hass, entry):
     """Runtime and coordinator for the entry, or None when appliance learning is off."""
-    data = hass.data.get(DOMAIN, {})
-    rt = data.get(f"nilm_{entry.entry_id}")
-    pair = data.get(f"coordinator_{entry.entry_id}")
-    if rt is None or pair is None:
+    han = entry.runtime_data
+    if han.nilm is None:
         return None
-    return rt, pair[0], pair[1]
+    return han.nilm, han.coordinator, han.device_info
 
 
 class NamingEntity(CozifyBaseEntity):

@@ -5,7 +5,7 @@ Entity ids are the same either way.
 """
 from homeassistant.const import CONF_HOST
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from .common import MockConfigEntry
 
 from custom_components.cozify_han.const import DOMAIN, ENTITY_NAMES, NAMES_ENGLISH, NAMES_LANGUAGE
 

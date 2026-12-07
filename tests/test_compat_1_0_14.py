@@ -12,7 +12,7 @@ from pathlib import Path
 from homeassistant.const import CONF_HOST
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from .common import MockConfigEntry
 
 from custom_components.cozify_han.const import DOMAIN
 
@@ -43,7 +43,10 @@ async def test_every_1_0_14_entity_is_unchanged(hass, mock_han):
         assert uid in ents, f"{uid} ({want['name']}) is missing"
         e = ents[uid]
         state = hass.states.get(e.entity_id)
-        got = {"entity_id": rename(e.entity_id), "name": rename(e.original_name), "dc": e.original_device_class,
+        # the name users see: since 1.2 the entity is named after its device (has_entity_name), so the
+        # registry keeps only the part after "Cozify HAN", and Home Assistant shows the two together
+        shown = state.attributes.get("friendly_name") if state else f"Cozify HAN {e.original_name}"
+        got = {"entity_id": rename(e.entity_id), "name": rename(shown), "dc": e.original_device_class,
                "unit": e.unit_of_measurement, "sc": state.attributes.get("state_class") if state else None}
         assert got == want, uid
 

@@ -37,9 +37,10 @@ The two latest monthly Home Assistant releases are **supported**: their checks b
 break there is fixed. The four releases before them **work**: they are tested, and one that breaks
 raises the minimum instead of being fixed. `hacs.json` `homeassistant` is the oldest of the six.
 
-`.github/workflows/tests.yml` runs the full tests on every release that
-`pytest-homeassistant-custom-component` covers, and `tests/load_check.py` (every module imports) on
-newer ones. `.github/workflows/ha-release-watch.yml` opens an issue when a new Home Assistant release
+`.github/workflows/tests.yml` runs the full tests on all six releases: up to 2026.10 on
+`pytest-homeassistant-custom-component` (it ended at 2026.10.4), from 2026.11 on Home Assistant's own
+`pytest-homeassistant`. Never install both in one environment; `tests/common.py` imports the helpers
+from whichever is present. `.github/workflows/ha-release-watch.yml` opens an issue when a new Home Assistant release
 moves the window or the test package catches up. Moving the window means: the matrix in `tests.yml`,
 `hacs.json`, the pin in `requirements_test.txt`, the supported versions in `README.md`, the required
 checks on `main` (below), and a release. GitHub disables scheduled workflows in a public repository
@@ -48,14 +49,13 @@ after 60 days without activity; if the watch has stopped, enable it again under 
 ## Checks
 
 - `validate.yml`: `hacs/action` and `hassfest`.
-- `tests.yml`: pytest per Home Assistant release, the load check, and **Dashboard templates**
+- `tests.yml`: pytest per Home Assistant release and **Dashboard templates**
   (`node tests/js/run-templates.mjs`): it generates the dashboard in every language and runs every
   button-card `[[[ … ]]]` template. A template that throws renders nothing, and no Python test sees it.
 
 **Required on `main`** (ruleset "Protect default branch"): `Hassfest`, `HACS`, `Dashboard templates`
-and the checks of the two supported Home Assistant releases (now `Load check (HA 2026.11.*)` and
-`Load check (HA 2026.12.*)`). When a release moves from the load check to pytest, or the window
-moves, change these names in the ruleset once the new checks have passed on that pull request and
+and the checks of the two supported Home Assistant releases (now `pytest (HA 2026.11)` and
+`pytest (HA 2026.12)`). When the window moves, change these names in the ruleset once the new checks have passed on that pull request and
 before merging it: the pull request no longer runs the old check, so it would wait for it for ever.
 
 ## Marketplace requirements

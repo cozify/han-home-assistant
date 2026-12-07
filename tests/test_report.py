@@ -37,7 +37,7 @@ async def _learning_home(hass, mock_han, tmp_path, n=5):
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True, "house_name": "Villa Hemlig",
                                 "appliance_context_entities": ["switch.garage_heater"]}, tmp_path)
-    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt = entry.runtime_data.nilm
     import time
     now = time.time()
     for i in range(n):
@@ -123,7 +123,7 @@ async def test_the_guide_in_the_options_reloads_nothing(hass, mock_han, tmp_path
     done = await hass.config_entries.options.async_configure(step["flow_id"], {})
     await hass.async_block_till_done()
     assert done["type"] is FlowResultType.CREATE_ENTRY and dict(entry.options) == before
-    assert hass.data[DOMAIN][f"nilm_{entry.entry_id}"] is rt          # the same runtime: nothing was reloaded
+    assert entry.runtime_data.nilm is rt          # the same runtime: nothing was reloaded
 
 
 def test_the_tool_reads_the_json_also_quoted_with_crlf_and_the_packed_block_of_1_22(tmp_path):

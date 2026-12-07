@@ -25,6 +25,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.util import dt as dt_util
 
+from .coordinator import nilm_for
 from .const import DOMAIN
 
 # One switch turns the whole feature off for a build that must not offer it.
@@ -170,7 +171,7 @@ def _learning(hass: HomeAssistant, entry, since: float, limit: int, alias, names
     """Executor: appliance learning as it stands, and the events since a time."""
     from . import describe, household
 
-    rt = hass.data.get(DOMAIN, {}).get(f"nilm_{entry.entry_id}")
+    rt = nilm_for(entry)
     if rt is None:
         return None
     total, rows = rt.store.export_cycles(since, 0, 100000)
