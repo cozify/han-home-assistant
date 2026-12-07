@@ -280,6 +280,18 @@ def test_the_last_days_are_filled_from_recorded_history():
     assert roll.seed(rows) == 0                                  # asking again adds nothing
 
 
+def test_recorded_energy_is_filled_in_even_without_recorded_prices():
+    """An upgrade from 1.0.14 has a week of kWh but no history for the total-price sensor yet."""
+    from datetime import datetime, timedelta, timezone
+    from custom_components.cozify_han.pricing import RollingMeter
+    roll = RollingMeter()
+    now = datetime(2026, 12, 7, 7, 30, tzinfo=timezone.utc)
+    hour0 = (now - timedelta(hours=24)).replace(minute=0)
+    assert roll.seed([((hour0 + timedelta(hours=h)).timestamp(), 2.0, None) for h in range(0, 20)]) == 20
+    kwh, cost, _ = roll.window(now, 24)
+    assert kwh == 40.0 and cost == 0.0
+
+
 def test_the_year_is_at_least_this_month():
     from datetime import datetime, timezone
     from custom_components.cozify_han.price_entities import PriceRuntime

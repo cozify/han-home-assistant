@@ -316,7 +316,7 @@ class RollingMeter:
         return kwh, cost, self.began is None or self.began > start
 
     def seed(self, rows: list[tuple[float, float, float]]) -> int:
-        """Hours from before the adding up began: (start of the hour in s, kWh, price in minor units per kWh).
+        """Hours from before the adding up began: (start of the hour in s, kWh, price in minor units per kWh or None).
 
         Read from what Home Assistant has recorded, so that the last 24 hours and 7 days are there
         from the first day. Only hours we have nothing for are filled. Returns how many were added.
@@ -324,11 +324,12 @@ class RollingMeter:
         added = 0
         for start, kwh, price in rows:
             hour = int(start // 3600) * 3600
-            if hour in self.hours or kwh is None or price is None or not 0 <= kwh <= self.MAX_STEP_KWH:
+            if hour in self.hours or kwh is None or not 0 <= kwh <= self.MAX_STEP_KWH:
                 continue
             if self.began is not None and hour + 3600 > self.began:
                 continue                # we were counting ourselves by then
-            self.hours[hour] = [float(kwh), float(kwh) * float(price) / 100.0]
+            # the energy counts even without a price for that hour (as when counting live)
+            self.hours[hour] = [float(kwh), float(kwh) * float(price) / 100.0 if price is not None else 0.0]
             added += 1
         if added:
             first = min(self.hours)
