@@ -1,6 +1,8 @@
 """Signatures, cycles and matching."""
 from __future__ import annotations
 
+import functools
+
 import json
 import math
 from dataclasses import dataclass, field
@@ -77,7 +79,9 @@ def _norm(text: str) -> str:
     return "".join(ch for ch in (text or "").lower() if ch.isalnum())
 
 
+@functools.lru_cache(maxsize=1)
 def load_models() -> list[dict]:
+    """The model catalogue, read once (reading a file inside Home Assistant's event loop blocks it)."""
     try:
         return json.loads((LIB_DIR / "models.json").read_text(encoding="utf-8")).get("models", [])
     except (OSError, ValueError):

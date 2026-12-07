@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Cozify HAN",
-        "description": "Syötä Cozify HAN -laitteesi IP-osoite. Yleensä tätä ei tarvita: Home Assistant löytää laitteen verkosta itse.",
+        "description": "Syötä Cozify HAN -laitteesi IP-osoite. Yleensä tätä ei tarvita: Home Assistant löytää laitteen verkosta itse.\n\nTämä integraatio ei kuulu Cozifyn ammattimaisen tuen piiriin. Se on Cozifyn panos ekosysteemiin, sitä tuetaan mahdollisuuksien mukaan, ja se on avoin yhteisön jatkokehitykselle.",
         "data": {
           "host": "IP-osoite",
           "name": "Paikan nimi (valinnainen)"
@@ -66,7 +66,8 @@
           "guide": "Aloitusopas: aloita tästä",
           "describe": "Kerro laitteesta: mikä, miten, milloin, merkki",
           "report": "Ilmoita viasta: valmis sähköposti tukeen"
-        }
+        },
+        "description": "Tämä integraatio ei kuulu Cozifyn ammattimaisen tuen piiriin. Se on Cozifyn panos ekosysteemiin, sitä tuetaan mahdollisuuksien mukaan, ja se on avoin yhteisön jatkokehitykselle."
       },
       "general": {
         "title": "Cozify HAN",
@@ -203,7 +204,7 @@
       },
       "report": {
         "title": "Ilmoita viasta",
-        "description": "Kerro omin sanoin, mikä on vialla. Seuraava sivu antaa valmiin sähköpostin osoitteeseen {address} ja mukana ovat tiedot, joita vian löytämiseen tarvitaan. Täältä ei lähetetä mitään: oma sähköpostisovelluksesi lähettää viestin, ja näet kaiken ensin.\n\nMukaan ei koskaan tule: sarjanumero, verkko-osoitteet, Wi-Fi-verkon nimi, salasanat tai avaimet, sähköpostiosoitteet eikä huoneiden ja muiden laitteiden nimiä.",
+        "description": "Kerro omin sanoin, mikä on vialla. Seuraava sivu antaa valmiin sähköpostin osoitteeseen {address} ja mukana ovat tiedot, joita vian löytämiseen tarvitaan. Täältä ei lähetetä mitään: oma sähköpostisovelluksesi lähettää viestin, ja näet kaiken ensin.\n\nMukaan ei koskaan tule: sarjanumero, verkko-osoitteet, Wi-Fi-verkon nimi, salasanat tai avaimet, sähköpostiosoitteet eikä huoneiden ja muiden laitteiden nimiä.\n\nTämä integraatio ei kuulu Cozifyn ammattimaisen tuen piiriin. Se on Cozifyn panos ekosysteemiin, sitä tuetaan mahdollisuuksien mukaan, ja se on avoin yhteisön jatkokehitykselle.",
         "data": {
           "report_area": "Mitä asia koskee?",
           "report_when": "Milloin se tapahtui?",

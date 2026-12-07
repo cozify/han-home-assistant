@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Cozify HAN",
-        "description": "Enter the IP address of your Cozify HAN. Usually you do not need to: Home Assistant finds the HAN on your network by itself.",
+        "description": "Enter the IP address of your Cozify HAN. Usually you do not need to: Home Assistant finds the HAN on your network by itself.\n\nThis integration is not covered by the professional support of Cozify. It is a contribution to the ecosystem by Cozify, supported on a best-effort basis and open to the community for further development.",
         "data": {
           "host": "IP address",
           "name": "Name of this place (optional)"
@@ -66,7 +66,8 @@
           "guide": "Setup guide: start here",
           "describe": "Tell about an appliance: what, how, when, brand",
           "report": "Report a problem: a finished mail to support"
-        }
+        },
+        "description": "This integration is not covered by the professional support of Cozify. It is a contribution to the ecosystem by Cozify, supported on a best-effort basis and open to the community for further development."
       },
       "general": {
         "title": "Cozify HAN",
@@ -203,7 +204,7 @@
       },
       "report": {
         "title": "Report a problem",
-        "description": "Tell what is wrong in your own words. The next page gives you a finished mail to {address} with the data needed to find the fault. Nothing is sent from here: your own mail app sends it, and you see everything first.\n\nNever included: serial number, network addresses, Wi-Fi name, passwords or keys, mail addresses, and the names of rooms and other devices.",
+        "description": "Tell what is wrong in your own words. The next page gives you a finished mail to {address} with the data needed to find the fault. Nothing is sent from here: your own mail app sends it, and you see everything first.\n\nNever included: serial number, network addresses, Wi-Fi name, passwords or keys, mail addresses, and the names of rooms and other devices.\n\nThis integration is not covered by the professional support of Cozify. It is a contribution to the ecosystem by Cozify, supported on a best-effort basis and open to the community for further development.",
         "data": {
           "report_area": "What is it about?",
           "report_when": "When did it happen?",

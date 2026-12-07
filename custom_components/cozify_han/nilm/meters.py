@@ -32,6 +32,8 @@ TWIN_TOL = 0.15             # ... within 15 % of each other ...
 TWIN_HITS = 3               # ... for this many minutes measure the same load (a car and its charger)
 SAME_MIN_W = 20.0           # two devices that move in the same minute ...
 SAME_MOVE_W = 5.0           # ... by at least this much ...
+ENERGY_TWIN_MIN_KWH = 2.0   # a car and a charger with at least this much energy today ...
+ENERGY_TWIN_TOL = 0.08      # ... the car at most this much below the charger: the same charging
 COUNTER_MIN_KWH = 0.02      # two energy counters above this that both moved ...
 COUNTER_MOVE_KWH = 0.001    # ... by at least this since the last reading ...
 COUNTER_TOL = (0.002, 0.02) # ... and read the same (max(0.002 kWh, 2 %)) are one load too
@@ -274,20 +276,52 @@ class Meters:
     def counters_read(self, kwh: dict[str, float]) -> None:
         """Energy counters of the measured devices, read now and then (entity id of the meter -> kWh).
 
-        Two counters that both moved since the last reading and show the same value are one load,
-        also when the devices report no power at all (indoor units of one heat pump).
+        Two counters that have both moved since they were last compared and show the same value are
+        one load, also when the devices report no power at all (indoor units of one heat pump). The
+        movement is counted from the last comparison, not from the last reading: an idle heat pump
+        adds a watt-hour in a quarter of an hour, less than one reading shows.
         """
-        prev, self._prev_kwh = getattr(self, "_prev_kwh", {}), dict(kwh)
-        moved = [(e, v) for e, v in kwh.items() if e in self.meters and e in prev
-                 and abs(v - prev[e]) >= COUNTER_MOVE_KWH and v >= COUNTER_MIN_KWH]
-        for i, (a, va) in enumerate(moved):
-            for b, vb in moved[i + 1:]:
+        ref = getattr(self, "_ref_kwh", None)
+        if ref is None:
+            ref = self._ref_kwh = {}
+        seen = [(e, v) for e, v in kwh.items() if e in self.meters and v >= COUNTER_MIN_KWH]
+        for i, (a, va) in enumerate(seen):
+            for b, vb in seen[i + 1:]:
+                pair = frozenset((a, b))
+                was = ref.get(pair)
+                if was is None or va < was[a] or vb < was[b]:           # first sight, or a new day
+                    ref[pair] = {a: va, b: vb}
+                    continue
+                if va - was[a] < COUNTER_MOVE_KWH or vb - was[b] < COUNTER_MOVE_KWH:
+                    continue
+                ref[pair] = {a: va, b: vb}
                 top = max(va, vb)
                 if abs(va - vb) <= max(COUNTER_TOL[0], COUNTER_TOL[1] * top):
                     self._twin_hit(a, b)
                 elif abs(va - vb) > TWIN_TOL * top:
-                    pair = frozenset((a, b))
                     self._twin_miss[pair] = self._twin_miss.get(pair, 0) + 1
+
+    def energy_read(self, kwh: dict[str, float]) -> None:
+        """Today's energy of chargers and cars (entity id of the meter -> kWh), read now and then.
+
+        A car and the charger it stood at show the same energy, the car a little less (losses).
+        Seen three readings in a row, with no other charger as close, they are one load. This finds
+        the pair after a restart too, when the charging is already over.
+        """
+        cars = [(e, v) for e, v in kwh.items() if e in self.meters and self.meters[e].role == "vehicle" and v >= ENERGY_TWIN_MIN_KWH]
+        chargers = [(e, v) for e, v in kwh.items() if e in self.meters and self.meters[e].role == "charger" and v >= ENERGY_TWIN_MIN_KWH]
+        seen = getattr(self, "_energy_seen", {})
+        now: dict[frozenset, int] = {}
+        for car, car_kwh in cars:
+            close = [c for c, v in chargers if -0.02 * v <= v - car_kwh <= ENERGY_TWIN_TOL * v]
+            if len(close) != 1 or self.is_twin(car, close[0]):
+                continue
+            pair = frozenset((car, close[0]))
+            now[pair] = seen.get(pair, 0) + 1
+            if now[pair] >= TWIN_HITS:
+                for _ in range(TWIN_HITS):
+                    self._twin_hit(car, close[0])
+        self._energy_seen = now
 
     # --- outputs ------------------------------------------------------------
     def residual(self, p: list[float]) -> list[float]:
