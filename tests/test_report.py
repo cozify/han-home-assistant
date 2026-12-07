@@ -177,7 +177,7 @@ async def test_the_mail_says_in_plain_text_what_is_in_the_block(hass, mock_han, 
     made = await report.async_build(hass, entry, "appliances", "day", "Diskmaskinen kallas tvättmaskin", True)
     body = parse_qs(urlparse(made["mailto"]).query)["body"][0]
     top = body.split(report.BEGIN)[0]
-    assert "Summary of the data:" in top and "Diskmaskin [named]" in top and "Events: " in top
+    assert "Summary of the data:" in top and "Diskmaskin [named]" in top and "Events: " in top and "named by the user" in top
     assert top.index("What happened:") < top.index("Summary of the data:")
     assert made["fits"] and len(made["mailto"]) <= report.MAILTO_MAX
     for secret in (*_private(), "Villa Hemlig", entry.entry_id):
