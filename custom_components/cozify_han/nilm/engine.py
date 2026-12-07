@@ -17,6 +17,9 @@ MODEL_CONFIDENT = 0.6   # the trained model must be at least this sure to overri
 CLOSE = 0.1             # starter guesses this close in score are not told apart by power
 BIG_W = 3000.0          # from here on a load is a sauna, a charger or a water heater: the evidence decides
 CONFIDENT = 0.55        # at or above: auto-labelled
+SHORT_S = 15.0          # an on/off blip this short is easy to mix up (a kettle, a coffee machine, a toaster)
+SHORT_EXAMPLES = 3      # so it is named automatically only from a signature the user has named this often
+ONE_EXAMPLE_SCORE = 0.65    # a signature from one single example needs a clearer fit than a borderline one
 UNRELIABLE_MIN = 30      # a device that changed this often ...
 UNRELIABLE_SHARE = 0.08  # ... with a power event next to fewer than this share of changes is not on this meter
 AUTO_HINT_N = 5         # a discovered hint names cycles itself after this many co-occurrences
@@ -288,6 +291,14 @@ class NilmEngine:
         self.refresh_personal()
         self.reclassify()
 
+    @staticmethod
+    def too_weak(sig, score: float, cyc) -> bool:
+        """A guess from a thin personal signature is not enough to name an event by itself."""
+        n = getattr(sig, "n", 0) or 0
+        if cyc.duration is not None and cyc.duration < SHORT_S and n < SHORT_EXAMPLES:
+            return True
+        return n <= 1 and score < ONE_EXAMPLE_SCORE
+
     def reclassify(self) -> int:
         """Name earlier unknown cycles that now match one of the user's own signatures.
 
@@ -303,6 +314,8 @@ class NilmEngine:
                 personal = [(mine[0], max(mine[1], CONFIDENT))] if mine else []
             if personal and personal[0][1] >= CONFIDENT:
                 sig, sc = personal[0]
+                if self.too_weak(sig, sc, cyc):
+                    continue            # left for the user to name: a wrong guess would teach itself
                 if self.judge and self.judge(sig, cyc) is not None:
                     continue
                 self.store.set_auto_label(cid, sig.id, sc, sig.name, "auto:personal")

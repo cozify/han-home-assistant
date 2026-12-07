@@ -134,7 +134,8 @@ async def test_settings_menu_and_seasonal_steps(hass, mock_han):
     entry = await _setup(hass, {"prefer_sse": False, "update_interval": 10})
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.MENU and result["menu_options"] == [
-        "guide", "describe", "house", "household", "general", "pricing", *(["report"] if PROBLEM_REPORT else [])]
+        "guide", "describe", "house", "household", "general", "pricing", "alarms", "dashboard",
+        *(["report"] if PROBLEM_REPORT else [])]
     result = await _to_tariff_menu(hass, entry)
     assert result["type"] is FlowResultType.MENU and result["step_id"] == "tariff"
     assert result["menu_options"] == ["tariff_flat", "tariff_day_night", "tariff_season"]

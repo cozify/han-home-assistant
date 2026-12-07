@@ -2,16 +2,15 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
-from .const import ENTITY_NAMES, NAMES_ENGLISH
+from .const import DOMAIN, ENTITY_NAMES, NAMES_ENGLISH
 from .coordinator import HanConfigEntry, async_setup_han
 from .dashboard import async_setup_dashboard
-from .const import DOMAIN
 from .nilm_runtime import async_register_services, async_setup_nilm, release_nilm
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 # Named appliances, and the entities for naming events from a dashboard
-LATER_PLATFORMS = ["binary_sensor", "select", "text", "button"]
+LATER_PLATFORMS = ["binary_sensor", "select", "text", "button", "switch", "number"]
 # Imported here so that sensor.py is loaded at once
 from . import sensor 
 
@@ -49,6 +48,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: HanConfigEntry) -> bool:
     await hass.async_add_executor_job(names.load)
     from .report import async_setup_report
     async_setup_report(hass)    # report a problem: the mail and file are prepared here, sent by the user
+    from .shared import async_register_service as register_shared
+    await register_shared(hass)        # export_shared: brand, model and type only
+    from .library_sync import async_setup_library
+    lib = await async_setup_library(hass)    # the shared library: pulled, signed, read-only
+    from . import contribute
+    from .library_sync import first_run_notice
+    first_run_notice(hass, lib)
+    contribute.start(hass, lib, entry)       # dormant until a receiver is configured
     await async_setup_nilm(hass, entry)
     from .houses import update_issue
     update_issue(hass)      # rooms that belong to no meter (only with several HANs)
@@ -57,6 +64,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: HanConfigEntry) -> bool:
     # after the sensors: these share their coordinator
     await hass.config_entries.async_forward_entry_setups(entry, LATER_PLATFORMS)
     await async_setup_dashboard(hass)
+    _hide_settings_entities(hass, entry)
 
     return True
 
@@ -78,4 +86,23 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await han.nilm.async_stop()
         han.nilm = None
     release_nilm(hass, entry.entry_id)
+    if len(hass.config_entries.async_loaded_entries(DOMAIN)) <= 1:
+        lib = hass.data.get(DOMAIN, {}).pop("library", None)
+        if lib is not None:
+            lib.stop()
+    hass.data.get(DOMAIN, {}).pop(f"alarms_{entry.entry_id}", None)
     return await hass.config_entries.async_unload_platforms(entry, ["sensor", *LATER_PLATFORMS])
+
+
+def _hide_settings_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """The settings are edited on the dashboard's Settings tab; the same entities are not also listed in the
+    device view (they stay available to automations). Done once per entity: one the user shows again stays shown."""
+    from homeassistant.helpers import entity_registry as er
+    reg = er.async_get(hass)
+    for ent in er.async_entries_for_config_entry(reg, entry.entry_id):
+        if "_setting_" in (ent.unique_id or "") and ent.disabled_by is None \
+                and not (ent.options.get(DOMAIN) or {}).get("hidden_once"):
+            # once: a person who shows one again keeps it shown
+            reg.async_update_entity_options(ent.entity_id, DOMAIN, {"hidden_once": True})
+            if ent.hidden_by is None:
+                reg.async_update_entity(ent.entity_id, hidden_by=er.RegistryEntryHider.INTEGRATION)

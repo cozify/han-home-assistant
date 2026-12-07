@@ -65,7 +65,9 @@
           "household": "Household: heating and the big appliances you have",
           "guide": "Setup guide: start here",
           "describe": "Tell about an appliance: what, how, when, brand",
-          "report": "Report a problem: a finished mail to support"
+          "report": "Report a problem: a finished mail to support",
+          "alarms": "Alarms: fuse overload and effect tariff limits",
+          "dashboard": "Dashboard: add the ready-made dashboard"
         },
         "description": "Cozify supports this integration on a best-effort basis. It is a contribution to the ecosystem by Cozify and open to the community for further development."
       },
@@ -79,13 +81,15 @@
           "appliance_context_entities": "Devices that give hints (switches, plugs, sensors)",
           "appliance_auto_hints": "Use devices around the house automatically (switches, plugs, chargers, heat pumps, temperatures)",
           "appliance_exclude_entities": "Devices to leave out",
-          "entity_names": "Entity names"
+          "entity_names": "Entity names",
+          "ai_task_entity": "Your own AI service (optional)"
         },
         "data_description": {
           "prefer_sse": "Uses the HAN's server-sent events (GET /sse) for the readings. If the firmware has no /sse or the stream stops, the integration polls as before.",
           "appliance_auto_hints": "Power sensors are subtracted from the HAN readings once it is clear which phases they use, and name cycles directly. Switches, heat pumps and temperature trends become hints, and name cycles automatically once they have matched the same kind of cycle often enough. Everything stays local.",
           "appliance_exclude_entities": "For example a second whole-house meter, which would hide everything.",
-          "entity_names": "Names of the sensors and other entities. Entity ids stay the same either way."
+          "entity_names": "Names of the sensors and other entities. Entity ids stay the same either way.",
+          "ai_task_entity": "Pick an AI Task from Home Assistant to help understand the appliances you describe. Only the words you write about an appliance (name, brand, model, text) are sent to that service, nothing else. With a cloud service they leave your home. Leave empty to keep everything local."
         }
       },
       "pricing": {
@@ -206,7 +210,7 @@
       },
       "report": {
         "title": "Report a problem",
-        "description": "Tell what is wrong in your own words. The next page gives you a finished mail to {address} with the data needed to find the fault. Nothing is sent from here: your own mail app sends it, and you see everything first.\n\nNever included: serial number, network addresses, Wi-Fi name, passwords or keys, mail addresses, and the names of rooms and other devices.\n\nCozify supports this integration on a best-effort basis. It is a contribution to the ecosystem by Cozify and open to the community for further development.",
+        "description": "Tell what is wrong in your own words. The next page gives you a finished mail to {address} with the data needed to find the fault. Nothing is sent from here: your own mail app sends it, and you see everything first.\n\nIncluded so that support can find your device: the serial number of the meter.\n\nNever included: network addresses, Wi-Fi name, passwords or keys, mail addresses, and the names of rooms and other devices.\n\nThis integration is not covered by the professional support of Cozify. It is a contribution to the ecosystem by Cozify, supported on a best-effort basis and open to the community for further development.\n\nCozify supports this integration on a best-effort basis. It is a contribution to the ecosystem by Cozify and open to the community for further development.",
         "data": {
           "report_area": "What is it about?",
           "report_when": "When did it happen?",
@@ -221,12 +225,28 @@
       "report_fits": {
         "title": "Send the report",
         "description": "**1.** [Open the mail to {address}]({mailto})\n\nIt is filled in, and everything in it is plain text you can read: your own words, then what the integration knows about the meter, the appliances and the latest events. Read it, change what you like and send.\n\n**2.** There is more than fits in a mail. If you can, also [download the report file]({file}) and attach it. It is plain text too. The link works for 30 minutes.\n\nDid no mail app open? Write to **{address}** with the subject **{subject}** and attach the file.\n\nTap Submit when you are done."
+      },
+      "alarms": {
+        "title": "Alarm limits",
+        "description": "Warns when a phase carries more than this share of the main fuse for 10 seconds. The effect tariff alarm watches the average power of the last 15-minute periods in a row (4 = 60 minutes, as in the Energy Authority regulation, which applies at the latest from 2029) and warns when it is heading above the limit. By law the fee is for the part above 8 kW, so that is the default; with 0 the limit is the highest value of this month. Some grid companies already use another rule: set the number of periods and the limit to match your grid company.",
+        "data": {
+          "warn_pct": "Warn at this share of the main fuse (%)",
+          "effect_limit": "Effect tariff alarm limit (kW, 0 = the highest value this month)",
+          "periods": "Number of 15-minute periods in a row (4 = 60 minutes)"
+        }
+      },
+      "dashboard": {
+        "title": "Add the dashboard",
+        "description": "Open [Settings > Dashboards](/config/lovelace/dashboards), press **Add dashboard** and pick **Cozify HAN** under Community dashboards. It shows everything in a few clicks, with nicer settings. Nothing changes if you close this."
       }
     },
     "error": {
       "invalid_number": "Write a number, for example 2.5 or 2,5",
       "invalid_date": "Write the date as day.month, for example 1.11",
       "low_not_below_high": "Must be higher than the low price"
+    },
+    "abort": {
+      "alarms_not_ready": "The alarms are not ready yet. Try again in a minute."
     }
   },
   "entity": {
@@ -235,16 +255,29 @@
         "name": "Event to name"
       },
       "nilm_category": {
-        "name": "Appliance category",
+        "name": "Appliance type",
         "state": {
-          "other": "Other",
-          "heating": "Heating",
-          "sauna": "Sauna",
-          "kitchen": "Kitchen",
-          "laundry": "Laundry",
-          "cooling": "Fridge or freezer",
-          "water": "Water heater",
-          "ev": "Electric car"
+          "washing_machine": "Washing machine",
+          "tumble_dryer": "Tumble dryer",
+          "dishwasher": "Dishwasher",
+          "oven": "Oven",
+          "hob": "Hob",
+          "microwave_oven": "Microwave oven",
+          "refrigerator": "Refrigerator",
+          "freezer": "Freezer",
+          "coffee_machine": "Coffee machine",
+          "kettle": "Kettle",
+          "toaster": "Toaster",
+          "sauna_heater": "Sauna heater",
+          "ev_charger": "EV charger",
+          "air_heat_pump": "Air heat pump",
+          "water_heater": "Water heater",
+          "floor_heating": "Floor heating",
+          "electric_heater": "Electric heater",
+          "tv": "TV",
+          "computer": "Computer",
+          "vacuum_cleaner": "Vacuum cleaner",
+          "other": "Other (type it below)"
         }
       },
       "nilm_edit": {
@@ -267,6 +300,32 @@
           "month": "Month",
           "year": "Year"
         }
+      },
+      "nilm_edit_type": {
+        "name": "Appliance type",
+        "state": {
+          "washing_machine": "Washing machine",
+          "tumble_dryer": "Tumble dryer",
+          "dishwasher": "Dishwasher",
+          "oven": "Oven",
+          "hob": "Hob",
+          "microwave_oven": "Microwave oven",
+          "refrigerator": "Refrigerator",
+          "freezer": "Freezer",
+          "coffee_machine": "Coffee machine",
+          "kettle": "Kettle",
+          "toaster": "Toaster",
+          "sauna_heater": "Sauna heater",
+          "ev_charger": "EV charger",
+          "air_heat_pump": "Air heat pump",
+          "water_heater": "Water heater",
+          "floor_heating": "Floor heating",
+          "electric_heater": "Electric heater",
+          "tv": "TV",
+          "computer": "Computer",
+          "vacuum_cleaner": "Vacuum cleaner",
+          "other": "Other (type it below)"
+        }
       }
     },
     "text": {
@@ -275,6 +334,24 @@
       },
       "nilm_edit_name": {
         "name": "New appliance name"
+      },
+      "nilm_make": {
+        "name": "Make"
+      },
+      "nilm_model": {
+        "name": "Model"
+      },
+      "nilm_edit_make": {
+        "name": "Appliance make"
+      },
+      "nilm_edit_model": {
+        "name": "Appliance model"
+      },
+      "nilm_type_custom": {
+        "name": "Other type"
+      },
+      "nilm_edit_type_custom": {
+        "name": "Other type"
       }
     },
     "button": {
@@ -321,6 +398,9 @@
   "exceptions": {
     "pick_event": {
       "message": "Pick the event to name first."
+    },
+    "name_taken": {
+      "message": "That name is already used by another appliance."
     },
     "enter_name": {
       "message": "Write a name for the appliance first."

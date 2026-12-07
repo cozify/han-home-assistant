@@ -29,6 +29,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
     rt, coordinator, device_info = han.nilm, han.coordinator, han.device_info
     from .price_entities import CheapNowBinarySensor, runtime_for
     async_add_entities([CheapNowBinarySensor(coordinator, entry, runtime_for(hass, entry, coordinator), device_info)])
+    from .alarm_entities import alarm_entities, async_alarm_runtime
+    async_add_entities(alarm_entities(coordinator, entry, device_info, await async_alarm_runtime(hass, entry, coordinator)))
     if rt is None:
         return
     added: set[str] = set()

@@ -85,16 +85,16 @@ def test_usage_pattern_describes_a_fridge_and_a_sauna():
 
 
 async def test_fridge_from_temperature_is_derived_and_keeps_its_name(hass, mock_han, tmp_path):
-    """1.17.1: it is not measured by a device, and its name is the sensor's, so there is nothing to rename."""
+    """A fridge seen in its own temperature is derived; it can still be renamed and described."""
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
     rt = entry.runtime_data.nilm
     rt.thermal = {"Kylskåpet": {"entity": "sensor.f", "power_w": 40, "kwh": 0.2, "cost": None, "pattern": None,
                                 "running": False, "runs_today": 3}}
     assert rt.source("Kylskåpet") == "derived"
-    rt.async_edit(name="Kylskåpet")
+    rt.async_pick_edit("Kylskåpet")                    # it has a name field like every other appliance
+    await hass.async_block_till_done()
+    assert hass.states.get("text.cozify_han_new_appliance_name").state == "Kylskåpet"
+    rt.async_pick_edit(None)
     await hass.async_block_till_done()
     assert hass.states.get("text.cozify_han_new_appliance_name").state == "unavailable"
-    rt.async_edit(name=None)
-    await hass.async_block_till_done()
-    assert hass.states.get("text.cozify_han_new_appliance_name").state != "unavailable"

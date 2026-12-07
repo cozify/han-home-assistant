@@ -65,7 +65,9 @@
           "household": "Hushållet: uppvärmning och de stora apparater du har",
           "guide": "Kom igång-guide: börja här",
           "describe": "Berätta om en apparat: vad, hur, när, märke",
-          "report": "Rapportera ett fel: ett färdigt mejl till supporten"
+          "report": "Rapportera ett fel: ett färdigt mejl till supporten",
+          "alarms": "Larm: huvudsäkring och effekttariff",
+          "dashboard": "Instrumentpanel: lägg till den färdiga panelen"
         },
         "description": "Cozify stöder den här integrationen i mån av möjlighet. Den är ett bidrag till ekosystemet från Cozify och är öppen för gemenskapen att utveckla vidare."
       },
@@ -79,13 +81,15 @@
           "appliance_context_entities": "Enheter som ger ledtrådar (brytare, uttag, sensorer)",
           "appliance_auto_hints": "Använd husets enheter automatiskt (brytare, uttag, laddare, värmepumpar, temperaturer)",
           "appliance_exclude_entities": "Enheter att utesluta",
-          "entity_names": "Entitetsnamn"
+          "entity_names": "Entitetsnamn",
+          "ai_task_entity": "Din egen AI-tjänst (valfritt)"
         },
         "data_description": {
           "prefer_sse": "Läser mätvärdena från mätarens Server-Sent Events (GET /sse). Om firmwaren saknar /sse eller strömmen stannar pollar integrationen som förut.",
           "appliance_auto_hints": "Effektsensorer dras av från HAN-värdena när det är klart vilka faser de använder, och namnger cykler direkt. Brytare, värmepumpar och temperaturtrender blir ledtrådar och namnger cykler själva när de har sammanfallit med samma slags cykel tillräckligt ofta. Allt stannar lokalt.",
           "appliance_exclude_entities": "Till exempel en andra mätare för hela huset, som annars skulle dölja allt.",
-          "entity_names": "Namnen på sensorerna och de andra entiteterna. Entitets-id:n förblir desamma oavsett val."
+          "entity_names": "Namnen på sensorerna och de andra entiteterna. Entitets-id:n förblir desamma oavsett val.",
+          "ai_task_entity": "Välj en AI Task från Home Assistant som hjälper till att förstå apparaterna du beskriver. Bara orden du skriver om en apparat (namn, märke, modell, text) skickas till tjänsten, inget annat. Med en molntjänst lämnar de ditt hem. Lämna tomt för att hålla allt lokalt."
         }
       },
       "pricing": {
@@ -206,7 +210,7 @@
       },
       "report": {
         "title": "Rapportera ett fel",
-        "description": "Berätta med egna ord vad som är fel. Nästa sida ger dig ett färdigt mejl till {address} med de data som behövs för att hitta felet. Inget skickas härifrån: din egen mejlapp skickar det, och du ser allt först.\n\nTas aldrig med: serienummer, nätverksadresser, Wi-Fi-namn, lösenord eller nycklar, e-postadresser samt namn på rum och andra enheter.\n\nCozify stöder den här integrationen i mån av möjlighet. Den är ett bidrag till ekosystemet från Cozify och är öppen för gemenskapen att utveckla vidare.",
+        "description": "Berätta med egna ord vad som är fel. Nästa sida ger dig ett färdigt mejl till {address} med de data som behövs för att hitta felet. Inget skickas härifrån: din egen mejlapp skickar det, och du ser allt först.\n\nMed, så att supporten kan hitta din enhet: mätarens serienummer.\n\nTas aldrig med: nätverksadresser, Wi-Fi-namn, lösenord eller nycklar, e-postadresser samt namn på rum och andra enheter.\n\nDen här integrationen omfattas inte av Cozifys professionella support. Den är ett bidrag till ekosystemet från Cozify, stöds i mån av möjlighet och är öppen för gemenskapen att utveckla vidare.\n\nCozify stöder den här integrationen i mån av möjlighet. Den är ett bidrag till ekosystemet från Cozify och är öppen för gemenskapen att utveckla vidare.",
         "data": {
           "report_area": "Vad gäller det?",
           "report_when": "När hände det?",
@@ -221,12 +225,28 @@
       "report_fits": {
         "title": "Skicka rapporten",
         "description": "**1.** [Öppna mejlet till {address}]({mailto})\n\nDet är ifyllt, och allt i det är vanlig text som du kan läsa: dina egna ord, sedan vad integrationen vet om mätaren, apparaterna och de senaste händelserna. Läs det, ändra vad du vill och skicka.\n\n**2.** Det finns mer än som ryms i ett mejl. Om du kan, [ladda också ner rapportfilen]({file}) och bifoga den. Den är också vanlig text. Länken gäller i 30 minuter.\n\nÖppnades ingen mejlapp? Skriv till **{address}** med ämnet **{subject}** och bifoga filen.\n\nTryck Skicka när du är klar."
+      },
+      "alarms": {
+        "title": "Larmgränser",
+        "description": "Varnar när en fas bär mer än denna andel av huvudsäkringen i 10 sekunder. Effektavgiftslarmet följer medeleffekten för de senaste kvartarna i rad (4 = 60 minuter, enligt Energimyndighetens föreskrift som gäller senast från 2029) och varnar när den är på väg över gränsen. Avgiften gäller delen över 8 kW, så det är grundvärdet; med 0 är gränsen månadens högsta värde. Vissa nätbolag använder redan en annan regel: ställ in antal kvartar och gräns efter ditt nätbolag.",
+        "data": {
+          "warn_pct": "Varna vid denna andel av huvudsäkringen (%)",
+          "effect_limit": "Gräns för effektavgiftslarm (kW, 0 = månadens högsta värde)",
+          "periods": "Antal kvartar i rad (4 = 60 minuter)"
+        }
+      },
+      "dashboard": {
+        "title": "Lägg till instrumentpanelen",
+        "description": "Öppna [Inställningar > Instrumentpaneler](/config/lovelace/dashboards), tryck på **Lägg till instrumentpanel** och välj **Cozify HAN** under Community-paneler. Den visar allt med några klick, med trevligare inställningar. Inget ändras om du stänger detta."
       }
     },
     "error": {
       "invalid_number": "Skriv ett tal, till exempel 2,5 eller 2.5",
       "invalid_date": "Skriv datumet som dag.månad, till exempel 1.11",
       "low_not_below_high": "Måste vara högre än det låga priset"
+    },
+    "abort": {
+      "alarms_not_ready": "Larmen är inte klara än. Försök igen om en minut."
     }
   },
   "entity": {
@@ -235,16 +255,29 @@
         "name": "Händelse att döpa"
       },
       "nilm_category": {
-        "name": "Apparatens kategori",
+        "name": "Apparattyp",
         "state": {
-          "other": "Övrigt",
-          "heating": "Uppvärmning",
-          "sauna": "Bastu",
-          "kitchen": "Kök",
-          "laundry": "Tvätt",
-          "cooling": "Kyl eller frys",
-          "water": "Varmvattenberedare",
-          "ev": "Elbil"
+          "washing_machine": "Tvättmaskin",
+          "tumble_dryer": "Torktumlare",
+          "dishwasher": "Diskmaskin",
+          "oven": "Ugn",
+          "hob": "Spishäll",
+          "microwave_oven": "Mikrovågsugn",
+          "refrigerator": "Kylskåp",
+          "freezer": "Frys",
+          "coffee_machine": "Kaffemaskin",
+          "kettle": "Vattenkokare",
+          "toaster": "Brödrost",
+          "sauna_heater": "Bastuaggregat",
+          "ev_charger": "Elbilsladdare",
+          "air_heat_pump": "Luftvärmepump",
+          "water_heater": "Varmvattenberedare",
+          "floor_heating": "Golvvärme",
+          "electric_heater": "Elelement",
+          "tv": "TV",
+          "computer": "Dator",
+          "vacuum_cleaner": "Dammsugare",
+          "other": "Annat (skriv nedan)"
         }
       },
       "nilm_edit": {
@@ -267,6 +300,32 @@
           "month": "Månad",
           "year": "År"
         }
+      },
+      "nilm_edit_type": {
+        "name": "Typ",
+        "state": {
+          "washing_machine": "Tvättmaskin",
+          "tumble_dryer": "Torktumlare",
+          "dishwasher": "Diskmaskin",
+          "oven": "Ugn",
+          "hob": "Spishäll",
+          "microwave_oven": "Mikrovågsugn",
+          "refrigerator": "Kylskåp",
+          "freezer": "Frys",
+          "coffee_machine": "Kaffemaskin",
+          "kettle": "Vattenkokare",
+          "toaster": "Brödrost",
+          "sauna_heater": "Bastuaggregat",
+          "ev_charger": "Elbilsladdare",
+          "air_heat_pump": "Luftvärmepump",
+          "water_heater": "Varmvattenberedare",
+          "floor_heating": "Golvvärme",
+          "electric_heater": "Elelement",
+          "tv": "TV",
+          "computer": "Dator",
+          "vacuum_cleaner": "Dammsugare",
+          "other": "Annat (skriv nedan)"
+        }
       }
     },
     "text": {
@@ -275,6 +334,24 @@
       },
       "nilm_edit_name": {
         "name": "Apparatens nya namn"
+      },
+      "nilm_make": {
+        "name": "Märke"
+      },
+      "nilm_model": {
+        "name": "Modell"
+      },
+      "nilm_edit_make": {
+        "name": "Märke"
+      },
+      "nilm_edit_model": {
+        "name": "Modell"
+      },
+      "nilm_type_custom": {
+        "name": "Annan typ"
+      },
+      "nilm_edit_type_custom": {
+        "name": "Annan typ"
       }
     },
     "button": {
@@ -321,6 +398,9 @@
   "exceptions": {
     "pick_event": {
       "message": "Välj först vilken händelse du vill döpa."
+    },
+    "name_taken": {
+      "message": "Namnet används redan av en annan apparat."
     },
     "enter_name": {
       "message": "Skriv först ett namn på apparaten."

@@ -84,3 +84,20 @@ def test_shape_tells_a_sauna_from_a_charger(tmp_path):
     best = lambda c: next((v for s, v in eng.library.match(c) if s.name == "Bastun"), 0.0)   # noqa: E731
     assert best(sauna) > 0.8
     assert best(charger) < 0.2 and best(same_power_other_phases) < 0.4
+
+
+def test_a_short_blip_is_not_named_from_a_thin_signature():
+    """A kettle or coffee machine switched on for ten seconds must not become a toaster by guess."""
+    store = Store(":memory:")
+    engine = NilmEngine(store)
+    toast = _cycle(store, 0, 1400, 0, 0, dur=120)
+    engine.label(toast, "Brödrost", "kitchen")
+    blip = _cycle(store, 500, 1450, 0, 0, dur=10)
+    engine.reclassify()
+    assert store.get_cycle(blip)[1]["label"] is None
+    # three named examples later the same blip is recognised
+    for i in range(1, 3):
+        engine.label(_cycle(store, 1000 * i, 1400, 0, 0, dur=10), "Brödrost", "kitchen")
+    again = _cycle(store, 5000, 1420, 0, 0, dur=10)
+    engine.reclassify()
+    assert store.get_cycle(again)[1]["label"] == "Brödrost"

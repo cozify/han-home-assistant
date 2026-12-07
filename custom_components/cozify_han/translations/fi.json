@@ -65,7 +65,9 @@
           "household": "Kotitalous: lämmitys ja isot laitteet",
           "guide": "Aloitusopas: aloita tästä",
           "describe": "Kerro laitteesta: mikä, miten, milloin, merkki",
-          "report": "Ilmoita viasta: valmis sähköposti tukeen"
+          "report": "Ilmoita viasta: valmis sähköposti tukeen",
+          "alarms": "Hälytykset: pääsulake ja tehomaksu",
+          "dashboard": "Kojelauta: lisää valmis kojelauta"
         },
         "description": "Cozify tukee tätä integraatiota mahdollisuuksien mukaan. Se on Cozifyn panos ekosysteemiin ja avoin yhteisön jatkokehitykselle."
       },
@@ -79,13 +81,15 @@
           "appliance_context_entities": "Vihjeitä antavat laitteet (kytkimet, pistorasiat, anturit)",
           "appliance_auto_hints": "Käytä talon laitteita automaattisesti (kytkimet, pistorasiat, latauslaitteet, lämpöpumput, lämpötilat)",
           "appliance_exclude_entities": "Pois jätettävät laitteet",
-          "entity_names": "Entiteettien nimet"
+          "entity_names": "Entiteettien nimet",
+          "ai_task_entity": "Oma tekoälypalvelusi (valinnainen)"
         },
         "data_description": {
           "prefer_sse": "Lukee mittaukset laitteen Server-Sent Events -virrasta (GET /sse). Jos laiteohjelmistossa ei ole /sse-päätettä tai virta katkeaa, integraatio jatkaa kyselyllä kuten ennenkin.",
           "appliance_auto_hints": "Tehoanturit vähennetään HAN-lukemista, kun niiden vaiheet ovat selvillä, ja ne nimeävät tapahtumat suoraan. Kytkimet, lämpöpumput ja lämpötilan muutokset toimivat vihjeinä ja nimeävät tapahtumat itse, kun ne ovat osuneet samanlaiseen tapahtumaan tarpeeksi usein. Kaikki pysyy paikallisena.",
           "appliance_exclude_entities": "Esimerkiksi toinen koko talon mittari, joka peittäisi kaiken.",
-          "entity_names": "Antureiden ja muiden entiteettien nimet. Entiteettien tunnisteet pysyvät samoina kummallakin valinnalla."
+          "entity_names": "Antureiden ja muiden entiteettien nimet. Entiteettien tunnisteet pysyvät samoina kummallakin valinnalla.",
+          "ai_task_entity": "Valitse Home Assistantin AI Task, joka auttaa ymmärtämään kuvaamasi laitteet. Palvelulle lähtee vain laitteesta kirjoittamasi teksti (nimi, merkki, malli, teksti), ei muuta. Pilvipalvelun kanssa ne lähtevät kodistasi. Jätä tyhjäksi, niin kaikki pysyy paikallisena."
         }
       },
       "pricing": {
@@ -206,7 +210,7 @@
       },
       "report": {
         "title": "Ilmoita viasta",
-        "description": "Kerro omin sanoin, mikä on vialla. Seuraava sivu antaa valmiin sähköpostin osoitteeseen {address} ja mukana ovat tiedot, joita vian löytämiseen tarvitaan. Täältä ei lähetetä mitään: oma sähköpostisovelluksesi lähettää viestin, ja näet kaiken ensin.\n\nMukaan ei koskaan tule: sarjanumero, verkko-osoitteet, Wi-Fi-verkon nimi, salasanat tai avaimet, sähköpostiosoitteet eikä huoneiden ja muiden laitteiden nimiä.\n\nCozify tukee tätä integraatiota mahdollisuuksien mukaan. Se on Cozifyn panos ekosysteemiin ja avoin yhteisön jatkokehitykselle.",
+        "description": "Kerro omin sanoin, mikä on vialla. Seuraava sivu antaa valmiin sähköpostin osoitteeseen {address} ja mukana ovat tiedot, joita vian löytämiseen tarvitaan. Täältä ei lähetetä mitään: oma sähköpostisovelluksesi lähettää viestin, ja näet kaiken ensin.\n\nMukana, jotta tuki löytää laitteesi: mittarin sarjanumero.\n\nMukaan ei koskaan tule: verkko-osoitteet, Wi-Fi-verkon nimi, salasanat tai avaimet, sähköpostiosoitteet eikä huoneiden ja muiden laitteiden nimiä.\n\nTämä integraatio ei kuulu Cozifyn ammattimaisen tuen piiriin. Se on Cozifyn panos ekosysteemiin, sitä tuetaan mahdollisuuksien mukaan, ja se on avoin yhteisön jatkokehitykselle.\n\nCozify tukee tätä integraatiota mahdollisuuksien mukaan. Se on Cozifyn panos ekosysteemiin ja avoin yhteisön jatkokehitykselle.",
         "data": {
           "report_area": "Mitä asia koskee?",
           "report_when": "Milloin se tapahtui?",
@@ -221,12 +225,28 @@
       "report_fits": {
         "title": "Lähetä raportti",
         "description": "**1.** [Avaa viesti osoitteeseen {address}]({mailto})\n\nSe on täytetty valmiiksi, ja kaikki siinä on tavallista tekstiä, jonka voit lukea: omat sanasi ja sen jälkeen se, mitä integraatio tietää mittarista, laitteista ja viimeisimmistä tapahtumista. Lue se, muuta mitä haluat ja lähetä.\n\n**2.** Tietoa on enemmän kuin viestiin mahtuu. Jos voit, [lataa myös raporttitiedosto]({file}) ja liitä se. Sekin on tavallista tekstiä. Linkki toimii 30 minuuttia.\n\nEikö sähköpostisovellus auennut? Kirjoita osoitteeseen **{address}** aiheella **{subject}** ja liitä tiedosto.\n\nPaina Lähetä, kun olet valmis."
+      },
+      "alarms": {
+        "title": "Hälytysrajat",
+        "description": "Varoittaa, kun yksi vaihe kuormittaa yli tämän osuuden pääsulakkeesta 10 sekunnin ajan. Tehomaksuhälytys seuraa viimeisten peräkkäisten 15 minuutin jaksojen keskitehoa (4 = 60 minuuttia, Energiaviraston määräyksen mukaan viimeistään vuodesta 2029) ja varoittaa, kun se on ylittämässä rajan. Maksu koskee 8 kW ylittävää osaa, joten se on oletus; arvolla 0 raja on kuukauden suurin arvo. Jotkin verkkoyhtiöt käyttävät jo eri sääntöä: aseta jaksojen määrä ja raja oman verkkoyhtiösi mukaan.",
+        "data": {
+          "warn_pct": "Varoita tällä osuudella pääsulakkeesta (%)",
+          "effect_limit": "Tehomaksuhälytyksen raja (kW, 0 = kuukauden suurin arvo)",
+          "periods": "Peräkkäisten 15 minuutin jaksojen määrä (4 = 60 minuuttia)"
+        }
+      },
+      "dashboard": {
+        "title": "Lisää kojelauta",
+        "description": "Avaa [Asetukset > Kojelaudat](/config/lovelace/dashboards), paina **Lisää kojelauta** ja valitse **Cozify HAN** yhteisön kojelaudoista. Se näyttää kaiken muutamalla napsautuksella ja tarjoaa miellyttävämmät asetukset. Mitään ei muutu, jos suljet tämän."
       }
     },
     "error": {
       "invalid_number": "Kirjoita luku, esimerkiksi 2,5 tai 2.5",
       "invalid_date": "Kirjoita päivämäärä muodossa päivä.kuukausi, esimerkiksi 1.11",
       "low_not_below_high": "Oltava suurempi kuin matala hinta"
+    },
+    "abort": {
+      "alarms_not_ready": "Hälytykset eivät ole vielä valmiit. Yritä uudelleen minuutin kuluttua."
     }
   },
   "entity": {
@@ -235,16 +255,29 @@
         "name": "Nimettävä tapahtuma"
       },
       "nilm_category": {
-        "name": "Laitteen luokka",
+        "name": "Laitetyyppi",
         "state": {
-          "other": "Muu",
-          "heating": "Lämmitys",
-          "sauna": "Sauna",
-          "kitchen": "Keittiö",
-          "laundry": "Pyykki",
-          "cooling": "Jääkaappi tai pakastin",
-          "water": "Lämminvesivaraaja",
-          "ev": "Sähköauto"
+          "washing_machine": "Pesukone",
+          "tumble_dryer": "Kuivausrumpu",
+          "dishwasher": "Astianpesukone",
+          "oven": "Uuni",
+          "hob": "Keittotaso",
+          "microwave_oven": "Mikroaaltouuni",
+          "refrigerator": "Jääkaappi",
+          "freezer": "Pakastin",
+          "coffee_machine": "Kahvinkeitin",
+          "kettle": "Vedenkeitin",
+          "toaster": "Leivänpaahdin",
+          "sauna_heater": "Kiuas",
+          "ev_charger": "Sähköauton latauspiste",
+          "air_heat_pump": "Ilmalämpöpumppu",
+          "water_heater": "Lämminvesivaraaja",
+          "floor_heating": "Lattialämmitys",
+          "electric_heater": "Sähköpatteri",
+          "tv": "TV",
+          "computer": "Tietokone",
+          "vacuum_cleaner": "Imuri",
+          "other": "Muu (kirjoita alle)"
         }
       },
       "nilm_edit": {
@@ -267,6 +300,32 @@
           "month": "Kuukausi",
           "year": "Vuosi"
         }
+      },
+      "nilm_edit_type": {
+        "name": "Tyyppi",
+        "state": {
+          "washing_machine": "Pesukone",
+          "tumble_dryer": "Kuivausrumpu",
+          "dishwasher": "Astianpesukone",
+          "oven": "Uuni",
+          "hob": "Keittotaso",
+          "microwave_oven": "Mikroaaltouuni",
+          "refrigerator": "Jääkaappi",
+          "freezer": "Pakastin",
+          "coffee_machine": "Kahvinkeitin",
+          "kettle": "Vedenkeitin",
+          "toaster": "Leivänpaahdin",
+          "sauna_heater": "Kiuas",
+          "ev_charger": "Sähköauton latauspiste",
+          "air_heat_pump": "Ilmalämpöpumppu",
+          "water_heater": "Lämminvesivaraaja",
+          "floor_heating": "Lattialämmitys",
+          "electric_heater": "Sähköpatteri",
+          "tv": "TV",
+          "computer": "Tietokone",
+          "vacuum_cleaner": "Imuri",
+          "other": "Muu (kirjoita alle)"
+        }
       }
     },
     "text": {
@@ -275,6 +334,24 @@
       },
       "nilm_edit_name": {
         "name": "Laitteen uusi nimi"
+      },
+      "nilm_make": {
+        "name": "Merkki"
+      },
+      "nilm_model": {
+        "name": "Malli"
+      },
+      "nilm_edit_make": {
+        "name": "Merkki"
+      },
+      "nilm_edit_model": {
+        "name": "Malli"
+      },
+      "nilm_type_custom": {
+        "name": "Muu tyyppi"
+      },
+      "nilm_edit_type_custom": {
+        "name": "Muu tyyppi"
       }
     },
     "button": {
@@ -321,6 +398,9 @@
   "exceptions": {
     "pick_event": {
       "message": "Valitse ensin nimettävä tapahtuma."
+    },
+    "name_taken": {
+      "message": "Nimi on jo toisen laitteen käytössä."
     },
     "enter_name": {
       "message": "Kirjoita ensin laitteen nimi."

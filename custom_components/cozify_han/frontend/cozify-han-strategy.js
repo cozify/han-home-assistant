@@ -23,6 +23,7 @@ const DOMAIN = "cozify_han";
 
 const STR = {
   en: {
+    settings: "Settings", set_on: "On", set_off: "Off", set_learning: "Appliance learning", set_learning_d: "Experimental. Learns which appliance is running.", set_advanced: "Advanced view", set_advanced_d: "Shows the Technology and Diagnostics tabs.", set_features: "Features", set_alarms: "Alarms", al_fuse: "Fuse overload", al_effect: "Effect tariff alarm", al_warning: "warning", al_alarm: "alarm", al_of: "of", al_warns: "Warns at", al_fuse_d: "of the main fuse. Tap to change.", al_limit: "Limit", al_month: "highest of the month", al_own: "your own limit", al_proj: "now heading for", set_library: "Shared library", set_library_d: "Give make, model and type, get what others share.", lib_models: "models from other users", lib_early: "early", lib_none: "Waiting for the first library", lib_off: "Off: only the built-in library is used", set_share: "Share my appliances", set_share_d: "Only make, model and type, never your names or readings.", share_ready: "appliances ready to share", invite_title: "Help the appliance library grow", invite_text: "One tap: give make, model and type, get what others share. You see it first.", share_on: "Thank you for helping", share_off: "Tap to join: give make, model and type, get what others share. You see it first",  set_price: "Price", set_margin: "margin", set_tax: "tax", set_fees: "fees", set_sse: "Live stream", set_sse_d: "Readings arrive at once when the HAN supports it.", set_more: "More", set_configure: "Change settings", set_configure_d: "House and rooms, household, price and tariffs, update interval", set_report: "Report a problem", set_report_d: "A finished mail to support", set_repairs: "Notices and repairs", set_repairs_d: "Things that need your attention", set_note: "Switching appliance learning on or off restarts the integration for a moment. Refresh the page after changing Advanced.",
     overview: "Overview", appliances: "Appliances", tech: "Technology", diagnostics: "Diagnostics",
     power_now: "Power", price_now: "Price", phase_max: "Phases",
     phases: "Phase currents", phase: "Phase", price_power: "Price and power, today",
@@ -60,7 +61,7 @@ const STR = {
     cloud_7d: "Cloud connection, 7 days", max: "Max",
     no_meter: "No Cozify HAN found. Add the integration first.",
     opt_advanced: "Advanced: Technology and Diagnostics tabs", opt_luxury: "Luxury cards (needs button-card from the Marketplace)",
-    opt_entry_id: "Meter", opt_language: "Language (empty: same as Home Assistant)",
+    opt_entry_id: "Meter",
     when: "When", suggestion: "Suggestion", phases_tbl: "Phases",
     n_conf_online: "Cloud", n_conf_v: "Firmware", n_ip_address: "IP address", n_conf_wifi_ssid: "Wi-Fi",
     n_serial_number: "Serial number", n_mac_address: "MAC", n_conf_fuse: "Main fuse", n_conf_channel: "Update channel",
@@ -70,9 +71,9 @@ const STR = {
     q_title: "What was it?", 
     u_title: "How it is used", u_runs: "Runs about {0} times a day", u_runs_rare: "Has run {0} times in two weeks", u_len: "for about {0} each time", u_every: "about every {0}", u_power: "draws about {0}", u_phase1: "on one phase", u_phaseN: "on {0} phases", u_instant: "starts at full power at once", u_ramps: "ramps up slowly", u_resistive: "pure heat (no motor)", u_motor: "has a motor or compressor", u_part_night: "mostly at night", u_part_morning: "mostly in the morning", u_part_day: "mostly in the daytime", u_part_evening: "mostly in the evening", u_last: "Latest starts", u_none: "Not enough runs yet to describe how it is used.", u_min: "min", u_h: "h", u_use: "Consumption",
     setup_hint: "Get started: three questions about your home", d_tap: "Tap an appliance for its consumption and cost.", d_now: "Now", d_today: "Today", d_week: "7 days", d_month: "This month", d_measured: "Measured by the device itself", d_derived: "Seen in its own temperature", d_named: "Named by you", d_guess: "A guess: confirm it if it is right", 
-    flow_base: "Always on", period_title: "Last 7 days and this month", p_week: "7 days", p_month: "Month", p_none: "Collected from today on. Come back tomorrow.", per_total: "Total", fix_new: "New name", fix_rename: "Rename", fix_confirm: "It is right", fix_remove: "Remove", fix_wrong: "Wrong or unknown", fix_wrong_q: "Is the guess wrong, or do you not know what this is? These events are asked about again, and this guess is not made for this kind of consumption any more.", fix_remove_q: "Remove this appliance? Its events are asked about again.", misplaced: "The meter never reacts to {0} devices. Are they in the right rooms? (Configure → House and rooms)",
+    flow_base: "Always on", period_title: "Last 7 days and this month", p_week: "7 days", p_month: "Month", p_none: "Collected from today on. Come back tomorrow.", per_total: "Total", fix_new: "Name", fix_make: "Make", optional: "optional", fix_model: "Model", fix_type: "Type", fix_type_custom: "Other type", fix_hint: "Make and model help Cozify HAN recognise it. Example: Miele, WMH 121 WPS.", fix_rename: "Save", fix_confirm: "It is right", fix_remove: "Remove", fix_wrong: "Wrong or unknown", fix_wrong_q: "Is the guess wrong, or do you not know what this is? These events are asked about again, and this guess is not made for this kind of consumption any more.", fix_remove_q: "Remove this appliance? Its events are asked about again.", misplaced: "The meter never reacts to {0} devices. Are they in the right rooms? (Configure → House and rooms)",
     q_started: "something started that drew", q_for: "for", q_times: "This has happened {0} times lately. Name it once and all of them are named.", q_tap: "Tap what it was:", q_other: "Something else? Write its name", q_save: "Save name", q_later: "Ask me later", q_never: "Never ask about this", q_done: "All caught up. New events show up here when something unknown starts.", q_phase1: "one phase", q_phaseN: "{0} phases",
-    cost_tab: "Cost", cost_total: "TOTAL COST", cost_period: "Period", cost_charts: "Consumption and price", cost_history: "History", cost_collecting: "collecting history", cost_per_day: "Cost per day", cost_per_week: "Cost per week", cost_per_month: "Cost per month", price_power_t: "Power and price", power_per_phase: "Power per phase", cp_today: "Today", cp_24h: "24 h", cp_7d: "7 d", cp_month: "Month", cp_year: "Year", cpt_today: "TODAY", cpt_24h: "LAST 24 H", cpt_7d: "LAST 7 DAYS", cpt_month: "THIS MONTH", cpt_year: "THIS YEAR", disclaimer: "Cozify supports this integration on a best-effort basis. It is a contribution to the ecosystem by Cozify and open to the community for further development.", today_flow: "Where the electricity went today", flow_title: "Where it went", flow_week: "7 days", flow_month: "Month", flow_unknown: "Not identified", flow_known: "identified", flow_none: "No consumption measured yet today", flow_total: "Today",
+    cost_tab: "Cost", cost_total: "TOTAL COST", cost_period: "Period", cost_charts: "Consumption and price", cost_history: "History", cost_collecting: "collecting history", cost_per_day: "Cost per day", cost_per_week: "Cost per week", cost_per_month: "Cost per month", price_power_t: "Power and price", power_per_phase: "Power per phase", cp_today: "Today", cp_24h: "24 h", cp_7d: "7 d", cp_month: "Month", cp_year: "Year", cpt_today: "TODAY", cpt_24h: "LAST 24 H", cpt_7d: "LAST 7 DAYS", cpt_month: "THIS MONTH", cpt_year: "THIS YEAR", disclaimer: "Cozify supports this integration on a best-effort basis. It is a contribution to the ecosystem by Cozify and open to the community for further development.", today_flow: "Where the electricity went today", flow_title: "Where it went", flow_week: "7 days", flow_month: "Month", flow_unknown: "Unrecognised", flow_known: "identified", flow_none: "No consumption measured yet today", flow_total: "Today",
     
     q_waiting: "{0} more waiting", q_today: "Today", q_yesterday: "Yesterday", q_min: "min", 
     running_w: "Running", off_w: "Off", today_w: "today", report_btn: "Report a problem: Configure → Report a problem", needs_attention: "Needs attention", all_ok: "Everything works",
@@ -88,6 +89,7 @@ const STR = {
     strategy_desc: "Power, price, phases and the appliances it recognises. Switch on Advanced for technology and diagnostics.",
   },
   sv: {
+    settings: "Inställningar", set_on: "På", set_off: "Av", set_learning: "Apparatinlärning", set_learning_d: "Experimentell. Lär sig vilken apparat som går.", set_advanced: "Avancerad vy", set_advanced_d: "Visar flikarna Teknik och Diagnostik.", set_features: "Funktioner", set_alarms: "Larm", al_fuse: "Säkringsöverlast", al_effect: "Effektavgiftslarm", al_warning: "varning", al_alarm: "larm", al_of: "av", al_warns: "Varnar vid", al_fuse_d: "av huvudsäkringen. Tryck för att ändra.", al_limit: "Gräns", al_month: "månadens högsta", al_own: "din egen gräns", al_proj: "nu på väg mot", set_library: "Delat bibliotek", set_library_d: "Ge fabrikat, modell och typ, få det andra delar.", lib_models: "modeller från andra användare", lib_early: "tidiga", lib_none: "Väntar på det första biblioteket", lib_off: "Av: bara det inbyggda biblioteket används", set_share: "Dela mina apparater", set_share_d: "Bara fabrikat, modell och typ, aldrig dina namn eller värden.", share_ready: "apparater redo att delas", invite_title: "Hjälp apparatbiblioteket att växa", invite_text: "Ett tryck: ge fabrikat, modell och typ, få det andra delar. Du ser det först.", share_on: "Tack för hjälpen", share_off: "Tryck för att vara med: ge fabrikat, modell och typ, få det andra delar. Du ser det först",  set_price: "Pris", set_margin: "marginal", set_tax: "skatt", set_fees: "avgifter", set_sse: "Direktström", set_sse_d: "Värdena kommer direkt när HAN stöder det.", set_more: "Mer", set_configure: "Ändra inställningar", set_configure_d: "Hus och rum, hushåll, pris och tariffer, uppdateringsintervall", set_report: "Rapportera ett fel", set_report_d: "Ett färdigt mejl till supporten", set_repairs: "Meddelanden och reparationer", set_repairs_d: "Sådant som behöver din uppmärksamhet", set_note: "När du slår på eller av apparatinlärning startar integrationen om en kort stund. Uppdatera sidan efter att du ändrat Avancerat.",
     overview: "Översikt", appliances: "Apparater", tech: "Teknik", diagnostics: "Diagnostik",
     power_now: "Effekt", price_now: "Elpris", phase_max: "Fas max",
     phases: "Fasström", phase: "Fas", price_power: "Pris och effekt i dag",
@@ -125,7 +127,7 @@ const STR = {
     cloud_7d: "Molnanslutning, 7 dygn", max: "Max",
     no_meter: "Ingen Cozify HAN hittades. Lägg till integrationen först.",
     opt_advanced: "Avancerat: flikarna Teknik och Diagnostik", opt_luxury: "Lyxkort (kräver button-card från Marketplace)",
-    opt_entry_id: "Mätare", opt_language: "Språk (tomt: samma som Home Assistant)",
+    opt_entry_id: "Mätare",
     when: "När", suggestion: "Förslag", phases_tbl: "Faser",
     n_conf_online: "Moln", n_conf_v: "Programversion", n_ip_address: "IP-adress", n_conf_wifi_ssid: "Wi-Fi",
     n_serial_number: "Serienummer", n_mac_address: "MAC", n_conf_fuse: "Huvudsäkring", n_conf_channel: "Uppdateringskanal",
@@ -135,9 +137,9 @@ const STR = {
     q_title: "Vad var det?", 
     u_title: "Så används den", u_runs: "Går ungefär {0} gånger per dygn", u_runs_rare: "Har gått {0} gånger på två veckor", u_len: "i ungefär {0} åt gången", u_every: "ungefär var {0}", u_power: "drar ungefär {0}", u_phase1: "på en fas", u_phaseN: "på {0} faser", u_instant: "startar på full effekt direkt", u_ramps: "ökar långsamt", u_resistive: "ren värme (ingen motor)", u_motor: "har motor eller kompressor", u_part_night: "mest på natten", u_part_morning: "mest på morgonen", u_part_day: "mest på dagen", u_part_evening: "mest på kvällen", u_last: "Senaste starter", u_none: "För få körningar ännu för att beskriva hur den används.", u_min: "min", u_h: "h", u_use: "Förbrukning",
     setup_hint: "Kom igång: tre frågor om ditt hem", d_tap: "Tryck på en apparat för att se förbrukning och kostnad.", d_now: "Nu", d_today: "I dag", d_week: "7 dagar", d_month: "Den här månaden", d_measured: "Mäts av enheten själv", d_derived: "Syns i sin egen temperatur", d_named: "Namngiven av dig", d_guess: "En gissning: bekräfta om den stämmer", 
-    flow_base: "Alltid på", period_title: "Senaste 7 dagarna och den här månaden", p_week: "7 dagar", p_month: "Månad", p_none: "Samlas in från och med i dag. Titta igen i morgon.", per_total: "Totalt", fix_new: "Nytt namn", fix_rename: "Byt namn", fix_confirm: "Den stämmer", fix_remove: "Ta bort", fix_wrong: "Fel eller okänd", fix_wrong_q: "Är gissningen fel, eller vet du inte vad det här är? Händelserna frågas om igen, och den här gissningen görs inte längre för den här sortens förbrukning.", fix_remove_q: "Ta bort den här apparaten? Dess händelser frågas om igen.", misplaced: "Mätaren reagerar aldrig på {0} enheter. Ligger de i rätt rum? (Konfigurera → Hus och rum)",
+    flow_base: "Alltid på", period_title: "Senaste 7 dagarna och den här månaden", p_week: "7 dagar", p_month: "Månad", p_none: "Samlas in från och med i dag. Titta igen i morgon.", per_total: "Totalt", fix_new: "Namn", fix_make: "Märke", optional: "valfritt", fix_model: "Modell", fix_type: "Typ", fix_type_custom: "Annan typ", fix_hint: "Märke och modell hjälper Cozify HAN att känna igen den. Exempel: Miele, WMH 121 WPS.", fix_rename: "Spara", fix_confirm: "Den stämmer", fix_remove: "Ta bort", fix_wrong: "Fel eller okänd", fix_wrong_q: "Är gissningen fel, eller vet du inte vad det här är? Händelserna frågas om igen, och den här gissningen görs inte längre för den här sortens förbrukning.", fix_remove_q: "Ta bort den här apparaten? Dess händelser frågas om igen.", misplaced: "Mätaren reagerar aldrig på {0} enheter. Ligger de i rätt rum? (Konfigurera → Hus och rum)",
     q_started: "startade något som drog", q_for: "i", q_times: "Det här har hänt {0} gånger på sistone. Döp det en gång, så får alla namnet.", q_tap: "Tryck på vad det var:", q_other: "Något annat? Skriv namnet", q_save: "Spara namn", q_later: "Fråga senare", q_never: "Fråga aldrig om detta", q_done: "Allt är besvarat. Nya händelser visas här när något okänt startar.", q_phase1: "en fas", q_phaseN: "{0} faser",
-    cost_tab: "Kostnad", cost_total: "TOTAL KOSTNAD", cost_period: "Period", cost_charts: "Förbrukning och pris", cost_history: "Historik", cost_collecting: "samlar historik", cost_per_day: "Kostnad per dygn", cost_per_week: "Kostnad per vecka", cost_per_month: "Kostnad per månad", price_power_t: "Effekt och elpris", power_per_phase: "Effekt per fas", cp_today: "Idag", cp_24h: "24 h", cp_7d: "7 d", cp_month: "Månad", cp_year: "År", cpt_today: "IDAG", cpt_24h: "SENASTE 24 H", cpt_7d: "SENASTE 7 DYGN", cpt_month: "DENNA MÅNAD", cpt_year: "DETTA ÅR", disclaimer: "Cozify stöder den här integrationen i mån av möjlighet. Den är ett bidrag till ekosystemet från Cozify och är öppen för gemenskapen att utveckla vidare.", today_flow: "Vart elen gick i dag", flow_title: "Vart elen gick", flow_week: "7 dagar", flow_month: "Månad", flow_unknown: "Inte identifierat", flow_known: "identifierat", flow_none: "Ingen förbrukning uppmätt ännu i dag", flow_total: "I dag",
+    cost_tab: "Kostnad", cost_total: "TOTAL KOSTNAD", cost_period: "Period", cost_charts: "Förbrukning och pris", cost_history: "Historik", cost_collecting: "samlar historik", cost_per_day: "Kostnad per dygn", cost_per_week: "Kostnad per vecka", cost_per_month: "Kostnad per månad", price_power_t: "Effekt och elpris", power_per_phase: "Effekt per fas", cp_today: "Idag", cp_24h: "24 h", cp_7d: "7 d", cp_month: "Månad", cp_year: "År", cpt_today: "IDAG", cpt_24h: "SENASTE 24 H", cpt_7d: "SENASTE 7 DYGN", cpt_month: "DENNA MÅNAD", cpt_year: "DETTA ÅR", disclaimer: "Cozify stöder den här integrationen i mån av möjlighet. Den är ett bidrag till ekosystemet från Cozify och är öppen för gemenskapen att utveckla vidare.", today_flow: "Vart elen gick i dag", flow_title: "Vart elen gick", flow_week: "7 dagar", flow_month: "Månad", flow_unknown: "Ej igenkänt", flow_known: "identifierat", flow_none: "Ingen förbrukning uppmätt ännu i dag", flow_total: "I dag",
     
     q_waiting: "{0} till väntar", q_today: "Idag", q_yesterday: "Igår", q_min: "min", 
     running_w: "Igång", off_w: "Av", today_w: "i dag", report_btn: "Rapportera ett fel: Konfigurera → Rapportera ett fel", needs_attention: "Behöver åtgärd", all_ok: "Allt fungerar",
@@ -153,6 +155,7 @@ const STR = {
     strategy_desc: "Effekt, pris, faser och apparaterna den känner igen. Slå på Avancerat för teknik och diagnostik.",
   },
   fi: {
+    settings: "Asetukset", set_on: "Päällä", set_off: "Pois", set_learning: "Laitteiden oppiminen", set_learning_d: "Kokeellinen. Oppii, mikä laite on käynnissä.", set_advanced: "Laaja näkymä", set_advanced_d: "Näyttää Tekniikka- ja Diagnostiikka-välilehdet.", set_features: "Toiminnot", set_alarms: "Hälytykset", al_fuse: "Sulakkeen ylikuorma", al_effect: "Tehomaksuhälytys", al_warning: "varoitus", al_alarm: "hälytys", al_of: "/", al_warns: "Varoittaa", al_fuse_d: "pääsulakkeesta. Napauta muuttaaksesi.", al_limit: "Raja", al_month: "kuukauden suurin", al_own: "oma rajasi", al_proj: "nyt matkalla kohti", set_library: "Jaettu kirjasto", set_library_d: "Anna merkki, malli ja tyyppi, saat sen mitä muut jakavat.", lib_models: "mallia muilta käyttäjiltä", lib_early: "alustavaa", lib_none: "Odottaa ensimmäistä kirjastoa", lib_off: "Pois: vain sisäänrakennettua kirjastoa käytetään", set_share: "Jaa laitteeni", set_share_d: "Vain merkki, malli ja tyyppi, ei koskaan nimiäsi tai lukemia.", share_ready: "laitetta valmiina jaettavaksi", invite_title: "Auta laitekirjastoa kasvamaan", invite_text: "Yksi napautus: anna merkki, malli ja tyyppi, saat sen mitä muut jakavat. Näet ne ensin.", share_on: "Kiitos avusta", share_off: "Napauta liittyäksesi: anna merkki, malli ja tyyppi, saat sen mitä muut jakavat. Näet ne ensin",  set_price: "Hinta", set_margin: "marginaali", set_tax: "vero", set_fees: "maksut", set_sse: "Suora virta", set_sse_d: "Lukemat tulevat heti, kun HAN tukee sitä.", set_more: "Lisää", set_configure: "Muuta asetuksia", set_configure_d: "Talo ja huoneet, kotitalous, hinta ja tariffit, päivitysväli", set_report: "Ilmoita viasta", set_report_d: "Valmis viesti tukeen", set_repairs: "Ilmoitukset ja korjaukset", set_repairs_d: "Asiat, jotka tarvitsevat huomiotasi", set_note: "Kun kytket laitteiden oppimisen päälle tai pois, integraatio käynnistyy hetkeksi uudelleen. Päivitä sivu, kun olet muuttanut Edistynyt-asetusta.",
     overview: "Yleiskatsaus", appliances: "Laitteet", tech: "Tekniikka", diagnostics: "Diagnostiikka",
     power_now: "Teho", price_now: "Hinta", phase_max: "Vaiheet",
     phases: "Vaihevirrat", phase: "Vaihe", price_power: "Hinta ja teho tänään",
@@ -190,7 +193,7 @@ const STR = {
     cloud_7d: "Pilviyhteys, 7 vrk", max: "Maks.",
     no_meter: "Cozify HAN -integraatiota ei löytynyt. Lisää integraatio ensin.",
     opt_advanced: "Edistynyt: Tekniikka- ja Diagnostiikka-välilehdet", opt_luxury: "Ylelliset kortit (vaatii button-cardin Marketplacesta)",
-    opt_entry_id: "Mittari", opt_language: "Kieli (tyhjä: sama kuin Home Assistantissa)",
+    opt_entry_id: "Mittari",
     when: "Milloin", suggestion: "Ehdotus", phases_tbl: "Vaiheet",
     n_conf_online: "Pilvi", n_conf_v: "Laiteohjelmisto", n_ip_address: "IP-osoite", n_conf_wifi_ssid: "Wi-Fi",
     n_serial_number: "Sarjanumero", n_mac_address: "MAC", n_conf_fuse: "Pääsulake", n_conf_channel: "Päivityskanava",
@@ -200,7 +203,7 @@ const STR = {
     q_title: "Mikä se oli?", 
     u_title: "Näin sitä käytetään", u_runs: "Käy noin {0} kertaa vuorokaudessa", u_runs_rare: "On käynyt {0} kertaa kahdessa viikossa", u_len: "noin {0} kerrallaan", u_every: "noin {0} välein", u_power: "ottaa noin {0}", u_phase1: "yhdellä vaiheella", u_phaseN: "{0} vaiheella", u_instant: "käynnistyy heti täydellä teholla", u_ramps: "teho nousee hitaasti", u_resistive: "pelkkää lämpöä (ei moottoria)", u_motor: "siinä on moottori tai kompressori", u_part_night: "enimmäkseen yöllä", u_part_morning: "enimmäkseen aamulla", u_part_day: "enimmäkseen päivällä", u_part_evening: "enimmäkseen illalla", u_last: "Viimeisimmät käynnistykset", u_none: "Käyttökertoja on vielä liian vähän käytön kuvaamiseen.", u_min: "min", u_h: "h", u_use: "Kulutus",
     setup_hint: "Aloita: kolme kysymystä kodistasi", d_tap: "Napauta laitetta nähdäksesi kulutuksen ja kustannuksen.", d_now: "Nyt", d_today: "Tänään", d_week: "7 päivää", d_month: "Tämä kuukausi", d_measured: "Laite mittaa itse", d_derived: "Näkyy omassa lämpötilassaan", d_named: "Sinun nimeämäsi", d_guess: "Arvaus: vahvista, jos se on oikein", 
-    flow_base: "Aina päällä", period_title: "Viimeiset 7 päivää ja tämä kuukausi", p_week: "7 päivää", p_month: "Kuukausi", p_none: "Kerätään tästä päivästä alkaen. Katso huomenna uudelleen.", per_total: "Yhteensä", fix_new: "Uusi nimi", fix_rename: "Nimeä uudelleen", fix_confirm: "Se on oikein", fix_remove: "Poista", fix_wrong: "Väärä tai tuntematon", fix_wrong_q: "Onko arvaus väärä, tai etkö tiedä mikä tämä on? Tapahtumista kysytään uudelleen, eikä tätä arvausta enää tehdä tällaiselle kulutukselle.", fix_remove_q: "Poistetaanko tämä laite? Sen tapahtumista kysytään uudelleen.", misplaced: "Mittari ei koskaan reagoi {0} laitteeseen. Ovatko ne oikeissa huoneissa? (Määritä → Talo ja huoneet)",
+    flow_base: "Aina päällä", period_title: "Viimeiset 7 päivää ja tämä kuukausi", p_week: "7 päivää", p_month: "Kuukausi", p_none: "Kerätään tästä päivästä alkaen. Katso huomenna uudelleen.", per_total: "Yhteensä", fix_new: "Nimi", fix_make: "Merkki", optional: "valinnainen", fix_model: "Malli", fix_type: "Tyyppi", fix_type_custom: "Muu tyyppi", fix_hint: "Merkki ja malli auttavat Cozify HANia tunnistamaan sen. Esimerkki: Miele, WMH 121 WPS.", fix_rename: "Tallenna", fix_confirm: "Se on oikein", fix_remove: "Poista", fix_wrong: "Väärä tai tuntematon", fix_wrong_q: "Onko arvaus väärä, tai etkö tiedä mikä tämä on? Tapahtumista kysytään uudelleen, eikä tätä arvausta enää tehdä tällaiselle kulutukselle.", fix_remove_q: "Poistetaanko tämä laite? Sen tapahtumista kysytään uudelleen.", misplaced: "Mittari ei koskaan reagoi {0} laitteeseen. Ovatko ne oikeissa huoneissa? (Määritä → Talo ja huoneet)",
     q_started: "käynnistyi jotain, joka otti", q_for: "", q_times: "Tämä on tapahtunut {0} kertaa viime aikoina. Nimeä kerran, niin kaikki saavat nimen.", q_tap: "Napauta, mikä se oli:", q_other: "Jokin muu? Kirjoita nimi", q_save: "Tallenna nimi", q_later: "Kysy myöhemmin", q_never: "Älä kysy tästä enää", q_done: "Kaikkeen on vastattu. Uudet tapahtumat näkyvät tässä, kun jotain tuntematonta käynnistyy.", q_phase1: "yksi vaihe", q_phaseN: "{0} vaihetta",
     cost_tab: "Kustannus", cost_total: "KOKONAISKUSTANNUS", cost_period: "Jakso", cost_charts: "Kulutus ja hinta", cost_history: "Historia", cost_collecting: "kerätään historiaa", cost_per_day: "Kustannus päivässä", cost_per_week: "Kustannus viikossa", cost_per_month: "Kustannus kuukaudessa", price_power_t: "Teho ja sähkön hinta", power_per_phase: "Teho vaiheittain", cp_today: "Tänään", cp_24h: "24 h", cp_7d: "7 pv", cp_month: "Kuukausi", cp_year: "Vuosi", cpt_today: "TÄNÄÄN", cpt_24h: "VIIMEISET 24 H", cpt_7d: "VIIMEISET 7 PÄIVÄÄ", cpt_month: "TÄMÄ KUUKAUSI", cpt_year: "TÄMÄ VUOSI", disclaimer: "Cozify tukee tätä integraatiota mahdollisuuksien mukaan. Se on Cozifyn panos ekosysteemiin ja avoin yhteisön jatkokehitykselle.", today_flow: "Mihin sähkö meni tänään", flow_title: "Mihin sähkö meni", flow_week: "7 päivää", flow_month: "Kuukausi", flow_unknown: "Tunnistamaton", flow_known: "tunnistettu", flow_none: "Kulutusta ei ole vielä mitattu tänään", flow_total: "Tänään",
     
@@ -219,8 +222,8 @@ const STR = {
   },
 };
 
-const lang = (hass, forced) => {
-  if (forced && STR[forced]) return forced;
+// No language setting of its own: the dashboard follows Home Assistant's language (English as fallback).
+const lang = (hass) => {
   const l = ((hass && ((hass.locale && hass.locale.language) || hass.language)) || navigator.language || "en")
     .slice(0, 2).toLowerCase();
   return STR[l] ? l : "en";
@@ -270,7 +273,7 @@ function luxStat({ entity, name, icon, valueJs, textJs, subJs, zones, update }) 
   };
 }
 
-function luxButton({ name, icon, rgb, tap_action, entity, nameJs, busyJs }) {
+function luxButton({ name, icon, rgb, tap_action, entity, nameJs, busyJs, desc }) {
   const busy = busyJs ? `(${busyJs})` : "false";
   const card = {
     type: "custom:button-card", name: nameJs ? `[[[ return ${nameJs}; ]]]` : name,
@@ -282,7 +285,7 @@ function luxButton({ name, icon, rgb, tap_action, entity, nameJs, busyJs }) {
         { border: `1px solid rgba(${rgb},0.6)` },
         { "box-shadow": `0 0 14px rgba(${rgb},0.30)` },
         { animation: busyJs ? `[[[ return ${busy} ? 'chpuls 1.6s ease-in-out infinite' : 'none'; ]]]` : "none" }],
-      grid: [{ "grid-template-areas": "\"i n\"" }, { "grid-template-columns": "28px 1fr" }, { "column-gap": "8px" }],
+      grid: [{ "grid-template-areas": desc ? "\"i n\" \"i d\"" : "\"i n\"" }, { "grid-template-columns": "28px minmax(0, 1fr)" }, { "column-gap": "8px" }],
       icon: [{ width: "22px" }, { color: `rgb(${rgb})` }, { filter: `drop-shadow(0 0 5px rgba(${rgb},0.9))` },
         { animation: busyJs ? `[[[ return ${busy} ? 'rotating 1.2s linear infinite' : 'none'; ]]]` : "none" }],
       name: [{ "justify-self": "start" }, { "font-size": "14px" }, { "font-weight": "600" },
@@ -290,6 +293,10 @@ function luxButton({ name, icon, rgb, tap_action, entity, nameJs, busyJs }) {
     },
     extra_styles: `@keyframes chpuls { 0%,100% { box-shadow: 0 0 10px rgba(${rgb},0.35); } 50% { box-shadow: 0 0 26px rgba(${rgb},0.95); } }`,
   };
+  if (desc) {
+    card.custom_fields = { d: desc };
+    card.styles.custom_fields = { d: [{ "justify-self": "start" }, { "white-space": "normal" }, { "min-width": "0" }, { "font-size": "11px" }, { opacity: "0.65" }, { "text-align": "left" }, { "line-height": "1.25" }, { "margin-top": "2px" }] };
+  }
   if (entity) card.entity = entity;
   return card;
 }
@@ -526,11 +533,9 @@ function costTab(m, e, l, lux, apex, hass) {
     { type: "statistics-graph", hide_legend: true,
     entities: [{ entity: e.cost_today, name: T(l, "cost_tab") }], stat_types: ["change"], period, days_to_show: days,
     chart_type: "bar", grid_options: { columns: "full", rows: "auto" } }] : [];
-  const history = [...bars("day", 14, T(l, "cost_per_day")), ...bars("week", 84, T(l, "cost_per_week")),
-    ...bars("month", 365, T(l, "cost_per_month"))];
   const title = T(l, "cost_tab");
   if (!(lux && apex)) {
-    // Built-in cards in the same order: heading, picker, the total, now, a graph that follows the picker, history.
+    // Built-in cards in the same order: heading, picker, the total, now, a graph that follows the picker.
     const when = (p, card) => ({ type: "conditional", conditions: [{ condition: "state", entity: sel, state: p }], card });
     const days = { today: 1, "24h": 1, "7d": 7, month: 31, year: 365 };
     return { title, path: "cost", type: "sections", max_columns: 2, sections: [
@@ -544,8 +549,7 @@ function costTab(m, e, l, lux, apex, hass) {
       ...(e.pi_0 ? [{ type: "grid", cards: [
         { type: "heading", heading: T(l, "cost_charts"), heading_style: "title", icon: "mdi:chart-line" },
         ...COST_PERIODS.map((p) => when(p, full({ type: "statistics-graph", entities: [e.pi_0, ...(pr ? [pr] : [])], stat_types: ["mean"],
-          period: days[p] > 7 ? "day" : "hour", days_to_show: days[p], hide_legend: false })))] }] : []),
-      ...(history.length ? [{ type: "grid", cards: [{ type: "heading", heading: texts.history, heading_style: "title", icon: "mdi:history" }, ...history] }] : [])] };
+          period: days[p] > 7 ? "day" : "hour", days_to_show: days[p], hide_legend: false })))] }] : [])] };
   }
   const phases = [e.pi_1, e.pi_2, e.pi_3].filter(Boolean);
   const PH = ["#42a5f5", "#ffa726", "#66bb6a"];
@@ -565,9 +569,19 @@ function costTab(m, e, l, lux, apex, hass) {
   const view = costView({ title, path: "cost", periodEntity: sel, texts, chartsHeading: T(l, "cost_charts"),
     hero: { title: T(l, "cost_total"), values, subs, unit: CURRENCY[unit] || unit || "€" },
     now: now.length ? [full({ type: "grid", columns: now.length, square: false, cards: now })] : [],
-    charts, history });
+    charts });
   delete view.icon;                     // the other tabs of this dashboard show their names
   return view;
+}
+
+// The alarms of the meter: shown on the Overview only while one is on, and set on the Settings tab.
+function alarmCards(e, l) {
+  const one = (id, key, descJs) => id ? [{ type: "conditional", conditions: [{ condition: "state", entity: id, state: "on" }],
+    card: luxButton({ entity: id, icon: key === "al_fuse" ? "mdi:fuse-alert" : "mdi:chart-bell-curve-cumulative", rgb: "239,83,80",
+      nameJs: `${JSON.stringify(T(l, key) + ": ")} + (entity.attributes.level === 'alarm' ? ${JSON.stringify(T(l, "al_alarm"))} : ${JSON.stringify(T(l, "al_warning"))})`,
+      desc: `[[[ ${descJs} ]]]`, tap_action: { action: "more-info" } }) }] : [];
+  return [...one(e.alarm_fuse, "al_fuse", `const a = entity.attributes; return a.phase_a + ' A ' + ${JSON.stringify(T(l, "al_of"))} + ' ' + a.fuse_a + ' A (' + a.percent + ' %)';`),
+    ...one(e.alarm_effect, "al_effect", `const a = entity.attributes; return ${JSON.stringify(T(l, "al_proj") + " ")} + (a.projected_w / 1000).toFixed(1) + ' kW, ' + ${JSON.stringify(T(l, "al_limit").toLowerCase() + " ")} + (a.limit_w / 1000).toFixed(1) + ' kW';`)];
 }
 
 function overview(m, e, l, lux, apex, fuse, hass, advanced) {
@@ -577,7 +591,7 @@ function overview(m, e, l, lux, apex, fuse, hass, advanced) {
   const money = `((v, u) => v.toFixed(2).replace('.', '${comma_of(l)}') + ' ' + (${JSON.stringify(CURRENCY)}[u] || u || ''))`;
   const phases = [e.i_0, e.i_1, e.i_2].filter(Boolean);
   const comma = l === "en" ? "." : ",";
-  const top = lux ? statusChips(m, e, l, hass, advanced) : [];  // across the whole width
+  const top = lux ? [...alarmCards(e, l), ...statusChips(m, e, l, hass, advanced)] : [];  // across the whole width
   const cards = [];
   if (lux) {
     const hero = [];
@@ -817,8 +831,17 @@ function detailSection(e, l) {
       only(luxButton({ name: T(l, "fix_confirm"), icon: "mdi:check-decagram", rgb: "102,187,106", tap_action: press(e.nilm_confirm) }), `${src} === 'recognised'`),
       ...(e.nilm_edit_name ? [{ type: "conditional", conditions: [{ condition: "state", entity: e.nilm_edit_name, state_not: "unavailable" }],
         card: { type: "entities", show_header_toggle: false, entities: [{ entity: e.nilm_edit_name, name: T(l, "fix_new") }] } }] : []),
+      // make and model can be added to every appliance, also one that cannot be renamed (seen in its own temperature)
+      ...(e.nilm_edit_make ? [{ type: "conditional", conditions: [{ condition: "state", entity: e.nilm_edit_make, state_not: "unavailable" }],
+        card: { type: "entities", show_header_toggle: false, entities: [{ entity: e.nilm_edit_make, name: T(l, "fix_make") },
+          ...(e.nilm_edit_model ? [{ entity: e.nilm_edit_model, name: T(l, "fix_model") }] : [])] } }] : []),
+      ...(e.nilm_edit_type ? [{ type: "conditional", conditions: [{ condition: "state", entity: e.nilm_edit_type, state_not: "unavailable" }],
+        card: { type: "entities", show_header_toggle: false, entities: [{ entity: e.nilm_edit_type, name: T(l, "fix_type") }] } }] : []),
+      ...(e.nilm_edit_type && e.nilm_edit_type_custom ? [{ type: "conditional", conditions: [{ condition: "state", entity: e.nilm_edit_type, state: "other" }],
+        card: { type: "entities", show_header_toggle: false, entities: [{ entity: e.nilm_edit_type_custom, name: T(l, "fix_type_custom") }] } }] : []),
+      ...(e.nilm_edit_make ? [full({ type: "markdown", text_only: true, content: `<font color="gray">${T(l, "fix_hint")}</font>` })] : []),
       { type: "grid", columns: 2, square: false, cards: [
-        only(luxButton({ name: T(l, "fix_rename"), icon: "mdi:rename", rgb: "77,182,172", tap_action: press(e.nilm_rename) }), `(${mine} || ${src} === 'measured')`),
+        only(luxButton({ name: T(l, "fix_rename"), icon: "mdi:rename", rgb: "77,182,172", tap_action: press(e.nilm_rename) }), `(${mine} || ${src} === 'measured' || ${src} === 'derived')`),
         only(luxButton({ name: T(l, "fix_remove"), icon: "mdi:delete-outline", rgb: "239,83,80", tap_action: press(e.nilm_forget, T(l, "fix_remove_q")) }), `${src} === 'named'`),
         only(luxButton({ name: T(l, "fix_wrong"), icon: "mdi:close-octagon-outline", rgb: "239,83,80", tap_action: press(e.nilm_forget, T(l, "fix_wrong_q")) }), `${src} === 'recognised'`)] }] } });
   }
@@ -851,7 +874,11 @@ function luxAppliancesView(m, e, l, hass, sankey) {
       return tile;
     })
     : [{ type: "markdown", content: T(l, "none_named") }];
-  sections.push({ type: "grid", cards: [heading(T(l, "running"), "mdi:home-lightning-bolt"), ...named, ...detailSection(e, l)] });
+  // an invitation while the user has not joined the shared library: one tap, and it goes away
+  const invite = e.setting_share ? [{ type: "conditional", conditions: [{ condition: "state", entity: e.setting_share, state: "off" }],
+    card: luxButton({ entity: e.setting_share, icon: "mdi:hand-heart-outline", rgb: "255,171,64", name: T(l, "invite_title"),
+      desc: T(l, "invite_text"), tap_action: { action: "toggle" } }) }] : [];
+  sections.push({ type: "grid", cards: [...invite, heading(T(l, "running"), "mdi:home-lightning-bolt"), ...named, ...detailSection(e, l)] });
   const flow = todayFlow(m, e, l, hass, true, sankey);
   if (flow.length) sections.push({ type: "grid", cards: flow });
 
@@ -890,13 +917,21 @@ function luxAppliancesView(m, e, l, hass, sankey) {
     const choices = [0, 1, 2].filter((i) => e["nilm_choice_" + (i + 1)]).map(choice);
     if (choices.length) naming.push({ type: "conditional", conditions: [ask],
       card: { type: "grid", columns: 1, square: false, cards: choices } });
-    naming.push({ type: "conditional", conditions: [ask], card: { type: "entities", show_header_toggle: false,
-      entities: [{ entity: e.nilm_name, name: T(l, "q_other") }] } });
-    naming.push({ type: "conditional", conditions: [ask, { condition: "state", entity: e.nilm_name, state_not: "" }],
-      card: luxButton({ name: T(l, "q_save"), icon: "mdi:content-save", rgb: "77,182,172", tap_action: press(e.nilm_label) }) });
+    // the buttons come right after the choices, so the details of the event are still in view when you decide;
+    // the free form (name, make and model side by side, type) follows below them
     naming.push({ type: "conditional", conditions: [ask], card: { type: "grid", columns: 2, square: false, cards: [
       ...(e.nilm_skip ? [luxButton({ name: T(l, "q_later"), icon: "mdi:clock-outline", rgb: "255,179,0", tap_action: press(e.nilm_skip) })] : []),
       luxButton({ name: T(l, "q_never"), icon: "mdi:eye-off", rgb: "144,164,174", tap_action: press(e.nilm_ignore) })] } });
+    const row = (entity, name) => ({ type: "entities", show_header_toggle: false, entities: [{ entity, name }] });
+    naming.push({ type: "conditional", conditions: [ask], card: { type: "vertical-stack", cards: [
+      row(e.nilm_name, T(l, "q_other")),
+      ...(e.nilm_make && e.nilm_model ? [{ type: "horizontal-stack", cards: [
+        row(e.nilm_make, T(l, "fix_make")), row(e.nilm_model, T(l, "fix_model"))] }] : []),
+      ...(e.nilm_category ? [row(e.nilm_category, T(l, "fix_type"))] : [])] } });
+    if (e.nilm_category && e.nilm_type_custom) naming.push({ type: "conditional", conditions: [ask, { condition: "state", entity: e.nilm_category, state: "other" }, { condition: "state", entity: e.nilm_name, state_not: "" }],
+      card: { type: "entities", show_header_toggle: false, entities: [{ entity: e.nilm_type_custom, name: T(l, "fix_type_custom") }] } });
+    naming.push({ type: "conditional", conditions: [ask, { condition: "state", entity: e.nilm_name, state_not: "" }],
+      card: luxButton({ name: T(l, "q_save"), icon: "mdi:content-save", rgb: "77,182,172", tap_action: press(e.nilm_label) }) });
   }
   if (naming.length) sections.push({ type: "grid", cards: naming });
   const period = periodPanel(e, l);
@@ -932,7 +967,10 @@ function appliancesView(m, e, l, lux, hass, sankey) {
       naming.push({ type: "entities", show_header_toggle: false, entities: [
         { entity: e.nilm_pick, name: T(l, "pick") },
         { entity: e.nilm_name, name: T(l, "name") },
-        { entity: e.nilm_category, name: T(l, "category") }] });
+        { entity: e.nilm_category, name: T(l, "fix_type") },
+        ...(e.nilm_type_custom ? [{ entity: e.nilm_type_custom, name: T(l, "fix_type_custom") }] : []),
+        ...(e.nilm_make ? [{ entity: e.nilm_make, name: T(l, "fix_make") + " (" + T(l, "optional") + ")" }] : []),
+        ...(e.nilm_model ? [{ entity: e.nilm_model, name: T(l, "fix_model") + " (" + T(l, "optional") + ")" }] : [])] });
       const press = (id) => ({ action: "perform-action", perform_action: "button.press", target: { entity_id: id } });
       naming.push(grid2(lux ? [
         luxButton({ name: T(l, "do_name"), icon: "mdi:tag-check", rgb: "77,182,172", tap_action: press(e.nilm_label) }),
@@ -1115,6 +1153,61 @@ function luxDiagnosticsView(m, e, l, fuse) {
     sections: [{ type: "grid", cards: left }, { type: "grid", cards: right }] };
 }
 
+function settingsView(m, e, l, lux) {
+  const open = (path) => ({ action: "navigate", navigation_path: path });
+  const libJs = () => `const s = entity; if (s.state !== 'on') return ${JSON.stringify(T(l, "share_off"))};
+       const n = s.attributes.entries || 0; const m = s.attributes.count || 0;
+       const got = n ? n + ' ' + ${JSON.stringify(T(l, "lib_models"))} + (s.attributes.early ? ' (' + s.attributes.early + ' ' + ${JSON.stringify(T(l, "lib_early"))} + ')' : '') : ${JSON.stringify(T(l, "lib_none"))};
+       const give = m + ' ' + ${JSON.stringify(T(l, "share_ready"))};
+       return got + ' · ' + give;`;
+  const switches = [["setting_share", "set_library", "mdi:book-open-variant", "255,171,64"],
+    ["setting_appliance_learning", "set_learning", "mdi:brain", "186,104,200"],
+    ["setting_dashboard_advanced", "set_advanced", "mdi:tune-variant", "100,181,246"],
+    ["setting_prefer_sse", "set_sse", "mdi:broadcast", "77,208,225"]].filter(([k]) => e[k]).map(([k, label, icon, rgb]) => {
+    const on = T(l, "set_on"), off = T(l, "set_off"), name = T(l, label), desc = T(l, label + "_d");
+    const live = k === "setting_share";
+    return lux ? luxButton({ entity: e[k], icon, rgb, desc: live ? `[[[ ${libJs()} ]]]` : desc, nameJs: `${JSON.stringify(name + ": ")} + (entity.state === 'on' ? '${on}' : '${off}')`, tap_action: { action: "toggle" } })
+      : { type: "button", entity: e[k], name, icon, show_state: true, tap_action: { action: "toggle" } };
+  });
+  const link = (key, icon, rgb, path, descJs, update) => {
+    if (!lux) return { type: "button", name: T(l, key), icon, tap_action: open(path) };
+    const card = luxButton({ name: T(l, key), desc: descJs ? `[[[ ${descJs} ]]]` : T(l, key + "_d"), icon, rgb, tap_action: open(path) });
+    return update && update.length ? { ...card, triggers_update: update } : card;
+  };
+  const integration = `/config/integrations/integration/${DOMAIN}`;
+  // Price: one compact card with the current margin, tax and monthly fees; every price setting is
+  // changed in Change settings, so the tab has no sliders. The number entities stay for automations.
+  const price = ["setting_price_margin", "setting_electricity_tax", "setting_fee_energy_month", "setting_fee_transfer_month"].map((k) => e[k] || "");
+  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  const priceJs = `const P = ${JSON.stringify(price)};
+      const f = (id) => { const s = id && states[id]; const v = s ? parseFloat(s.state) : NaN;
+        return Number.isNaN(v) ? '–' : v.toLocaleString('${l === "en" ? "en-GB" : l === "fi" ? "fi-FI" : "sv-SE"}', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+      const u = (id, d) => (id && states[id] && states[id].attributes.unit_of_measurement) || d;
+      return ${JSON.stringify(cap(T(l, "set_margin")) + " ")} + f(P[0]) + ' ' + u(P[0], 'c/kWh') + ' · ' + ${JSON.stringify(T(l, "set_tax") + " ")} + f(P[1]) + ' ' + u(P[1], 'c/kWh') +
+        ' · ' + ${JSON.stringify(T(l, "set_fees") + " ")} + f(P[2]) + ' + ' + f(P[3]) + ' ' + u(P[2], 'EUR/month');`;
+  const iv = e.setting_update_interval;
+  const configureJs = iv ? `const s = states['${iv}']; const v = s ? parseFloat(s.state) : NaN;
+      return ${JSON.stringify(T(l, "set_configure_d"))} + (Number.isNaN(v) ? '' : ' ' + Math.round(v) + ' s');` : null;
+  const cards = [
+    ...(switches.length ? [heading(T(l, "set_features"), "mdi:toggle-switch-outline"), ...switches] : []),
+    ...(e.setting_alarm_warn_pct && e.setting_alarm_effect_limit_w && e.alarm_fuse && e.alarm_effect ? [heading(T(l, "set_alarms"), "mdi:bell-alert-outline"),
+      luxButton({ entity: e.alarm_fuse, icon: "mdi:fuse-alert", rgb: "239,83,80", name: T(l, "al_fuse"),
+        desc: `[[[ const w = states['${e.setting_alarm_warn_pct}']; const f = entity.attributes.fuse_a; return ${JSON.stringify(T(l, "al_warns") + " ")} + (w ? Math.round(w.state) : '–') + ' % ' + ${JSON.stringify(T(l, "al_fuse_d"))} + (f ? ' (' + f + ' A)' : ''); ]]]`,
+        tap_action: { action: "more-info", entity: e.setting_alarm_warn_pct } }),
+      luxButton({ entity: e.alarm_effect, icon: "mdi:chart-bell-curve-cumulative", rgb: "255,138,101", name: T(l, "al_effect"),
+        desc: `[[[ const own = states['${e.setting_alarm_effect_limit_w}']; const a = entity.attributes; const v = own ? parseFloat(own.state) : 0;
+          return ${JSON.stringify(T(l, "al_limit") + ": ")} + (v > 0 ? v.toFixed(1) + ' kW (' + ${JSON.stringify(T(l, "al_own"))} + ')' : (a.month_peak_w / 1000).toFixed(1) + ' kW (' + ${JSON.stringify(T(l, "al_month"))} + ')') + ' · ' + (a.periods || 4) + ' × 15 min'; ]]]`,
+        tap_action: { action: "more-info", entity: e.setting_alarm_effect_limit_w } })] : []),
+    heading(T(l, "set_more"), "mdi:cog-outline"),
+    ...(price.some(Boolean) ? [link("set_price", "mdi:cash-multiple", "102,187,106", integration, priceJs, price.filter(Boolean))] : []),
+    link("set_configure", "mdi:cog", "255,202,40", integration, configureJs, iv ? [iv] : null),
+    link("set_report", "mdi:email-fast-outline", "129,199,132", integration),
+    link("set_repairs", "mdi:wrench-outline", "239,154,154", "/config/repairs"),
+    full({ type: "markdown", text_only: true, content: `<font color="gray">${T(l, "set_note")}</font>` })];
+  return { title: T(l, "settings"), path: "settings", type: "sections", max_columns: 2,
+    sections: [{ type: "grid", cards }] };
+}
+
 function techView(m, e, l, lux) {
   if (lux) return luxTechView(m, e, l);
   const left = [heading(T(l, "integration"), "mdi:puzzle")];
@@ -1210,9 +1303,17 @@ async function defined(tag, ms) {
     new Promise((res) => setTimeout(() => res(false), ms))]);
 }
 
+// Tab labels: text. With 6 or more tabs every tab of the dashboard gets an icon instead (the name stays
+// as its label), so that the tabs of one dashboard look alike. Same rule as the Cozify Hub dashboard.
+const TAB_ICONS = { overview: "mdi:home", cost: "mdi:cash-multiple", appliances: "mdi:home-lightning-bolt",
+  technology: "mdi:router-wireless", diagnostics: "mdi:stethoscope", settings: "mdi:tune-variant" };
+function tabIcons(views) {
+  if (views.length >= 6) views.forEach((v) => { v.icon = TAB_ICONS[v.path] || "mdi:view-dashboard"; });
+}
+
 class CozifyHanDashboardStrategy extends HTMLElement {
   static async generate(config, hass) {
-    const l = lang(hass, config.language);
+    const l = lang(hass);
     let meters = [];
     try {
       meters = (await hass.callWS({ type: `${DOMAIN}/dashboard` })).meters || [];
@@ -1231,9 +1332,12 @@ class CozifyHanDashboardStrategy extends HTMLElement {
       const e = m.entities || {};
       const fuse = parseFloat((hass.states[e.conf_fuse] || {}).state) || 25;
       const cost = costTab(m, e, l, lux, apex, hass);
-      const views = [overview(m, e, l, lux, apex, fuse, hass, config.advanced ? diag : false), ...(cost ? [cost] : []),
-        appliancesView(m, e, l, lux, hass, lux && hasSankey)];
-      if (config.advanced) views.push(techView(m, e, l, lux), diagnosticsView(m, e, l, hass, lux, fuse));
+      const advanced = !!config.advanced || !!m.advanced;     // the dashboard setting or the switch on the Settings tab
+      const views = [overview(m, e, l, lux, apex, fuse, hass, advanced ? diag : false), ...(cost ? [cost] : []),
+        ...(m.learning || m.learning_elsewhere ? [appliancesView(m, e, l, lux, hass, lux && hasSankey)] : []),    // the switch is on the Settings tab
+        settingsView(m, e, l, lux)];
+      if (advanced) views.push(techView(m, e, l, lux), diagnosticsView(m, e, l, hass, lux, fuse));
+      tabIcons(views);
       if (!m.setup && views[0].sections) {
         // The setup guide has not been run: one button at the very top, gone once it has.
         const open = { action: "navigate", navigation_path: `/config/integrations/integration/${DOMAIN}` };
@@ -1258,7 +1362,7 @@ class CozifyHanDashboardStrategy extends HTMLElement {
     const views = [];
     meters.forEach((m, i) => {
       const prefix = slug(m.title, i), own = build(m, `${prefix}-diagnostics`);
-      const links = own.slice(1).map((v) => ({ title: v.title, path: `${prefix}-${v.path}`, icon: v.path === "appliances" ? "mdi:home-lightning-bolt" : v.path === "technology" ? "mdi:chip" : "mdi:stethoscope" }));
+      const links = own.slice(1).map((v) => ({ title: v.title, path: `${prefix}-${v.path}`, icon: v.path === "appliances" ? "mdi:home-lightning-bolt" : v.path === "settings" ? "mdi:cog-outline" : v.path === "technology" ? "mdi:chip" : "mdi:stethoscope" }));
       own.forEach((v, k) => {
         v.path = k === 0 ? prefix : `${prefix}-${v.path}`;
         if (k === 0) { v.title = m.title; v.icon = undefined; } else { v.subview = true; v.title = `${m.title}: ${v.title}`; v.back_path = `/${window.location.pathname.split("/")[1]}/${prefix}`; }
@@ -1293,14 +1397,12 @@ class CozifyHanStrategyEditor extends HTMLElement {
       });
       this.appendChild(this._form);
     }
-    const l = lang(this._hass, this._config.language);
+    const l = lang(this._hass);
     this._form.hass = this._hass;
     this._form.data = { advanced: false, luxury: true, ...this._config };
     this._form.schema = [
       { name: "advanced", selector: { boolean: {} } },
       { name: "luxury", selector: { boolean: {} } },
-      { name: "language", selector: { select: { mode: "dropdown", options: [
-        { value: "sv", label: "Svenska" }, { value: "fi", label: "Suomi" }, { value: "en", label: "English" }] } } },
       { name: "entry_id", selector: { config_entry: { integration: DOMAIN } } },
     ];
     this._form.computeLabel = (s) => T(l, `opt_${s.name}`);
