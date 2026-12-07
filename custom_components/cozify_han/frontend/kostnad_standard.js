@@ -176,10 +176,13 @@ export function periodCharts({ periodEntity, kind, title, chart, texts = {} }) {
         return out;
       });
     }
+    // Grafen ligger i en vertical-stack: ett apexcharts-kort direkt i ett villkorskort fastnar
+    // ibland på "laddar" när villkoret blir sant (kortet tas ur sidan och sätts tillbaka medan
+    // det hämtar data). Inuti en stack startar det om rätt.
     return {
       type: "conditional",
       conditions: [{ condition: "state", entity: periodEntity, state: period }],
-      card,
+      card: { type: "vertical-stack", cards: [card] },
     };
   });
 }
