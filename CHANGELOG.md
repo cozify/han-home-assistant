@@ -4,9 +4,9 @@ Each version starts with a short summary and the answer to "Do I need to do anyt
 
 ## 1.1.1-rc1 – 2026-12-07
 
-Entity names are in English again, as they were before 1.1.0. In 1.1.0 they followed the language of Home Assistant, so a Finnish or Swedish Home Assistant showed them in Finnish or Swedish, although the release notes said that names stay as they are.
+You choose the language of the entity names: **English** or **Home Assistant's language**. Finnish, Swedish and English are supported; with any other language the names are in English. In 1.1.0 the names always followed the language of Home Assistant, although the release notes said that names stay as they are.
 
-**Do I need to do anything?** No. Update and restart Home Assistant: if you added the HAN before this version, the names are English again. To have them in Home Assistant's language instead, open **Configure → General** and choose *Entity names: Home Assistant's language*. A HAN added from this version on follows Home Assistant's language. Entity ids, history, automations and the dashboard stay as they are either way, and names you have given entities yourself are kept.
+**Do I need to do anything?** No. Update and restart Home Assistant: if you added the HAN before this version, the names are English again, as before 1.1.0. To change the choice, open **Configure → General → Entity names**; no reinstall is needed. A HAN added from this version on follows Home Assistant's language. Entity ids, history, automations and the dashboard stay as they are either way, and names you have given entities yourself are kept.
 
 <details>
 <summary>Technical details</summary>
