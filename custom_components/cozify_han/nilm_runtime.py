@@ -1060,6 +1060,7 @@ class NilmRuntime:
             self._edit_timer = None
         if self.editing.get("name"):
             # the choice is shared by every phone and computer, so it closes by itself
+            @callback       # in the event loop: it writes entity states
             def _close(_now) -> None:
                 self._edit_timer = None
                 self.editing = {"name": None, "new": ""}

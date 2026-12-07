@@ -69,6 +69,7 @@ class CozifyBaseEntity(CoordinatorEntity):
             "manufacturer": "Cozify",
             "model": model,
             "sw_version": version,
+            "hw_version": hw_version,
             "serial_number": serial,  # shows the serial number in the device list
             "configuration_url": f"http://{self._entry.data[CONF_HOST]}/ui",
         }
