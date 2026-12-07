@@ -51,7 +51,7 @@ rules:
   diagnostics: todo
   discovery:
     status: done
-    comment: mDNS _cozify._tcp matched by its vendor and model TXT records; the _http._tcp name and the DHCP host name match too. Every path reads the identity from /han.
+    comment: mDNS _cozify._tcp matched by its vendor and model TXT records only (every firmware with mDNS, 0.0.1.35 on, announces them); the DHCP host name matches too. Every path reads the identity from /han.
   discovery-update-info: done
   docs-data-update: done
   docs-examples: done

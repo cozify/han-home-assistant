@@ -31,10 +31,6 @@
         "vendor": "cozify*",
         "model": "han*"
       }
-    },
-    {
-      "type": "_http._tcp.local.",
-      "name": "cozify-han-*"
     }
   ]
 }

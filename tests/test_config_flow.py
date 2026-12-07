@@ -16,8 +16,17 @@ from .conftest import HAN_INFO, HOST
 def _zeroconf(host=HOST, name="Cozify-HAN-A01-0000"):
     return ZeroconfServiceInfo(
         ip_address=ip_address(host), ip_addresses=[ip_address(host)], port=80,
-        hostname=f"{name}.local.", type="_http._tcp.local.",
-        name=f"{name}._http._tcp.local.", properties={})
+        hostname=f"{name}.local.", type="_cozify._tcp.local.",
+        name=f"{name}._cozify._tcp.local.", properties={"vendor": "Cozify", "model": "HAN"})
+
+
+def test_mdns_is_matched_by_vendor_and_model_only():
+    """The announcement only says what kind of device answers; who it is comes from its /han."""
+    import json
+    from pathlib import Path
+    manifest = json.loads((Path(__file__).parents[1] / "custom_components/cozify_han/manifest.json").read_text())
+    assert manifest["zeroconf"] == [
+        {"type": "_cozify._tcp.local.", "properties": {"vendor": "cozify*", "model": "han*"}}]
 
 
 async def test_user_step_validates_and_sets_unique_id(hass, mock_han):
