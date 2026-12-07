@@ -2,6 +2,12 @@
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.1.1-rc4 – 2026-12-07
+
+Everything in 1.1.1-rc3, with new brand images: the Cozify power mark with a meter badge, in light and dark versions, and the Cozify logo. They show in **Settings → Devices & services** and in the Marketplace.
+
+**Do I need to do anything?** No.
+
 ## 1.1.1-rc3 – 2026-12-07
 
 Everything in 1.1.1-rc2, plus the Silver level of the Home Assistant integration quality scale: quieter and clearer when the HAN cannot be reached, clear errors from actions, and every setting described in the README.
