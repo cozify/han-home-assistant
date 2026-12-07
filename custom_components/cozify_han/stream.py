@@ -42,24 +42,28 @@ class SseParser:
     def __init__(self) -> None:
         self._event: str | None = None
         self._data: list[str] = []
+        self._skip = False        # an oversized event is dropped up to its terminating blank line
 
     def feed(self, line: str) -> tuple[str, str] | None:
         line = line.rstrip("\r\n")
         if line == "":
+            if self._skip:
+                self._skip = False
+                return None
             if not self._data and self._event is None:
                 return None
             msg = (self._event or "message", "\n".join(self._data))
             self._event, self._data = None, []
             return msg
-        if line.startswith(":"):
-            return None                      # comment / keep-alive
+        if line.startswith(":") or self._skip:
+            return None                      # comment / keep-alive, or the rest of a dropped event
         field, _, value = line.partition(":")
         value = value[1:] if value.startswith(" ") else value
         if field == "event":
             self._event = value
         elif field == "data":
             if len(self._data) >= MAX_EVENT_LINES:
-                self._event, self._data = None, []
+                self._event, self._data, self._skip = None, [], True
                 return None
             self._data.append(value)
         return None
