@@ -68,7 +68,7 @@ If the whole `mailto:` link would be longer than 6000 characters, send fewer eve
 
 ## Never in the block
 
-Serial numbers, MAC and IP addresses, Wi-Fi names, host names, tokens and keys, mail addresses, entity ids, config entry ids, and the names of rooms and of devices that are not the subject of the report. Options that hold such things are reported as "set" or as a count.
+Serial numbers, MAC and IP addresses, Wi-Fi names, host names, tokens and keys, mail addresses, entity ids, config entry ids, and the names of rooms and of devices that are not the subject of the report (a device that only changed at the same time as the consumption is written `device 1`, `device 2`). Options that hold such things are reported as "set" or as a count.
 
 The user's own names for the things the report is about (appliances for HAN) are included by default, because a fault such as "the dishwasher is called a washing machine" cannot be found without them. The switch on the first page replaces them with `appliance 1`, `appliance 2` (use a fitting word per product).
 
@@ -76,7 +76,7 @@ A test must prove it: build a report from a setup with known private values and 
 
 ## One switch
 
-A constant (`PROBLEM_REPORT` in HAN) turns the whole feature off: the menu item, the dashboard button, the view. A build that must not offer the feature sets it to false; the production build of HAN does so until Cozify decides.
+A constant (`PROBLEM_REPORT` in HAN) turns the whole feature off: the menu item, the dashboard button, the view. It is on in every build, the production one too: the report is a support function, not a test function.
 
 ## Texts
 

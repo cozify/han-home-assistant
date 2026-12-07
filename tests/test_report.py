@@ -141,3 +141,21 @@ def test_texts_have_no_apostrophes_and_every_language_has_the_steps():
         assert "report" in steps["init"]["menu_options"]        # the text stays; the menu item follows the switch
         assert set(d["selector"]["report_area"]["options"]) == set(report.AREAS)
         assert set(d["selector"]["report_when"]["options"]) == set(report.WHENS)
+
+
+@on
+async def test_rooms_and_other_devices_are_never_named(hass, mock_han, tmp_path):
+    """1.22.1: a hint is a device in a room ("Kontor, Mikael"); it is not the appliance the report is about."""
+    import time
+    entry, rt = await _learning_home(hass, mock_han, tmp_path)
+    rt._names["sensor.kontoret_inside_temperature"] = "Kontor, Mikael"
+    cyc = Cycle(time.time() - 900, time.time() - 800, [0.0, 2100.0, 0.0], [0.0] * 3, 1.0)
+    rt.store.add_assoc("1:42", {"sensor.kontoret_inside_temperature"})
+    cid = rt.store.add_cycle(cyc)
+    rt.store.set_suggestion(cid, "Kontor, Mikael")
+    made = await report.async_build(hass, entry, "appliances", "day", "x", True)
+    whole = json.dumps(made["report"], ensure_ascii=False)
+    assert "Mikael" not in whole and "Kontor" not in whole
+    learning = made["report"]["data"]["learning"]
+    assert any(h["name"].startswith("device ") for h in learning["hints"])
+    assert "Diskmaskin" in whole                                  # the user's appliances are still named

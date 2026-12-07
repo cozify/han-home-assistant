@@ -10,7 +10,7 @@ Nothing is sent by Home Assistant. Your own mail app sends the mail, and you see
 
 If your mail app does not open, or there is more data than fits in a mail link, download the report file from the same page and attach it to a mail to support@cozify.fi. The download link works for 30 minutes.
 
-The feature can be turned off in a build (the constant `PROBLEM_REPORT` in `report.py`). Where it is off, *Report a problem* is not in the menu.
+The feature is in every build, the production one too. A constant (`PROBLEM_REPORT` in `report.py`) can turn it off; where it is off, *Report a problem* is not in the menu.
 
 ## What the report contains
 

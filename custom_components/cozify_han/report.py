@@ -28,7 +28,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 
 # One switch turns the whole feature off for a build that must not offer it.
-PROBLEM_REPORT = False
+PROBLEM_REPORT = True
 
 SCHEMA = 1
 PRODUCT = "han"
@@ -175,8 +175,18 @@ def _learning(hass: HomeAssistant, entry, since: float, limit: int, alias) -> di
     total, rows = rt.store.export_cycles(since, 0, 100000)
     rows = rows[-limit:] if limit else []
     cols = list(rt.store.EXPORT_COLS)
-    li = cols.index("label")
-    events = [[alias(v) if i == li else v for i, v in enumerate(r)] for r in rows]
+    li, si = cols.index("label"), cols.index("label_src")
+    own = set(rt.appliances())
+    others: dict[str, str] = {}
+
+    def device(name):
+        """A device or room in Home Assistant that is not one of the appliances: never by its name."""
+        if name is None or name in own:
+            return alias(name)
+        return others.setdefault(name, f"device {len(others) + 1}")
+
+    events = [[(device(v) if r[si] == "context" else alias(v)) if i == li else v for i, v in enumerate(r)]
+              for r in rows]
     by = rt.store.counts_by_source()
     today = rt.today()
     house = household.summary(entry.options)
@@ -186,11 +196,11 @@ def _learning(hass: HomeAssistant, entry, since: float, limit: int, alias) -> di
         "today": {k: today.get(k) for k in ("total_kwh", "known_kwh", "base_kwh", "unknown_kwh", "base_w")},
         "cycles_by_source": by,
         "events_since": round(since), "events_total": total, "event_columns": cols, "events": events,
-        "measured": [{"name": alias(m.name), "role": m.role, "watts": round(m.watts), "scale": round(m.scale(), 2),
+        "measured": [{"name": device(m.name), "role": m.role, "watts": round(m.watts), "scale": round(m.scale(), 2),
                       "observations": m.n, "pulsed": m.pulsed, "mirror": m.mirror,
                       "twins": sum(1 for o in rt.meters.meters if o != m.entity_id and rt.meters.is_twin(m.entity_id, o))}
                      for m in rt.meters.meters.values() if m.peak > 0 or m.wh > 0],
-        "hints": [{**{k: v for k, v in h.items() if k != "entity"}, "name": alias(h["name"])} for h in rt.hint_rows()],
+        "hints": [{**{k: v for k, v in h.items() if k != "entity"}, "name": device(h["name"])} for h in rt.hint_rows()],
         "household": {"heating": house.get("heating"), "appliances": house.get("appliances"),
                       "known_models": house.get("known_models")},
         "followed": len(rt._kind), "unreliable": len(rt.engine.unreliable),

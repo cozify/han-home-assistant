@@ -37,6 +37,8 @@ The biggest update since the first release. Readings now arrive as a live stream
 
 **Ready-made dashboard.** A dashboard that finds the meter's entities itself and follows the integration's updates. At the very top, the appliances that are running and a warning if the meter or the live stream stops. The normal layout is for everyday use: power, price, the busiest phase against the main fuse, phase gauges, price and power today, consumption per day and the recognised appliances as compact tiles. Switch on *Advanced* for the Technology and Diagnostics tabs: glass panels with status dots, and a *Needs attention* panel that glows red or green. In English, Finnish and Swedish, with glowing cards when `button-card` is installed; built-in cards otherwise.
 
+**Report a problem.** *Configure → Report a problem* prepares a finished mail to support@cozify.fi: you choose what it is about and write what happened, and the data needed to find the fault is already in the mail. Home Assistant sends nothing. Your own mail app sends it, and you see everything in it first. Serial number, network addresses, Wi-Fi name, keys and the names of rooms are never included.
+
 **In your language.** Setup and options in English, Finnish and Swedish.
 
 ### Upgrading from 1.0.14
@@ -48,7 +50,7 @@ The biggest update since the first release. Readings now arrive as a live stream
 
 ### Quality
 
-- 167 automated tests (pytest-homeassistant-custom-component) run on every change on GitHub, together with hassfest and the HACS validation, including a check that every entity from 1.0.14 keeps its unique id, entity id and name.
+- 168 automated tests (pytest-homeassistant-custom-component) run on every change on GitHub, together with hassfest and the HACS validation, including a check that every entity from 1.0.14 keeps its unique id, entity id and name.
 - In daily use on a real installation (firmware 1.0.1.17) since November 2026.
 
 <details>
