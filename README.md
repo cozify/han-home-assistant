@@ -251,10 +251,10 @@ release is made from.
 **Versions** follow semantic versioning: `X.Y.Z`, where Z is a fix, Y adds features, and X means users
 must do something when they update. Release candidates are `X.Y.Z-rcN`. Tags have no `v` prefix.
 
-**Releases.** For a release, a `release/X.Y.Z` branch is made from `main` and a release candidate is
-published from it as a GitHub pre-release; only users who turn on the Pre-release switch in the
-Marketplace are offered it. Fixes found in testing go into that branch. When the candidate has been
-tested on a real Cozify HAN and a maintainer has approved the release, the branch is merged into `main` and `X.Y.Z` is published as a regular
+**Releases** are made from `main`, release candidates included. A release candidate is published as a
+GitHub pre-release; only users who turn on the Pre-release switch in the Marketplace are offered it.
+Fixes found in testing go to `main` and into the next candidate. When a candidate has been tested on a
+real Cozify HAN and a maintainer has approved the release, `X.Y.Z` is published from `main` as a regular
 GitHub release. The Marketplace offers it to everyone within about 10 hours.
 
 **Supported Home Assistant versions:** the two latest releases are supported, and the integration

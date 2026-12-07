@@ -15,16 +15,17 @@ Contributors' guidelines are in `.github/CONTRIBUTING.md`.
 - **Commits, pull requests and release notes** describe the change. They do not name tools or
   assistants used to write it.
 - Every change comes through a pull request to `main` (squash merge, one approval, checks green).
-  Branches: `feature/*`, `release/*`, `hotfix/**`. Feature branches cannot be force-pushed.
+  Maintainers' branches are `feature/*`; they cannot be force-pushed.
 
 ## Development flow
 
 - **This repository is the source.** Contributors fork it, work on a branch of their fork and open a
   pull request against `main`. A copy developed elsewhere is never exported over this repository:
   that would overwrite fixes made here.
-- **`main` is where development happens** and what releases are made from. Maintainers' own branches
-  in this repository are `feature/*` (a change), `release/X.Y.Z` (a release), `hotfix/**` (a fix to
-  a released version).
+- **`main` is where development happens, and every release is made from it**, release candidates
+  included, whenever the maintainers decide. There are no release or hotfix branches: a fix, also one
+  to a released version, goes to `main` through a pull request and the next release carries it.
+  Maintainers' own branches in this repository are `feature/*`.
 - **Contributors do not change the version** in `manifest.json`; the release sets it. A development copy must never carry a version above the next release (a fork
   that reported 1.23.x outranked 1.1.0, and the Marketplace did not offer the update).
 - **Versions:** semantic versioning, `X.Y.Z` (Z fixes, Y features, X needs action from users),
@@ -123,22 +124,21 @@ before merging it: the pull request no longer runs the old check, so it would wa
 
 ## Making a release
 
-1. Make `release/X.Y.Z` from `main` and open a pull request from it to `main`. Fixes found while
-   testing the release candidate go into this branch.
-2. Set the version in `manifest.json`.
-3. **Release candidate:** version `X.Y.Z-rcN`. Publish a GitHub **pre-release** with tag `X.Y.Z-rcN`
-   from the release branch: create it as a **draft** (pre-release) with the release notes as its body (below), then
-   push the tag `X.Y.Z-rcN` to the release commit. The "Release" workflow runs on the tag, attaches the
+1. **Releases are made from `main` only.** Set the version in `manifest.json` through a pull request
+   to `main` (with the change that needs it, or on its own) and merge it.
+2. **Release candidate:** version `X.Y.Z-rcN`. Publish a GitHub **pre-release** with tag `X.Y.Z-rcN`
+   on that `main` commit: create it as a **draft** (pre-release) with the release notes as its body (below), then
+   push the tag `X.Y.Z-rcN` to that commit. The "Release" workflow runs on the tag, attaches the
    ZIP and publishes the draft. Never publish a release by hand: published releases are
    immutable, and one without the ZIP cannot be installed. Testers turn
    on the repository's Pre-release switch in the Marketplace; nobody else is offered it. Test on a
    real Cozify HAN, upgrading from the previous release: entities, history, the Energy dashboard,
    the live stream.
-4. **Final, only after the release candidate has been tested on a real Cozify HAN and a maintainer
-   has said to release:** version `X.Y.Z` in `manifest.json`, squash-merge the pull request, then
-   create a regular GitHub release with tag `X.Y.Z` on `main` as a draft with the release notes, and
-   push the tag; the "Release" workflow publishes it as above. Tags have no `v` prefix.
-5. Version tags cannot be changed or deleted except by organisation admins. Do not reuse a version.
+3. **Final, only after the release candidate has been tested on a real Cozify HAN and a maintainer
+   has said to release:** version `X.Y.Z` in `manifest.json` merged to `main`, then a regular GitHub
+   release with tag `X.Y.Z` on that commit, as a draft with the release notes, and the tag pushed; the
+   "Release" workflow publishes it as above. Tags have no `v` prefix.
+4. Version tags cannot be changed or deleted except by organisation admins. Do not reuse a version.
 
 Before tagging, check the diff for private details and non-English code (see Rules).
 
