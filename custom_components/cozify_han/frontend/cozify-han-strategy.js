@@ -74,7 +74,7 @@ const STR = {
     cost_tab: "Cost", cost_total: "TOTAL COST", cost_period: "Period", cost_charts: "Consumption and price", cost_history: "History", cost_collecting: "collecting history", cost_per_day: "Cost per day", cost_per_week: "Cost per week", cost_per_month: "Cost per month", price_power_t: "Power and price", power_per_phase: "Power per phase", cp_today: "Today", cp_24h: "24 h", cp_7d: "7 d", cp_month: "Month", cp_year: "Year", cpt_today: "TODAY", cpt_24h: "LAST 24 H", cpt_7d: "LAST 7 DAYS", cpt_month: "THIS MONTH", cpt_year: "THIS YEAR", disclaimer: "This integration is not covered by the professional support of Cozify. It is a contribution to the ecosystem by Cozify, supported on a best-effort basis and open to the community for further development.", today_flow: "Where the electricity went today", flow_title: "Where it went", flow_week: "7 days", flow_month: "Month", flow_unknown: "Not identified", flow_known: "identified", flow_none: "No consumption measured yet today", flow_total: "Today",
     q_noclue: "No clue from your devices. What do you think it was?", q_none: "Nothing to ask about right now",
     q_waiting: "{0} more waiting", q_skip: "Not now", q_today: "Today", q_yesterday: "Yesterday", q_ran: "ran for", q_min: "min", q_name: "What was it called?",
-    running_w: "Running", off_w: "Off", today_w: "today", report_btn: "Report a problem: Configure → Report a problem", needs_attention: "Needs attention", all_ok: "Everything works",
+    settings: "Settings", set_on: "On", set_off: "Off", set_learning: "Appliance learning (experimental)", set_advanced: "Advanced: Technology and Diagnostics tabs", set_configure: "All settings: Configure", set_repairs: "Notices and repairs", set_note: "Switching appliance learning on or off restarts the integration for a moment. Refresh the page after changing Advanced.", running_w: "Running", off_w: "Off", today_w: "today", report_btn: "Report a problem: Configure → Report a problem", needs_attention: "Needs attention", all_ok: "Everything works",
     cloud_offline: "Not connected to the Cozify cloud", voltage_out: "{0}: voltage {1} V", near_fuse: "{0}: {1} A of the {2} A fuse",
     stream_err: "Live stream: {0}", meter_err: "The meter does not answer", followed_more: "{0} more devices followed, not yet used",
     hint_auto: "names automatically", phases_w: "Phases", fuse_w: "fuse", kw_axis: "kW", price_axis: "c/kWh",
@@ -138,7 +138,7 @@ const STR = {
     cost_tab: "Kostnad", cost_total: "TOTAL KOSTNAD", cost_period: "Period", cost_charts: "Förbrukning och pris", cost_history: "Historik", cost_collecting: "samlar historik", cost_per_day: "Kostnad per dygn", cost_per_week: "Kostnad per vecka", cost_per_month: "Kostnad per månad", price_power_t: "Effekt och elpris", power_per_phase: "Effekt per fas", cp_today: "Idag", cp_24h: "24 h", cp_7d: "7 d", cp_month: "Månad", cp_year: "År", cpt_today: "IDAG", cpt_24h: "SENASTE 24 H", cpt_7d: "SENASTE 7 DYGN", cpt_month: "DENNA MÅNAD", cpt_year: "DETTA ÅR", disclaimer: "Den här integrationen omfattas inte av Cozifys professionella support. Den är ett bidrag till ekosystemet från Cozify, stöds i mån av möjlighet och är öppen för gemenskapen att utveckla vidare.", today_flow: "Vart elen gick i dag", flow_title: "Vart elen gick", flow_week: "7 dagar", flow_month: "Månad", flow_unknown: "Inte identifierat", flow_known: "identifierat", flow_none: "Ingen förbrukning uppmätt ännu i dag", flow_total: "I dag",
     q_noclue: "Inga ledtrådar från dina enheter. Vad tror du det var?", q_none: "Inget att fråga om just nu",
     q_waiting: "{0} till väntar", q_skip: "Inte nu", q_today: "Idag", q_yesterday: "Igår", q_ran: "pågick i", q_min: "min", q_name: "Vad heter den?",
-    running_w: "Igång", off_w: "Av", today_w: "i dag", report_btn: "Rapportera ett fel: Konfigurera → Rapportera ett fel", needs_attention: "Behöver åtgärd", all_ok: "Allt fungerar",
+    settings: "Inställningar", set_on: "På", set_off: "Av", set_learning: "Apparatinlärning (experimentell)", set_advanced: "Avancerat: flikarna Teknik och Diagnostik", set_configure: "Alla inställningar: Konfigurera", set_repairs: "Meddelanden och reparationer", set_note: "När du slår på eller av apparatinlärning startar integrationen om en kort stund. Uppdatera sidan efter att du ändrat Avancerat.", running_w: "Igång", off_w: "Av", today_w: "i dag", report_btn: "Rapportera ett fel: Konfigurera → Rapportera ett fel", needs_attention: "Behöver åtgärd", all_ok: "Allt fungerar",
     cloud_offline: "Inte ansluten till Cozifys moln", voltage_out: "{0}: spänning {1} V", near_fuse: "{0}: {1} A av säkringens {2} A",
     stream_err: "Liveström: {0}", meter_err: "Mätaren svarar inte", followed_more: "{0} enheter till följs, används inte än",
     hint_auto: "döper automatiskt", phases_w: "Faser", fuse_w: "säkring", kw_axis: "kW", price_axis: "c/kWh",
@@ -202,7 +202,7 @@ const STR = {
     cost_tab: "Kustannus", cost_total: "KOKONAISKUSTANNUS", cost_period: "Jakso", cost_charts: "Kulutus ja hinta", cost_history: "Historia", cost_collecting: "kerätään historiaa", cost_per_day: "Kustannus päivässä", cost_per_week: "Kustannus viikossa", cost_per_month: "Kustannus kuukaudessa", price_power_t: "Teho ja sähkön hinta", power_per_phase: "Teho vaiheittain", cp_today: "Tänään", cp_24h: "24 h", cp_7d: "7 pv", cp_month: "Kuukausi", cp_year: "Vuosi", cpt_today: "TÄNÄÄN", cpt_24h: "VIIMEISET 24 H", cpt_7d: "VIIMEISET 7 PÄIVÄÄ", cpt_month: "TÄMÄ KUUKAUSI", cpt_year: "TÄMÄ VUOSI", disclaimer: "Tämä integraatio ei kuulu Cozifyn ammattimaisen tuen piiriin. Se on Cozifyn panos ekosysteemiin, sitä tuetaan mahdollisuuksien mukaan, ja se on avoin yhteisön jatkokehitykselle.", today_flow: "Mihin sähkö meni tänään", flow_title: "Mihin sähkö meni", flow_week: "7 päivää", flow_month: "Kuukausi", flow_unknown: "Tunnistamaton", flow_known: "tunnistettu", flow_none: "Kulutusta ei ole vielä mitattu tänään", flow_total: "Tänään",
     q_noclue: "Laitteistasi ei löytynyt vihjettä. Mikä se mielestäsi oli?", q_none: "Ei kysyttävää juuri nyt",
     q_waiting: "{0} odottaa vielä", q_skip: "Ei nyt", q_today: "Tänään", q_yesterday: "Eilen", q_ran: "kesti", q_min: "min", q_name: "Mikä sen nimi on?",
-    running_w: "Päällä", off_w: "Pois", today_w: "tänään", report_btn: "Ilmoita viasta: Määritä → Ilmoita viasta", needs_attention: "Vaatii huomiota", all_ok: "Kaikki toimii",
+    settings: "Asetukset", set_on: "Päällä", set_off: "Pois", set_learning: "Laitteiden oppiminen (kokeellinen)", set_advanced: "Edistynyt: Tekniikka- ja Diagnostiikka-välilehdet", set_configure: "Kaikki asetukset: Määritä", set_repairs: "Ilmoitukset ja korjaukset", set_note: "Kun kytket laitteiden oppimisen päälle tai pois, integraatio käynnistyy hetkeksi uudelleen. Päivitä sivu, kun olet muuttanut Edistynyt-asetusta.", running_w: "Päällä", off_w: "Pois", today_w: "tänään", report_btn: "Ilmoita viasta: Määritä → Ilmoita viasta", needs_attention: "Vaatii huomiota", all_ok: "Kaikki toimii",
     cloud_offline: "Ei yhteyttä Cozifyn pilveen", voltage_out: "{0}: jännite {1} V", near_fuse: "{0}: {1} A / sulake {2} A",
     stream_err: "Livevirta: {0}", meter_err: "Mittari ei vastaa", followed_more: "{0} muuta laitetta seurataan, ei vielä käytössä",
     hint_auto: "nimeää automaattisesti", phases_w: "Vaiheet", fuse_w: "sulake", kw_axis: "kW", price_axis: "c/kWh",
@@ -1115,6 +1115,24 @@ function luxDiagnosticsView(m, e, l, fuse) {
     sections: [{ type: "grid", cards: left }, { type: "grid", cards: right }] };
 }
 
+function settingsView(m, e, l, lux) {
+  const open = (path) => ({ action: "navigate", navigation_path: path });
+  const switches = [["setting_appliance_learning", "set_learning", "mdi:brain", "186,104,200"],
+    ["setting_dashboard_advanced", "set_advanced", "mdi:tune-variant", "100,181,246"]].filter(([k]) => e[k]).map(([k, label, icon, rgb]) => {
+    const on = T(l, "set_on"), off = T(l, "set_off"), name = T(l, label);
+    return lux ? luxButton({ entity: e[k], icon, rgb, nameJs: `${JSON.stringify(name + ": ")} + (entity.state === 'on' ? '${on}' : '${off}')`, tap_action: { action: "toggle" } })
+      : { type: "button", entity: e[k], name, icon, show_state: true, tap_action: { action: "toggle" } };
+  });
+  const link = (name, icon, rgb, path) => (lux ? luxButton({ name, icon, rgb, tap_action: open(path) })
+    : { type: "button", name, icon, tap_action: open(path) });
+  const cards = [heading(T(l, "settings"), "mdi:cog-outline"), ...switches,
+    link(T(l, "set_configure"), "mdi:cog", "255,202,40", `/config/integrations/integration/${DOMAIN}`),
+    link(T(l, "set_repairs"), "mdi:wrench-outline", "239,154,154", "/config/repairs"),
+    full({ type: "markdown", text_only: true, content: `<font color="gray">${T(l, "set_note")}</font>` })];
+  return { title: T(l, "settings"), path: "installningar", type: "sections", max_columns: 2,
+    sections: [{ type: "grid", cards }] };
+}
+
 function techView(m, e, l, lux) {
   if (lux) return luxTechView(m, e, l);
   const left = [heading(T(l, "integration"), "mdi:puzzle")];
@@ -1231,9 +1249,10 @@ class CozifyHanDashboardStrategy extends HTMLElement {
       const e = m.entities || {};
       const fuse = parseFloat((hass.states[e.conf_fuse] || {}).state) || 25;
       const cost = costTab(m, e, l, lux, apex, hass);
-      const views = [overview(m, e, l, lux, apex, fuse, hass, !!config.advanced), ...(cost ? [cost] : []),
-        appliancesView(m, e, l, lux, hass, lux && hasSankey)];
-      if (config.advanced) views.push(techView(m, e, l, lux), diagnosticsView(m, e, l, hass, lux, fuse));
+      const advanced = !!config.advanced || !!m.advanced;     // the dashboard setting or the switch on the Settings tab
+      const views = [overview(m, e, l, lux, apex, fuse, hass, advanced), ...(cost ? [cost] : []),
+        appliancesView(m, e, l, lux, hass, lux && hasSankey), settingsView(m, e, l, lux)];
+      if (advanced) views.push(techView(m, e, l, lux), diagnosticsView(m, e, l, hass, lux, fuse));
       if (!m.setup && views[0].sections) {
         // The setup guide has not been run: one button at the very top, gone once it has.
         const open = { action: "navigate", navigation_path: `/config/integrations/integration/${DOMAIN}` };
@@ -1258,7 +1277,7 @@ class CozifyHanDashboardStrategy extends HTMLElement {
     const views = [];
     meters.forEach((m, i) => {
       const own = build(m), prefix = slug(m.title, i);
-      const links = own.slice(1).map((v) => ({ title: v.title, path: `${prefix}-${v.path}`, icon: v.path === "apparater" ? "mdi:home-lightning-bolt" : v.path === "teknik" ? "mdi:chip" : "mdi:stethoscope" }));
+      const links = own.slice(1).map((v) => ({ title: v.title, path: `${prefix}-${v.path}`, icon: v.path === "apparater" ? "mdi:home-lightning-bolt" : v.path === "installningar" ? "mdi:cog-outline" : v.path === "teknik" ? "mdi:chip" : "mdi:stethoscope" }));
       own.forEach((v, k) => {
         v.path = k === 0 ? prefix : `${prefix}-${v.path}`;
         if (k === 0) { v.title = m.title; v.icon = undefined; } else { v.subview = true; v.title = `${m.title}: ${v.title}`; v.back_path = `/${window.location.pathname.split("/")[1]}/${prefix}`; }

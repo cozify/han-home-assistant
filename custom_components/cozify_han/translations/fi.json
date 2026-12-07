@@ -204,7 +204,7 @@
       },
       "report": {
         "title": "Ilmoita viasta",
-        "description": "Kerro omin sanoin, mikä on vialla. Seuraava sivu antaa valmiin sähköpostin osoitteeseen {address} ja mukana ovat tiedot, joita vian löytämiseen tarvitaan. Täältä ei lähetetä mitään: oma sähköpostisovelluksesi lähettää viestin, ja näet kaiken ensin.\n\nMukaan ei koskaan tule: sarjanumero, verkko-osoitteet, Wi-Fi-verkon nimi, salasanat tai avaimet, sähköpostiosoitteet eikä huoneiden ja muiden laitteiden nimiä.\n\nTämä integraatio ei kuulu Cozifyn ammattimaisen tuen piiriin. Se on Cozifyn panos ekosysteemiin, sitä tuetaan mahdollisuuksien mukaan, ja se on avoin yhteisön jatkokehitykselle.",
+        "description": "Kerro omin sanoin, mikä on vialla. Seuraava sivu antaa valmiin sähköpostin osoitteeseen {address} ja mukana ovat tiedot, joita vian löytämiseen tarvitaan. Täältä ei lähetetä mitään: oma sähköpostisovelluksesi lähettää viestin, ja näet kaiken ensin.\n\nMukana, jotta tuki löytää laitteesi: mittarin sarjanumero.\n\nMukaan ei koskaan tule: verkko-osoitteet, Wi-Fi-verkon nimi, salasanat tai avaimet, sähköpostiosoitteet eikä huoneiden ja muiden laitteiden nimiä.\n\nTämä integraatio ei kuulu Cozifyn ammattimaisen tuen piiriin. Se on Cozifyn panos ekosysteemiin, sitä tuetaan mahdollisuuksien mukaan, ja se on avoin yhteisön jatkokehitykselle.",
         "data": {
           "report_area": "Mitä asia koskee?",
           "report_when": "Milloin se tapahtui?",

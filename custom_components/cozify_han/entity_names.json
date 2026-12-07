@@ -2,8 +2,10 @@
  "_comment": "Entity names in Swedish and Finnish. English is the name in the code and the default. Entity ids are made from the English name in every language.",
  "sv": {
   "Active Appliances": "Aktiva apparater",
+  "Advanced Dashboard": "Avancerad dashboard",
   "Always On Power": "Alltid på-effekt",
   "Appliance Category": "Apparatkategori",
+  "Appliance Learning": "Apparatinlärning",
   "Appliance Learning Status": "Apparatinlärningens status",
   "Appliance Name": "Apparatens namn",
   "Appliance To Change": "Apparat att ändra",
@@ -92,8 +94,10 @@
  },
  "fi": {
   "Active Appliances": "Käynnissä olevat laitteet",
+  "Advanced Dashboard": "Edistynyt dashboard",
   "Always On Power": "Pohjakulutuksen teho",
   "Appliance Category": "Laiteluokka",
+  "Appliance Learning": "Laitteiden oppiminen",
   "Appliance Learning Status": "Laitteiden oppimisen tila",
   "Appliance Name": "Laitteen nimi",
   "Appliance To Change": "Muutettava laite",

@@ -26,7 +26,7 @@ def _private():
     found = {HOST, "nilm_entry"}
     for src in (HAN_INFO, CONFIG):
         for key, value in src.items():
-            if any(w in key.lower() for w in ("mac", "serial", "ssid", "host")) and isinstance(value, str) and len(value) > 3:
+            if any(w in key.lower() for w in ("mac", "ssid", "host")) and isinstance(value, str) and len(value) > 3:
                 found.add(value)
     return found
 
@@ -177,7 +177,7 @@ async def test_no_address_of_any_spelling_among_the_meter_values(hass, mock_han,
     entry, rt = await _learning_home(hass, mock_han, tmp_path)
     made = await report.async_build(hass, entry, "connection", "day", "x", True)
     keys = [k.lower() for k in made["report"]["data"]["meter"]]
-    assert keys and not [k for k in keys if k.endswith("ip") or "mac" in k or "ssid" in k or "serial" in k]
+    assert keys and not [k for k in keys if k.endswith("ip") or "mac" in k or "ssid" in k]
 
 
 @on
@@ -197,3 +197,13 @@ async def test_the_mail_is_plain_text_from_top_to_bottom(hass, mock_han, tmp_pat
     file_text = hass.data[DOMAIN]["reports"][list(hass.data[DOMAIN]["reports"])[-1]][1]
     assert "as JSON for the developer" in file_text and '"schema": 1' in file_text
     assert report.decode(file_text)["product"] == "han"          # the tool finds the JSON in the file
+
+
+@on
+async def test_the_serial_number_is_sent_on_purpose(hass, mock_han, tmp_path):
+    """Support needs the serial number to find the device; it is the one identifier that is included."""
+    entry, rt = await _learning_home(hass, mock_han, tmp_path)
+    made = await report.async_build(hass, entry, "connection", "day", "x", True)
+    assert made["report"]["data"]["meter"]["serial"] == HAN_INFO["serial"]
+    assert f"serial {HAN_INFO['serial']}" in made["body"]
+    assert HAN_INFO["mac"] not in made["body"] and HAN_INFO["mac"] not in json.dumps(made["report"])

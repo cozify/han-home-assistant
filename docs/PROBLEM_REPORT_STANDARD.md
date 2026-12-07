@@ -79,9 +79,13 @@ The labels are in English whatever the user's language, so support reads every r
 - `data` is the product's own. Keep it flat and named by what things are, never by entity id.
 - `data.log`: the integration's own warnings and errors since start (at most 40 lines), and `data.issues`: the kinds of open repair issues. Both products have these.
 
+## The device identifier
+
+The product's own device serial number is included (HAN: the meter's serial number), in the summary line of the mail and in the file, so that support can find the device. It is the one identifier that is sent on purpose; the scrubbing patterns must not remove it, and it is added after scrubbing.
+
 ## Never in the report
 
-Serial numbers, MAC and IP addresses (check keys case-insensitively: HAN's own key for its wired address is `conf_ethIp`), Wi-Fi names, host names, tokens and keys, mail addresses, entity ids, config entry ids, and the names of rooms and of devices that are not the subject of the report (a device that only changed at the same time as the consumption is written `device 1`, `device 2`). Options that hold such things are reported as "set" or as a count.
+MAC and IP addresses (check keys case-insensitively: HAN's own key for its wired address is `conf_ethIp`), Wi-Fi names, host names, tokens and keys, mail addresses, entity ids, config entry ids, and the names of rooms and of devices that are not the subject of the report (a device that only changed at the same time as the consumption is written `device 1`, `device 2`). Options that hold such things are reported as "set" or as a count.
 
 The user's own names for the things the report is about (appliances for HAN) are included by default, because a fault such as "the dishwasher is called a washing machine" cannot be found without them. The switch on the first page replaces them with `appliance 1`, `appliance 2` (use a fitting word per product).
 

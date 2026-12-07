@@ -150,6 +150,13 @@ def _sensors(hass: HomeAssistant, entry) -> dict:
     return out
 
 
+def _serial(hass: HomeAssistant, entry) -> str | None:
+    """The meter's serial number, which support needs to find the device (the one identifier sent on purpose)."""
+    entity_id = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_serial_number")
+    state = hass.states.get(entity_id) if entity_id else None
+    return state.state[:40] if state is not None and state.state not in ("unknown", "unavailable", "") else None
+
+
 def _options(options) -> dict:
     out: dict = {}
     for key, value in dict(options).items():
@@ -247,10 +254,15 @@ async def async_build(hass: HomeAssistant, entry, area: str, when: str, text: st
     common = {"meter": _sensors(hass, entry), "options": _options(entry.options), "issues": issues, "log": log,
               "meters_configured": len(hass.config_entries.async_entries(DOMAIN))}
 
+    serial = _serial(hass, entry)
+
     async def data(limit: int) -> dict:
         learning = await hass.async_add_executor_job(_learning, hass, entry, since, limit, alias)
-        return json.loads(scrub(json.dumps({**base, "data": {**common, "learning": learning}}, ensure_ascii=False,
+        made = json.loads(scrub(json.dumps({**base, "data": {**common, "learning": learning}}, ensure_ascii=False,
                                            default=str)))
+        if serial:                      # sent on purpose, so added after the scrubbing that would hide it
+            made["data"]["meter"]["serial"] = serial
+        return made
 
     area_en = AREA_EN.get(area, area)
     subject = f"{PRODUCT_NAME} {SUBJECT_WORD}: {area_en} ({version})"
@@ -294,7 +306,7 @@ def summary(report: dict) -> str:
         if got:
             lines.append(f"{label}: {', '.join(got)}")
 
-    add("Meter", meter.get("conf_v") and f"firmware {meter['conf_v']}", meter.get("conf_channel"),
+    add("Meter", meter.get("serial") and f"serial {meter['serial']}", meter.get("conf_v") and f"firmware {meter['conf_v']}", meter.get("conf_channel"),
         meter.get("conf_fuse") and f"fuse {meter['conf_fuse']}", meter.get("conf_online") and f"cloud {meter['conf_online']}")
     add("Readings", meter.get("data_source"), stream.get("stream_status"),
         stream.get("reconnects") is not None and f"{stream.get('reconnects')} reconnects",

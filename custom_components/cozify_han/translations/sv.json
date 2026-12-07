@@ -204,7 +204,7 @@
       },
       "report": {
         "title": "Rapportera ett fel",
-        "description": "Berätta med egna ord vad som är fel. Nästa sida ger dig ett färdigt mejl till {address} med de data som behövs för att hitta felet. Inget skickas härifrån: din egen mejlapp skickar det, och du ser allt först.\n\nTas aldrig med: serienummer, nätverksadresser, Wi-Fi-namn, lösenord eller nycklar, e-postadresser samt namn på rum och andra enheter.\n\nDen här integrationen omfattas inte av Cozifys professionella support. Den är ett bidrag till ekosystemet från Cozify, stöds i mån av möjlighet och är öppen för gemenskapen att utveckla vidare.",
+        "description": "Berätta med egna ord vad som är fel. Nästa sida ger dig ett färdigt mejl till {address} med de data som behövs för att hitta felet. Inget skickas härifrån: din egen mejlapp skickar det, och du ser allt först.\n\nMed, så att supporten kan hitta din enhet: mätarens serienummer.\n\nTas aldrig med: nätverksadresser, Wi-Fi-namn, lösenord eller nycklar, e-postadresser samt namn på rum och andra enheter.\n\nDen här integrationen omfattas inte av Cozifys professionella support. Den är ett bidrag till ekosystemet från Cozify, stöds i mån av möjlighet och är öppen för gemenskapen att utveckla vidare.",
         "data": {
           "report_area": "Vad gäller det?",
           "report_when": "När hände det?",

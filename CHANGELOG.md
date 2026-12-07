@@ -43,20 +43,22 @@ The biggest update since the first release. Readings now arrive as a live stream
 
 **A Cost tab on the dashboard.** One row of buttons picks the period (today, the last 24 hours, the last 7 days, this month, this year); the total cost, the electricity used and the charts follow it. New sensors give cost and electricity used for those periods.
 
-**Report a problem.** *Configure → Report a problem* prepares a finished mail to support@cozify.fi: you choose what it is about and write what happened, and the data needed to find the fault is already in the mail. Home Assistant sends nothing. Your own mail app sends it, and you see everything in it first. Serial number, network addresses, Wi-Fi name, keys and the names of rooms are never included.
+**A Settings tab on the dashboard.** One tap opens the integration's settings or the notices and repairs, and two switches turn appliance learning and the advanced tabs (Technology and Diagnostics) on or off. Both start off. Switching appliance learning restarts the integration for a moment; refresh the page after changing the Advanced switch.
+
+**Report a problem.** *Configure → Report a problem* prepares a finished mail to support@cozify.fi: you choose what it is about and write what happened, and the data needed to find the fault is already in the mail. Home Assistant sends nothing. Your own mail app sends it, and you see everything in it first. The meter's serial number is included so that support can find the device. Network addresses, Wi-Fi name, keys and the names of rooms are never included.
 
 **In your language.** Setup and options in English, Finnish and Swedish.
 
 ### Upgrading from 1.0.14
 
 - Same integration domain (`cozify_han`), device, entity unique ids and names: nothing is renamed and no history is lost. The deprecated power sensors announced in 1.0.14 are still there.
-- New entities for everyone: *Current Electricity Price*, *Data Source* (diagnostic) and the price and cost sensors (*Total Electricity Price*, *Total Electricity Price Per kWh*, *Electricity Cost Today*, *Electricity Cost This Month*, *Cheapest Period Start*, *Cheap Electricity Now*, and *Current Tariff* for day/night and seasonal tariffs). The appliance entities only appear when appliance learning is switched on.
+- New entities for everyone: *Current Electricity Price*, *Data Source* (diagnostic), the switches *Appliance Learning* and *Advanced Dashboard* (both off) and the price and cost sensors (*Total Electricity Price*, *Total Electricity Price Per kWh*, *Electricity Cost Today*, *Electricity Cost This Month*, *Cheapest Period Start*, *Cheap Electricity Now*, and *Current Tariff* for day/night and seasonal tariffs). The appliance entities only appear when appliance learning is switched on.
 - Firmware without `/sse` keeps being polled as before; the integration checks for the stream again every 15 minutes.
 - Existing entries get the HAN's serial number as their unique id at the first start, so discovery recognises them and does not offer them again.
 
 ### Quality
 
-- 186 automated tests (pytest-homeassistant-custom-component) run on every change on GitHub, together with hassfest and the HACS validation, including a check that every entity from 1.0.14 keeps its unique id, entity id and name.
+- 189 automated tests (pytest-homeassistant-custom-component) run on every change on GitHub, together with hassfest and the HACS validation, including a check that every entity from 1.0.14 keeps its unique id, entity id and name.
 - In daily use on a real installation (firmware 1.0.1.17) since November 2026.
 
 <details>

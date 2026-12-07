@@ -204,7 +204,7 @@
       },
       "report": {
         "title": "Report a problem",
-        "description": "Tell what is wrong in your own words. The next page gives you a finished mail to {address} with the data needed to find the fault. Nothing is sent from here: your own mail app sends it, and you see everything first.\n\nNever included: serial number, network addresses, Wi-Fi name, passwords or keys, mail addresses, and the names of rooms and other devices.\n\nThis integration is not covered by the professional support of Cozify. It is a contribution to the ecosystem by Cozify, supported on a best-effort basis and open to the community for further development.",
+        "description": "Tell what is wrong in your own words. The next page gives you a finished mail to {address} with the data needed to find the fault. Nothing is sent from here: your own mail app sends it, and you see everything first.\n\nIncluded so that support can find your device: the serial number of the meter.\n\nNever included: network addresses, Wi-Fi name, passwords or keys, mail addresses, and the names of rooms and other devices.\n\nThis integration is not covered by the professional support of Cozify. It is a contribution to the ecosystem by Cozify, supported on a best-effort basis and open to the community for further development.",
         "data": {
           "report_area": "What is it about?",
           "report_when": "When did it happen?",

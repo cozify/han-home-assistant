@@ -33,6 +33,7 @@ Custom integration for Home Assistant to fetch real-time energy data from the Co
 - **Automatic discovery:** Home Assistant finds the Cozify HAN on your network and follows it if its IP address changes.
 - **Electricity Price:** The price currently in use by the HAN (the spot price when spot pricing is enabled on the device), including the known price slots.
 - **Price and cost:** The price you really pay (spot margin, transfer tariff, tax, monthly fees), the cost of today and this month, and a *Cheap Electricity Now* sensor. Set up under **Configure → Price and tariffs**.
+- **Settings tab:** Settings and notices one tap away, and switches for appliance learning and the advanced tabs.
 - **Ready-made dashboard:** Power, price, phases, consumption and recognised appliances in a few clicks.
 - **Appliance learning (experimental):** Recognises appliances such as the sauna, washing machine or EV charging from the meter readings, locally. Off by default.
 
