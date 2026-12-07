@@ -217,11 +217,11 @@
       },
       "report_fits": {
         "title": "Send the report",
-        "description": "**1.** [Open the mail to {address}]({mailto})\n\nIt is filled in. Read it, add anything you like above the data block, and send it.\n\n**2.** Mail app did not open? [Download the report file]({file}) and attach it to a mail to **{address}** with the subject **{subject}**. The download link works for 30 minutes.\n\nPress Submit when you are done."
+        "description": "**1.** [Open the mail to {address}]({mailto})\n\nIt is filled in. Read it, add anything you like above the data block, and send it.\n\n**2.** Mail app did not open? [Download the report file]({file}) and attach it to a mail to **{address}** with the subject **{subject}**. The download link works for 30 minutes.\n\nThe mail has a summary you can read, and last a block with the same data, complete and packed. The file shows everything in readable form.\n\nPress Submit when you are done."
       },
       "report_file": {
         "title": "Send the report",
-        "description": "There is more data than fits in a mail link, so it goes as a file.\n\n**1.** [Download the report file]({file}) (the link works for 30 minutes)\n\n**2.** [Open the mail to {address}]({mailto}) and attach the file before you send it.\n\nMail app did not open? Write to **{address}** with the subject **{subject}** and attach the file.\n\nPress Submit when you are done."
+        "description": "There is more data than fits in a mail link, so it goes as a file.\n\n**1.** [Download the report file]({file}) (the link works for 30 minutes)\n\n**2.** [Open the mail to {address}]({mailto}) and attach the file before you send it.\n\nMail app did not open? Write to **{address}** with the subject **{subject}** and attach the file.\n\nThe mail has a summary you can read, and last a block with the same data, complete and packed. The file shows everything in readable form.\n\nPress Submit when you are done."
       }
     },
     "error": {
