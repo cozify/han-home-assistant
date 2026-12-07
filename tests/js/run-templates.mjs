@@ -35,11 +35,15 @@ function walk(value, where) {
 
 for (const language of ["en", "fi", "sv"]) {
   for (const on of [true, false]) {
-    const meter = { entry_id: "e1", title: "Koti", entities, learning: on, report: on, setup: on, appliances: on ? ["sensor.han_fridge"] : [],
-      houses: [], price: on, spot: on };
+    // the shape of dashboard.meters()
+    const meter = { entry_id: "e1", title: "Koti", host: "10.0.0.2", loaded: true, learning: on, test: false, report: on,
+      setup: on, sse: on, pricing: { configured: on, tariffs: on, low: 10, high: 20, cheap_hours: 3 },
+      entities, appliances: on ? ["sensor.han_fridge"] : [], seed_names: on ? [{ sv: "Kylskåp", fi: "Jääkaappi", en: "Fridge" }] : [] };
     const hass = { language, locale: { language }, states, user: { is_admin: true },
       callWS: async () => ({ meters: [meter] }) };
     const out = await strategy.generate({ advanced: true, language }, hass);
+    // overview, cost, appliances, technology, diagnostics: every view is generated and checked
+    if (out.views.length !== 5) failures.push(`${language}: ${out.views.length} views, expected 5`);
     walk(out, `${language}/${on ? "all" : "minimal"}`);
   }
 }
