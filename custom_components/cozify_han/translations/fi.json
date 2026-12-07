@@ -1,16 +1,391 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
-        "title": "Cozify HAN -asetukset",
-        "description": "Määritä sähkömittarin lukija.",
+        "title": "Cozify HAN",
+        "description": "Syötä Cozify HAN -laitteesi IP-osoite. Yleensä tätä ei tarvita: Home Assistant löytää laitteen verkosta itse.\n\nCozify tukee tätä integraatiota mahdollisuuksien mukaan. Se on Cozifyn panos ekosysteemiin ja avoin yhteisön jatkokehitykselle.",
         "data": {
-          "host": "Laitteen IP-osoite"
+          "host": "IP-osoite",
+          "name": "Paikan nimi (valinnainen)"
         }
+      },
+      "discovery_confirm": {
+        "title": "Cozify HAN",
+        "description": "Löytyi {name} osoitteesta {host}. Lisätäänkö?",
+        "data": {
+          "name": "Paikan nimi (valinnainen)"
+        }
+      },
+      "household_models": {
+        "title": "Merkki ja malli (valinnainen)",
+        "description": "Kirjoita tuntemiesi laitteiden merkki ja malli, esimerkiksi \"Harvia Kivi PI70\". Malli, jonka integraatio tuntee, saa heti tarkan lähtökohdan. Malli, jota se ei vielä tunne, opitaan kotonasi kuten ennenkin, ja nimi kulkee viedyn datan mukana, jotta se voidaan lisätä yhteiseen luetteloon kaikille. Jätä tyhjäksi se, mitä et tiedä.",
+        "data": {
+          "model_ev": "Auto tai laturi",
+          "model_sauna": "Kiuas",
+          "model_air_heat_pump": "Ilmastointi tai ilmalämpöpumppu",
+          "model_water_heater": "Lämminvesivaraaja",
+          "model_floor_heating": "Lattialämmitys",
+          "model_car_heater": "Lohko- tai sisätilalämmitin",
+          "model_dishwasher": "Astianpesukone",
+          "model_washer": "Pyykinpesukone",
+          "model_dryer": "Kuivausrumpu"
+        }
+      },
+      "home": {
+        "title": "Kodistasi",
+        "description": "Kolme valinnaista kysymystä. Kun laitteiden oppiminen on päällä, integraatio tunnistaa mittarin lukemista, mikä kuluttaa sähköä, kokonaan Home Assistantin sisällä. Alla olevat vastaukset estävät sitä arvaamasta sellaista, mitä kodissasi ei ole. Jätä kaikki tyhjäksi, jos haluat käyttää HANia vain mittarina; kaiken voi muuttaa myöhemmin kohdasta Määritä.",
+        "data": {
+          "appliance_learning": "Opi, mitkä laitteet kuluttavat sähköä (paikallinen, kokeellinen)",
+          "household_heating": "Miten koti lämmitetään",
+          "household_appliances": "Mitä kodissa on"
+        }
+      },
+      "more": {
+        "title": "Mitä muuta voit tehdä",
+        "description": "HAN on valmis. Loppu on valinnaista ja löytyy kohdasta Asetukset → Laitteet ja palvelut → Cozify HAN → Määritä:\n\n- **Kerro laitteesta**: kuvaile omin sanoin, mikä laite on, miten ja milloin sitä käytetään sekä sen merkki ja malli. Oppiminen arvaa sen silloin antamallasi nimellä ensimmäisestä kerrasta alkaen.\n- **Hinta ja tariffit**: marginaalisi, vero, kuukausimaksut ja siirtotariffi (yleis-, päivä/yö- tai kausisiirto) antavat hinnan, jonka todella maksat, tämän päivän ja kuukauden kustannuksen sekä halpojen tuntien anturin automaatioihin.\n- **Talo ja huoneet**: usealla HANilla (koti, mökki), mitä huoneita kukin mittaa. Testipöydällä olevan HANin voi merkitä testilaitteeksi.\n- **Kotitalous**: lämmitystä, isoja laitteita sekä niiden merkkiä ja mallia voi muuttaa milloin tahansa.\n- **Integraatio**: reaaliaikainen virta tai kysely, päivitysväli ja mitkä laitteet auttavat laitteiden oppimista.\n\n**Valmis kojelauta**: lisää se kohdasta Asetukset → Kojelaudat → Lisää kojelauta → Cozify HAN. Siellä nimeät sen, mistä oppiminen kysyy, nimeät laitteita uudelleen tai yhdistät niitä ja otat käyttöön edistynyt näkymä tekniikka- ja diagnostiikkasivuineen kojelaudan omista asetuksista.\n\nUteliaille: palvelut *Learn from history* (lukee tallennetut päivät heti) ja *Export appliance events* (mallin kouluttamiseen Home Assistantin ulkopuolella) löytyvät kohdasta Kehittäjätyökalut → Toiminnot."
       }
     },
     "error": {
-      "cannot_connect": "Yhteysvirhe: laitteeseen ei saada yhteyttä."
+      "cannot_connect": "Yhteyden muodostaminen epäonnistui. Tarkista IP-osoite ja varmista, että laite on verkossa."
+    },
+    "abort": {
+      "already_configured": "Tämä laite on jo määritetty.",
+      "cannot_connect": "Cozify HAN löytyi, mutta siihen ei saatu yhteyttä."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Cozify HAN",
+        "menu_options": {
+          "general": "Integraatio: päivitysväli, livevirta, laitteiden tunnistus",
+          "pricing": "Hinta ja tariffit: marginaali, siirto, vero, maksut",
+          "house": "Talo ja huoneet: nimi, mitkä huoneet tämä mittari mittaa",
+          "household": "Kotitalous: lämmitys ja isot laitteet",
+          "guide": "Aloitusopas: aloita tästä",
+          "describe": "Kerro laitteesta: mikä, miten, milloin, merkki",
+          "report": "Ilmoita viasta: valmis sähköposti tukeen"
+        },
+        "description": "Cozify tukee tätä integraatiota mahdollisuuksien mukaan. Se on Cozifyn panos ekosysteemiin ja avoin yhteisön jatkokehitykselle."
+      },
+      "general": {
+        "title": "Cozify HAN",
+        "data": {
+          "update_interval": "Päivitysväli (s)",
+          "prefer_sse": "Reaaliaikainen tietovirta (SSE), kun laite tukee sitä, muuten kysely (kokeellinen)",
+          "appliance_learning": "Laitteiden tunnistus (kokeellinen)",
+          "appliance_mask_entities": "Peitettävät tunnetut kuormat (esim. latauslaitteen tila)",
+          "appliance_context_entities": "Vihjeitä antavat laitteet (kytkimet, pistorasiat, anturit)",
+          "appliance_auto_hints": "Käytä talon laitteita automaattisesti (kytkimet, pistorasiat, latauslaitteet, lämpöpumput, lämpötilat)",
+          "appliance_exclude_entities": "Pois jätettävät laitteet"
+        },
+        "data_description": {
+          "prefer_sse": "Lukee mittaukset laitteen Server-Sent Events -virrasta (GET /sse). Jos laiteohjelmistossa ei ole /sse-päätettä tai virta katkeaa, integraatio jatkaa kyselyllä kuten ennenkin.",
+          "appliance_auto_hints": "Tehoanturit vähennetään HAN-lukemista, kun niiden vaiheet ovat selvillä, ja ne nimeävät tapahtumat suoraan. Kytkimet, lämpöpumput ja lämpötilan muutokset toimivat vihjeinä ja nimeävät tapahtumat itse, kun ne ovat osuneet samanlaiseen tapahtumaan tarpeeksi usein. Kaikki pysyy paikallisena.",
+          "appliance_exclude_entities": "Esimerkiksi toinen koko talon mittari, joka peittäisi kaiken."
+        }
+      },
+      "pricing": {
+        "title": "Hinta ja tariffit (1/4)",
+        "description": "Cozify HAN näyttää energian hinnan (spot tai kiinteä) arvonlisäverollisena. Syötä laskusi muut osat tähän arvonlisävero mukaan lukien, niin näet todellisen hinnan ja kustannuksen. Desimaalierottimena käy pilkku tai piste; jätä 0, jos kohta ei koske sinua.",
+        "data": {
+          "price_margin": "Myyjän marginaali spot-hintaan (c/kWh)",
+          "fee_energy_month": "Sähkösopimuksen kuukausimaksu",
+          "electricity_tax": "Sähkövero (c/kWh)",
+          "fee_transfer_month": "Siirron kuukausimaksu"
+        },
+        "data_description": {
+          "price_margin": "Lisätään jokaiseen spot-hintaan. Ei käytössä kiinteällä hinnalla."
+        }
+      },
+      "tariff": {
+        "title": "Siirtotariffi (2/4)",
+        "description": "Minkä tyyppinen siirtohinta verkkoyhtiölläsi on?",
+        "menu_options": {
+          "tariff_flat": "Kiinteä: sama hinta koko ajan",
+          "tariff_day_night": "Päivä ja yö: kaksi hintaa kellonajan mukaan",
+          "tariff_season": "Kausi: talvipäivä ja muu aika"
+        }
+      },
+      "tariff_flat": {
+        "title": "Siirtohinta (3/4)",
+        "data": {
+          "transfer_price": "Siirtohinta (c/kWh)"
+        }
+      },
+      "tariff_day_night": {
+        "title": "Päivä- ja yösiirto (3/4)",
+        "data": {
+          "transfer_price": "Päivähinta (c/kWh)",
+          "transfer_price_other": "Yöhinta (c/kWh)",
+          "transfer_day_start": "Päivä alkaa (tunti)",
+          "transfer_day_end": "Päivä päättyy (tunti)"
+        }
+      },
+      "tariff_season": {
+        "title": "Kausisiirto (3/4)",
+        "description": "Talvipäivä on talvikaudella maanantaista lauantaihin päiväsaikaan. Kaikki muu on muuta aikaa.",
+        "data": {
+          "transfer_price": "Talvipäivän hinta (c/kWh)",
+          "transfer_price_other": "Muun ajan hinta (c/kWh)",
+          "transfer_day_start": "Päivä alkaa (tunti)",
+          "transfer_day_end": "Päivä päättyy (tunti)",
+          "transfer_winter_start": "Talvikausi alkaa (päivä.kuukausi)",
+          "transfer_winter_end": "Talvikausi päättyy (päivä.kuukausi)"
+        }
+      },
+      "limits": {
+        "title": "Halvat tunnit ja värit (4/4)",
+        "data": {
+          "cheap_hours": "Halvat tunnit vuorokaudessa",
+          "price_low": "Hinta on matala alle (c/kWh)",
+          "price_high": "Hinta on korkea alkaen (c/kWh)"
+        },
+        "data_description": {
+          "cheap_hours": "Halpa sähkö nyt on päällä näinä vuorokauden halvimpina tunteina.",
+          "price_low": "Hinnan värit kojelaudalla."
+        }
+      },
+      "house": {
+        "title": "Talo ja huoneet",
+        "description": "Anna paikalle nimi (Koti, Mökki) ja valitse huoneet, jotka tämä mittari mittaa. Sijoita jokainen laite huoneeseen Home Assistantissa ja anna jokaiselle rakennukselle omat huoneensa, niin integraatio yhdistää kulutuksen oikeaan taloon itse. Huone kuuluu vain yhdelle mittarille. Jätä lista tyhjäksi, jos kaikki huoneet kuuluvat tähän.",
+        "data": {
+          "house_name": "Paikan nimi",
+          "appliance_areas": "Tämän mittarin mittaamat huoneet",
+          "test_device": "Testilaite: älä näytä talona"
+        }
+      },
+      "household": {
+        "title": "Kotitaloutesi",
+        "description": "Muutama vastaus auttaa oppimista. Rastittamatta jätettyä ei koskaan arvata (kaukolämmön kanssa ei ehdoteta lämminvesivaraajaa), ja rastitettu saa etusijan, kun tapahtuma sopii useaan laitteeseen. Itse kirjoittamasi nimi pätee aina, joten varaston lämmittimen voi silti nimetä.",
+        "data": {
+          "household_heating": "Miten koti lämmitetään",
+          "household_appliances": "Mitä kodissa on"
+        }
+      },
+      "household_models": {
+        "title": "Merkki ja malli (valinnainen)",
+        "description": "Kirjoita tuntemiesi laitteiden merkki ja malli, esimerkiksi \"Harvia Kivi PI70\". Malli, jonka integraatio tuntee, saa heti tarkan lähtökohdan. Malli, jota se ei vielä tunne, opitaan kotonasi kuten ennenkin, ja nimi kulkee viedyn datan mukana, jotta se voidaan lisätä yhteiseen luetteloon kaikille. Jätä tyhjäksi se, mitä et tiedä.",
+        "data": {
+          "model_ev": "Auto tai laturi",
+          "model_sauna": "Kiuas",
+          "model_air_heat_pump": "Ilmastointi tai ilmalämpöpumppu",
+          "model_water_heater": "Lämminvesivaraaja",
+          "model_floor_heating": "Lattialämmitys",
+          "model_car_heater": "Lohko- tai sisätilalämmitin",
+          "model_dishwasher": "Astianpesukone",
+          "model_washer": "Pyykinpesukone",
+          "model_dryer": "Kuivausrumpu"
+        }
+      },
+      "more": {
+        "title": "Mitä muuta voit tehdä",
+        "description": "HAN on valmis. Loppu on valinnaista ja löytyy kohdasta Asetukset → Laitteet ja palvelut → Cozify HAN → Määritä:\n\n- **Kerro laitteesta**: kuvaile omin sanoin, mikä laite on, miten ja milloin sitä käytetään sekä sen merkki ja malli. Oppiminen arvaa sen silloin antamallasi nimellä ensimmäisestä kerrasta alkaen.\n- **Hinta ja tariffit**: marginaalisi, vero, kuukausimaksut ja siirtotariffi (yleis-, päivä/yö- tai kausisiirto) antavat hinnan, jonka todella maksat, tämän päivän ja kuukauden kustannuksen sekä halpojen tuntien anturin automaatioihin.\n- **Talo ja huoneet**: usealla HANilla (koti, mökki), mitä huoneita kukin mittaa. Testipöydällä olevan HANin voi merkitä testilaitteeksi.\n- **Kotitalous**: lämmitystä, isoja laitteita sekä niiden merkkiä ja mallia voi muuttaa milloin tahansa.\n- **Integraatio**: reaaliaikainen virta tai kysely, päivitysväli ja mitkä laitteet auttavat laitteiden oppimista.\n\n**Valmis kojelauta**: lisää se kohdasta Asetukset → Kojelaudat → Lisää kojelauta → Cozify HAN. Siellä nimeät sen, mistä oppiminen kysyy, nimeät laitteita uudelleen tai yhdistät niitä ja otat käyttöön edistynyt näkymä tekniikka- ja diagnostiikkasivuineen kojelaudan omista asetuksista.\n\nUteliaille: palvelut *Learn from history* (lukee tallennetut päivät heti) ja *Export appliance events* (mallin kouluttamiseen Home Assistantin ulkopuolella) löytyvät kohdasta Kehittäjätyökalut → Toiminnot."
+      },
+      "guide": {
+        "title": "Aloitusopas",
+        "description": "Muutama valinnainen kysymys kodistasi ja viimeinen sivu siitä, mitä muuta integraatio osaa. Kun laitteiden oppiminen on päällä, integraatio tunnistaa mittarin lukemista, mikä kuluttaa sähköä, kokonaan Home Assistantin sisällä.",
+        "data": {
+          "appliance_learning": "Opi, mitkä laitteet kuluttavat sähköä (paikallinen, kokeellinen)"
+        }
+      },
+      "describe": {
+        "title": "Kerro laitteesta",
+        "description": "Kirjoita vapaasti omin sanoin: mikä se on sekä miten ja milloin sitä käytetään. Kaikki on valinnaista eikä mitään teknistä tarvita. Esimerkki: nimi \"Kuivausrumpu\", merkki ja malli \"Miele TWE720 WP\", kuvaus \"Käy yleensä tunnin iltapäivällä pyykin jälkeen.\" Integraatio käyttää ymmärtämäänsä arvatakseen paremmin antamallasi nimellä ja säilyttää loput sellaisenaan.\n\nMuuttaaksesi kuvausta kirjoita sama nimi uudelleen. Poistaaksesi kirjoita vain nimi.\n\nJo kuvatut:\n{list}",
+        "data": {
+          "appliance_name": "Nimi",
+          "appliance_model": "Merkki ja malli",
+          "appliance_text": "Kuvaus"
+        },
+        "data_description": {
+          "appliance_model": "Merkki ja malli tekevät kuvauksesta tarkan eikä epämääräisen: malli, jonka integraatio tuntee, saa heti oikeat luvut, ja tuntematon malli voidaan tarkistaa valmistajan dokumentaatiosta ja lisätä kaikille. Ne löytyvät arvokilvestä tai käyttöohjeesta."
+        }
+      },
+      "report": {
+        "title": "Ilmoita viasta",
+        "description": "Kerro omin sanoin, mikä on vialla. Seuraava sivu antaa valmiin sähköpostin osoitteeseen {address} ja mukana ovat tiedot, joita vian löytämiseen tarvitaan. Täältä ei lähetetä mitään: oma sähköpostisovelluksesi lähettää viestin, ja näet kaiken ensin.\n\nMukaan ei koskaan tule: sarjanumero, verkko-osoitteet, Wi-Fi-verkon nimi, salasanat tai avaimet, sähköpostiosoitteet eikä huoneiden ja muiden laitteiden nimiä.\n\nCozify tukee tätä integraatiota mahdollisuuksien mukaan. Se on Cozifyn panos ekosysteemiin ja avoin yhteisön jatkokehitykselle.",
+        "data": {
+          "report_area": "Mitä asia koskee?",
+          "report_when": "Milloin se tapahtui?",
+          "report_text": "Mitä tapahtui?",
+          "report_names": "Ota mukaan laitteideni nimet"
+        },
+        "data_description": {
+          "report_text": "Mitä teit, mitä odotit ja mitä näit sen sijaan.",
+          "report_names": "Nimien avulla löytyy vika, jossa esimerkiksi astianpesukone tunnistetaan pyykinpesukoneeksi. Poista valinta, niin ne lähetetään muodossa appliance 1, appliance 2."
+        }
+      },
+      "report_fits": {
+        "title": "Lähetä raportti",
+        "description": "**1.** [Avaa viesti osoitteeseen {address}]({mailto})\n\nSe on täytetty valmiiksi, ja kaikki siinä on tavallista tekstiä, jonka voit lukea: omat sanasi ja sen jälkeen se, mitä integraatio tietää mittarista, laitteista ja viimeisimmistä tapahtumista. Lue se, muuta mitä haluat ja lähetä.\n\n**2.** Tietoa on enemmän kuin viestiin mahtuu. Jos voit, [lataa myös raporttitiedosto]({file}) ja liitä se. Sekin on tavallista tekstiä. Linkki toimii 30 minuuttia.\n\nEikö sähköpostisovellus auennut? Kirjoita osoitteeseen **{address}** aiheella **{subject}** ja liitä tiedosto.\n\nPaina Lähetä, kun olet valmis."
+      }
+    },
+    "error": {
+      "invalid_number": "Kirjoita luku, esimerkiksi 2,5 tai 2.5",
+      "invalid_date": "Kirjoita päivämäärä muodossa päivä.kuukausi, esimerkiksi 1.11",
+      "low_not_below_high": "Oltava suurempi kuin matala hinta"
+    }
+  },
+  "entity": {
+    "select": {
+      "nilm_pick": {
+        "name": "Nimettävä tapahtuma"
+      },
+      "nilm_category": {
+        "name": "Laitteen luokka",
+        "state": {
+          "other": "Muu",
+          "heating": "Lämmitys",
+          "sauna": "Sauna",
+          "kitchen": "Keittiö",
+          "laundry": "Pyykki",
+          "cooling": "Jääkaappi tai pakastin",
+          "water": "Lämminvesivaraaja",
+          "ev": "Sähköauto"
+        }
+      },
+      "nilm_edit": {
+        "name": "Muutettava laite"
+      },
+      "nilm_period": {
+        "name": "Kulutusjakso",
+        "state": {
+          "today": "Tänään",
+          "week": "7 päivää",
+          "month": "Kuukausi"
+        }
+      },
+      "cost_period": {
+        "name": "Kustannusjakso",
+        "state": {
+          "today": "Tänään",
+          "24h": "24 h",
+          "7d": "7 pv",
+          "month": "Kuukausi",
+          "year": "Vuosi"
+        }
+      }
+    },
+    "text": {
+      "nilm_name": {
+        "name": "Laitteen nimi"
+      },
+      "nilm_edit_name": {
+        "name": "Laitteen uusi nimi"
+      }
+    },
+    "button": {
+      "nilm_label": {
+        "name": "Nimeä tapahtuma"
+      },
+      "nilm_ignore": {
+        "name": "Ohita tapahtuma"
+      },
+      "nilm_skip": {
+        "name": "Ohita tapahtuma toistaiseksi"
+      },
+      "nilm_choice_1": {
+        "name": "Ehdotettu nimi 1"
+      },
+      "nilm_choice_2": {
+        "name": "Ehdotettu nimi 2"
+      },
+      "nilm_choice_3": {
+        "name": "Ehdotettu nimi 3"
+      },
+      "nilm_rename": {
+        "name": "Nimeä laite uudelleen"
+      },
+      "nilm_confirm": {
+        "name": "Vahvista laite"
+      },
+      "nilm_forget": {
+        "name": "Poista laite"
+      }
+    },
+    "sensor": {
+      "tariff": {
+        "state": {
+          "flat": "Yleis",
+          "day": "Päivä",
+          "night": "Yö",
+          "winter_day": "Talvipäivä",
+          "other_time": "Muu aika"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "pick_event": {
+      "message": "Valitse ensin nimettävä tapahtuma."
+    },
+    "enter_name": {
+      "message": "Kirjoita ensin laitteen nimi."
+    },
+    "pick_appliance": {
+      "message": "Valitse ensin laite."
+    },
+    "measured_name": {
+      "message": "Mitattava laite saa nimensä Home Assistantin laitteelta tai anturilta, eikä sitä voi poistaa tässä. Nimeä laite siellä uudelleen tai jätä sen huone pois kohdassa Talo ja huoneet."
+    },
+    "nothing_to_confirm": {
+      "message": "Tämä laite on jo vahvistettu: olet nimennyt sen tai laite mittaa sen itse. Vain ?-merkitty arvaus tarvitsee vahvistuksen."
+    }
+  },
+  "issues": {
+    "unassigned_areas": {
+      "title": "Huoneita ei ole liitetty mihinkään Cozify HANiin",
+      "description": "Näissä huoneissa on laitteita, mutta ne eivät kuulu millekään Cozify HANille: {rooms}. Avaa oikean mittarin Määritä → Talo ja huoneet ja valitse ne, niin kulutus lasketaan oikeaan taloon."
+    },
+    "household_unanswered": {
+      "title": "Suorita aloitusopas kohteelle {house}",
+      "description": "Cozify HANissa on lyhyt aloitusopas, jota ei ole suoritettu kohteelle {house}: muutama valinnainen kysymys kodistasi (laitteiden oppiminen, lämmitys, isot laitteet, merkki ja malli) ja sivu siitä, mitä muuta integraatio osaa. Avaa Asetukset → Laitteet ja palvelut → Cozify HAN → Määritä → Aloitusopas. Voit jättää kaikki kysymykset tyhjiksi; oppaan valmistuttua tämä viesti poistuu."
+    },
+    "same_appliance": {
+      "title": "Onko {device} sama kuin {appliance}?",
+      "description": "Mitattu laite {device} kytkeytyy samaan aikaan ja samalla teholla kuin {appliance}. Jos se on pistorasia tämän laitteen edessä: avaa Cozify HAN -kojelaudan laitesivu, valitse {device}, kirjoita uudeksi nimeksi {appliance} ja paina Nimeä uudelleen. Niistä tulee yksi, tarkasti mitattu. Jos ne ovat eri asioita, ohita tämä."
+    }
+  },
+  "selector": {
+    "household_heating": {
+      "options": {
+        "district": "Kaukolämpö",
+        "electric": "Suora sähkölämmitys",
+        "heat_pump": "Lämpöpumppu",
+        "other": "Muu (puu, öljy, kaasu)"
+      }
+    },
+    "household_appliances": {
+      "options": {
+        "ev": "Kotona ladattava sähköauto",
+        "sauna": "Sähkökiuas",
+        "air_heat_pump": "Ilmastointi tai ilmalämpöpumppu",
+        "water_heater": "Sähköinen lämminvesivaraaja",
+        "floor_heating": "Sähköinen lattialämmitys",
+        "car_heater": "Auton lohko- tai sisätilalämmitin",
+        "dishwasher": "Astianpesukone",
+        "washer": "Pyykinpesukone",
+        "dryer": "Kuivausrumpu"
+      }
+    },
+    "report_area": {
+      "options": {
+        "appliances": "Laite tunnistetaan väärin tai ei lainkaan",
+        "values": "Teho, energia tai vaiheet näyttävät vääriä arvoja",
+        "price": "Hinta tai kustannus on väärin",
+        "connection": "Yhteys mittariin",
+        "dashboard": "Kojelauta",
+        "other": "Jokin muu"
+      }
+    },
+    "report_when": {
+      "options": {
+        "hour": "Viimeisen tunnin aikana",
+        "today": "Tänään",
+        "day": "Viimeisen 24 tunnin aikana",
+        "week": "Viimeisen viikon aikana"
+      }
     }
   }
 }

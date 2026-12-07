@@ -1,0 +1,86 @@
+name: "Home Assistant release watch"
+
+# Supported: the two latest Home Assistant releases; tested and working: the four before them; the
+# minimum in hacs.json is the oldest of the six. This opens an issue when a new monthly release is
+# out (time to move the window) or when pytest-homeassistant-custom-component reaches a release that
+# so far has only the load check (time to run the full tests on it).
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: "ubuntu-latest"
+    steps:
+      - name: "Check out code"
+        uses: "actions/checkout@v6"
+
+      - name: "Compare with PyPI"
+        uses: "actions/github-script@v8"
+        with:
+          script: |
+            const fs = require("fs");
+            const month = (v) => v.split(".").slice(0, 2).join(".");
+            const newer = (a, b) => a.localeCompare(b, undefined, { numeric: true }) > 0;
+            const pypi = async (pkg) => (await fetch(`https://pypi.org/pypi/${pkg}/json`)).json();
+
+            const ha = await pypi("homeassistant");
+            const latest = month(ha.info.version);                       // stable releases only
+            const phcc = await pypi("pytest-homeassistant-custom-component");
+            const pin = (phcc.info.requires_dist || []).map((d) => d.match(/^homeassistant==([\d.]+)/)).find(Boolean);
+            const testable = pin ? month(pin[1]) : null;
+
+            const wf = fs.readFileSync(".github/workflows/tests.yml", "utf8");
+            const tested = [...wf.matchAll(/ha: "(\d{4}\.\d+)"/g)].map((m) => m[1]);
+            const loaded = [...wf.matchAll(/"(\d{4}\.\d+)\.\*"/g)].map((m) => m[1]);
+            const known = [...tested, ...loaded].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+            const newest = known[known.length - 1], oldest = known[0];
+            core.info(`HA ${latest}; test package reaches ${testable}; full tests ${tested}; load check ${loaded}`);
+
+            const open = async (title, body) => {
+              const { data } = await github.rest.issues.listForRepo({ ...context.repo, state: "open", per_page: 100 });
+              if (data.some((i) => i.title === title)) return core.info(`already open: ${title}`);
+              await github.rest.issues.create({ ...context.repo, title, body });
+              core.info(`opened: ${title}`);
+            };
+            if (newer(latest, newest)) {
+              await open(`Home Assistant ${latest} is out: move the supported versions`, [
+                `Home Assistant ${latest} is released. The supported versions move by one:`,
+                "",
+                `- [ ] Add ${latest} to \`.github/workflows/tests.yml\`: to the pytest matrix if the test package has it (it reaches ${testable}), otherwise to the load check as \`"${latest}.*"\`.`,
+                `- [ ] Drop the oldest, ${oldest}.`,
+                "- [ ] Raise `homeassistant` in `hacs.json` and the pin in `requirements_test.txt` to the new oldest release.",
+                "- [ ] Update the supported versions in `README.md`.",
+                "- [ ] Release, so that the new minimum reaches the Marketplace.",
+              ].join("\n"));
+            }
+            // The package pins one HA release per version and may skip a month: look for a package
+            // version whose pin is exactly that month, newest first, and stop once the pins are older.
+            const versions = Object.keys(phcc.releases).filter((v) => /^[\d.]+$/.test(v))
+              .sort((a, b) => b.localeCompare(a, undefined, { numeric: true })).slice(0, 80);
+            const packageFor = async (v) => {
+              for (const pv of versions) {
+                const d = (await (await fetch(`https://pypi.org/pypi/pytest-homeassistant-custom-component/${pv}/json`)).json()).info.requires_dist || [];
+                const p = d.map((x) => x.match(/^homeassistant==([\d.]+)/)).find(Boolean);
+                if (!p) continue;
+                if (month(p[1]) === v) return { pv, ha: p[1] };
+                if (newer(v, month(p[1]))) return null;
+              }
+              return null;
+            };
+            for (const v of loaded) {
+              if (!testable || newer(v, testable)) continue;
+              const hit = await packageFor(v);
+              if (!hit) { core.info(`no test package pins ${v}`); continue; }
+              await open(`The test package now covers Home Assistant ${v}: run the full tests on it`, [
+                `pytest-homeassistant-custom-component ${hit.pv} brings Home Assistant ${hit.ha}.`,
+                "",
+                `- [ ] Move ${v} from the load check to the pytest matrix in \`.github/workflows/tests.yml\`, with package ${hit.pv}.`,
+              ].join("\n"));
+            }

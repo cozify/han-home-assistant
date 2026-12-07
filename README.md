@@ -1,11 +1,18 @@
 [![Current release](https://img.shields.io/github/v/release/cozify/han-home-assistant?style=plastic&label=Current%20release&include_prereleases)](https://github.com/cozify/han-home-assistant)
-[![hacs_badge](https://img.shields.io/badge/HACS-Default-orange.svg?style=plastic)](https://github.com/hacs/integration)
 [![Stars](https://img.shields.io/github/stars/cozify/han-home-assistant?style=plastic)](https://github.com/cozify/han-home-assistant/stargazers)
 [![Last Commit](https://img.shields.io/github/last-commit/cozify/han-home-assistant?style=plastic)](https://github.com/cozify/han-home-assistant/commits/main)
 [![License](https://img.shields.io/github/license/cozify/han-home-assistant?style=plastic)](https://github.com/cozify/han-home-assistant/blob/main/LICENSE)
 <br />
 
 If you find this integration useful, we would be grateful if you could add a star ⭐. You can do it here: <https://github.com/cozify/han-home-assistant>
+
+## New in version 1.1.0
+
+> **Support.** Cozify supports this integration on a best-effort basis. It is a contribution to the ecosystem by Cozify and open to the community for further development. Problems can be reported from the integration itself (*Configure → Report a problem* prepares a mail to Cozify support) or as an issue on GitHub; pull requests are welcome.
+
+**Languages.** English is the default. With Home Assistant set to Swedish or Finnish, the setup and option pages, the repair notices, the entity names and the dashboard are in that language (the dashboard follows the language of the user who looks at it). Entity ids are the same in every language.
+
+Live readings over Server-Sent Events, automatic discovery, an electricity price sensor, a ready-made dashboard and experimental appliance learning. Existing sensors, names and history are unchanged. See [CHANGELOG.md](CHANGELOG.md).
 
 ## NOTE! - Change in version 1.0.14
 
@@ -21,30 +28,72 @@ Custom integration for Home Assistant to fetch real-time energy data from the Co
 - **Voltage & Current:** Per-phase monitoring.
 - **Reactive Power:** Support for reactive power monitoring (VAr).
 - **Energy Statistics:** Total imported and exported energy for Home Assistant Energy Dashboard.
+- **Live readings:** Readings arrive as a live stream (Server-Sent Events) the moment the HAN sends them, with polling as an automatic fallback.
+- **Automatic discovery:** Home Assistant finds the Cozify HAN on your network and follows it if its IP address changes.
+- **Electricity Price:** The price currently in use by the HAN (the spot price when spot pricing is enabled on the device), including the known price slots.
+- **Price and cost:** The price you really pay (spot margin, transfer tariff, tax, monthly fees), the cost of today and this month, and a *Cheap Electricity Now* sensor. Set up under **Configure → Price and tariffs**.
+- **Ready-made dashboard:** Power, price, phases, consumption and recognised appliances in a few clicks.
+- **Appliance learning (experimental):** Recognises appliances such as the sauna, washing machine or EV charging from the meter readings, locally. Off by default.
 
 ## Installation
 
-### Cozify HAN installation (HACS Default)
+### Step 1: Install from the Marketplace
 
-1. Open HACS from the Home Assistant sidebar.
-2. Type into the search field at the top (Search) or click the + (Plus) button in the bottom-right corner and search for: Cozify HAN.
-3. Click the Cozify HAN search result.
-4. Select Integration as the category and click Add.
-5. Click Download in the bottom-right corner.
-6. Restart Home Assistant so that the new files are loaded.
+Cozify HAN is in the Home Assistant Marketplace (Home Assistant 2026.11 or later). On older versions, install it from HACS.
+
+Supported: the two latest Home Assistant releases. Works back to 2026.7.
+
+<!-- ha-marketplace:exclude-start -->
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=cozify&repository=han-home-assistant&category=integration)
+
+1. Go to **Settings → Marketplace** and search for **Cozify HAN**.
+2. Open the result and select **Install**, check the version and select **Install** again.
+<!-- ha-marketplace:exclude-end -->
+3. Restart Home Assistant if Settings → Repairs asks for it.
+
+To try a release candidate before it is released, enable the **Pre-release** switch of the repository under **Settings → Devices & services → Marketplace** (the entity is disabled by default).
 
 ### Step 2: Enable integration
 
 1. Go to Settings -> Devices and services.
-2. Click Add integration.
-3. Search for "Cozify HAN".
-4. Enter the IP address of your device (e.g. 192.168.1.10) and click Submit.
+2. Under *Discovered*, click **Add** on "Cozify HAN" and confirm.
+3. If it does not show up, click Add integration, search for "Cozify HAN", enter the IP address of your device (e.g. 192.168.1.10) and click Submit.
 
-![Example view of the Cozify HAN Home Assistant page](images/Cozify_HAN_Home_Assistant_INFO.png)
+Options (**Configure** on the integration): update interval, live stream (on by default) and appliance learning.
+
+## Ready-made dashboard
+
+**Settings → Dashboards → Add dashboard → Cozify HAN** (under *Community dashboards*). Its options are in the dashboard's raw configuration:
+
+```yaml
+strategy:
+  type: custom:cozify-han
+  advanced: false   # true adds the Technology and Diagnostics tabs
+  luxury: true      # glowing cards when button-card (Marketplace) is installed
+  language: en      # en, fi or sv; leave out to follow Home Assistant
+```
+
+The dashboard finds the meter's entities itself and follows the integration's updates; choose *Take control* only if you want to edit it by hand.
+
+## Electricity price sensor
+
+`sensor.cozify_han_current_electricity_price` shows the currently active price from the HAN `/prices` endpoint in minor currency units per kWh (for example c/kWh for EUR, öre/kWh for SEK). If spot pricing is enabled on the HAN this is the current spot price, otherwise it is the fixed price. The attribute `prices` holds all known price slots as `[[start_timestamp_ms, price], ...]`.
+
+## Live readings
+
+With firmware that supports it (1.0.1.17 and later), the HAN pushes its readings over `GET /sse` and the integration keeps that connection open. If the stream stops, it polls `/meter` as before and returns to the stream automatically. The diagnostic sensor *Data Source* shows `sse` or `polling`. The stream can be switched off under **Configure**.
+
+## Appliance learning (experimental)
+
+Switch on *Appliance learning* under **Configure**. The integration detects power steps per phase, groups them into appliance events and names them from a built-in starter library and from the names you give. Each named appliance gets its own on/off entity. Plugs and chargers that measure their own power, switches, heat pumps and temperatures in Home Assistant are used automatically to name events. *Learn from history* (service `cozify_han.learn_from_history`) finds events in the readings Home Assistant has already recorded. Everything stays local. See [docs/APPLIANCE_LEARNING.md](docs/APPLIANCE_LEARNING.md).
+
+## Price and tariffs
+
+Open **Configure → Price and tariffs** for a four-step guide: your amounts (seller's margin on the spot price, electricity tax, monthly fees), the kind of transfer tariff (flat, day and night, or seasonal), the prices for that tariff and the cheap hours. Decimals can be written with a comma or a point. The integration then provides `Total Electricity Price`, `Electricity Cost Today`, `Electricity Cost This Month`, `Cheapest Period Start` and `Cheap Electricity Now`. Until the guide is filled in they show the HAN's own price.
 
 ## Electricity Price Tracking (Example)
 
-You can use the `sensor.cozify_han_power_total` sensor created by the integration to calculate the electricity price in real time. We recommend using the **Riemann sum integral** sensor to convert the instantaneous price (c/h) into cumulative consumption (c), which you can track with **Utility Meter** on a daily, weekly, and monthly basis.
+You can use the `sensor.cozify_han_power_import_total` sensor created by the integration to calculate the electricity price in real time. We recommend using the **Riemann sum integral** sensor to convert the instantaneous price (c/h) into cumulative consumption (c), which you can track with **Utility Meter** on a daily, weekly, and monthly basis.
 
 ## Automation - Blueprints
 
@@ -91,5 +140,30 @@ Cozify HAN is a Nordic, Finnish key-flag product that brings real-time data from
 
 This is a community-driven integration. If you find any bugs or want to improve it further, please create an "Issue" on GitHub.
 
+## Development, versions and releases
+
+**Contributing.** This repository is the source. Fork `cozify/han-home-assistant`, make your change on
+a branch of your fork and open a pull request against `main`. Keep the pull request to one topic,
+include tests, and leave the version number alone: it is set when a release is made. Code is always
+English; text that users see goes in the translation files (`translations/en.json`, `fi.json`,
+`sv.json` and `strings.json`). Never include anything from your own home (serial numbers, addresses,
+Wi-Fi names, names of people, places or appliances, screenshots). Pull requests are merged after
+review and green checks. More in [CONTRIBUTING](.github/CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
+
+**Development happens on `main`.** Changes land there through pull requests; `main` is what the next
+release is made from.
+
+**Versions** follow semantic versioning: `X.Y.Z`, where Z is a fix, Y adds features, and X means users
+must do something when they update. Release candidates are `X.Y.Z-rcN`. Tags have no `v` prefix.
+
+**Releases.** For a release, a `release/X.Y.Z` branch is made from `main` and a release candidate is
+published from it as a GitHub pre-release; only users who turn on the Pre-release switch in the
+Marketplace are offered it. Fixes found in testing go into that branch. When the candidate has been
+tested on a real Cozify HAN, the branch is merged into `main` and `X.Y.Z` is published as a regular
+GitHub release. The Marketplace offers it to everyone within about 10 hours.
+
+**Supported Home Assistant versions:** the two latest releases are supported, and the integration
+works back to the version in `hacs.json`.
+
 ---
-*Note: This integration is officially supported by Cozify Oy.*
+*Note: Cozify Oy develops and tests this integration. Support is given on a best-effort basis.*

@@ -1,0 +1,360 @@
+{
+ "devices": [
+  {
+   "identifiers": [
+    [
+     "cozify_han",
+     "aa:bb:cc:dd:ee:ff"
+    ]
+   ],
+   "manufacturer": "Cozify",
+   "model": "HAN Reader",
+   "name": "Cozify HAN"
+  }
+ ],
+ "entities": {
+  "E1_conf_channel": {
+   "dc": null,
+   "entity_id": "sensor.cozify_han_update_channel",
+   "name": "Cozify HAN Update Channel",
+   "sc": null,
+   "unit": null
+  },
+  "E1_conf_ethIp": {
+   "dc": null,
+   "entity_id": "sensor.cozify_han_ethernet_ip_address",
+   "name": "Cozify HAN Ethernet IP Address",
+   "sc": null,
+   "unit": null
+  },
+  "E1_conf_eth_active": {
+   "dc": null,
+   "entity_id": "sensor.cozify_han_ethernet_active",
+   "name": "Cozify HAN Ethernet Active",
+   "sc": null,
+   "unit": null
+  },
+  "E1_conf_eth_mode": {
+   "dc": null,
+   "entity_id": "sensor.cozify_han_ethernet_mode",
+   "name": "Cozify HAN Ethernet Mode",
+   "sc": null,
+   "unit": null
+  },
+  "E1_conf_fuse": {
+   "dc": null,
+   "entity_id": "sensor.cozify_han_main_fuse_size",
+   "name": "Cozify HAN Main Fuse Size",
+   "sc": null,
+   "unit": "A"
+  },
+  "E1_conf_online": {
+   "dc": null,
+   "entity_id": "sensor.cozify_han_cloud_connection",
+   "name": "Cozify HAN Cloud Connection",
+   "sc": null,
+   "unit": null
+  },
+  "E1_conf_price": {
+   "dc": null,
+   "entity_id": "sensor.cozify_han_fixed_electricity_price",
+   "name": "Cozify HAN Fixed Electricity Price",
+   "sc": null,
+   "unit": "c/kWh"
+  },
+  "E1_conf_timezone": {
+   "dc": null,
+   "entity_id": "sensor.cozify_han_timezone",
+   "name": "Cozify HAN Timezone",
+   "sc": null,
+   "unit": null
+  },
+  "E1_conf_v": {
+   "dc": null,
+   "entity_id": "sensor.cozify_han_firmware_version",
+   "name": "Cozify HAN Firmware Version",
+   "sc": null,
+   "unit": null
+  },
+  "E1_conf_wifiIp": {
+   "dc": null,
+   "entity_id": "sensor.cozify_han_wifi_ip_address",
+   "name": "Cozify HAN WiFi IP Address",
+   "sc": null,
+   "unit": null
+  },
+  "E1_conf_wifi_active": {
+   "dc": null,
+   "entity_id": "sensor.cozify_han_wifi_active",
+   "name": "Cozify HAN WiFi Active",
+   "sc": null,
+   "unit": null
+  },
+  "E1_conf_wifi_beacon": {
+   "dc": null,
+   "entity_id": "sensor.cozify_han_wifi_beacon_active",
+   "name": "Cozify HAN WiFi Beacon Active",
+   "sc": null,
+   "unit": null
+  },
+  "E1_conf_wifi_channel": {
+   "dc": null,
+   "entity_id": "sensor.cozify_han_wifi_channel",
+   "name": "Cozify HAN WiFi Channel",
+   "sc": null,
+   "unit": null
+  },
+  "E1_conf_wifi_mode": {
+   "dc": null,
+   "entity_id": "sensor.cozify_han_wifi_mode",
+   "name": "Cozify HAN WiFi Mode",
+   "sc": null,
+   "unit": null
+  },
+  "E1_conf_wifi_ssid": {
+   "dc": null,
+   "entity_id": "sensor.cozify_han_wifi_ssid",
+   "name": "Cozify HAN WiFi SSID",
+   "sc": null,
+   "unit": null
+  },
+  "E1_ec": {
+   "dc": "energy",
+   "entity_id": "sensor.cozify_han_total_power_exported",
+   "name": "Cozify HAN Total Power Exported",
+   "sc": "total_increasing",
+   "unit": "kWh"
+  },
+  "E1_i_0": {
+   "dc": "current",
+   "entity_id": "sensor.cozify_han_current_l1",
+   "name": "Cozify HAN Current L1",
+   "sc": "measurement",
+   "unit": "A"
+  },
+  "E1_i_1": {
+   "dc": "current",
+   "entity_id": "sensor.cozify_han_current_l2",
+   "name": "Cozify HAN Current L2",
+   "sc": "measurement",
+   "unit": "A"
+  },
+  "E1_i_2": {
+   "dc": "current",
+   "entity_id": "sensor.cozify_han_current_l3",
+   "name": "Cozify HAN Current L3",
+   "sc": "measurement",
+   "unit": "A"
+  },
+  "E1_ic": {
+   "dc": "energy",
+   "entity_id": "sensor.cozify_han_total_power_imported",
+   "name": "Cozify HAN Total Power Imported",
+   "sc": "total_increasing",
+   "unit": "kWh"
+  },
+  "E1_ip_address": {
+   "dc": null,
+   "entity_id": "sensor.cozify_han_ip_address",
+   "name": "Cozify HAN IP Address",
+   "sc": null,
+   "unit": null
+  },
+  "E1_mac_address": {
+   "dc": null,
+   "entity_id": "sensor.cozify_han_mac_address",
+   "name": "Cozify HAN MAC Address",
+   "sc": null,
+   "unit": null
+  },
+  "E1_max_i_0": {
+   "dc": "current",
+   "entity_id": "sensor.cozify_han_current_max_l1",
+   "name": "Cozify HAN Current Max L1",
+   "sc": "measurement",
+   "unit": "A"
+  },
+  "E1_max_i_1": {
+   "dc": "current",
+   "entity_id": "sensor.cozify_han_current_max_l2",
+   "name": "Cozify HAN Current Max L2",
+   "sc": "measurement",
+   "unit": "A"
+  },
+  "E1_max_i_2": {
+   "dc": "current",
+   "entity_id": "sensor.cozify_han_current_max_l3",
+   "name": "Cozify HAN Current Max L3",
+   "sc": "measurement",
+   "unit": "A"
+  },
+  "E1_p_0": {
+   "dc": "power",
+   "entity_id": "sensor.cozify_han_deprecated_power_total",
+   "name": "Cozify HAN DEPRECATED Power Total",
+   "sc": "measurement",
+   "unit": "W"
+  },
+  "E1_p_1": {
+   "dc": "power",
+   "entity_id": "sensor.cozify_han_deprecated_power_l1",
+   "name": "Cozify HAN DEPRECATED Power L1",
+   "sc": "measurement",
+   "unit": "W"
+  },
+  "E1_p_2": {
+   "dc": "power",
+   "entity_id": "sensor.cozify_han_deprecated_power_l2",
+   "name": "Cozify HAN DEPRECATED Power L2",
+   "sc": "measurement",
+   "unit": "W"
+  },
+  "E1_p_3": {
+   "dc": "power",
+   "entity_id": "sensor.cozify_han_deprecated_power_l3",
+   "name": "Cozify HAN DEPRECATED Power L3",
+   "sc": "measurement",
+   "unit": "W"
+  },
+  "E1_pe_0": {
+   "dc": "power",
+   "entity_id": "sensor.cozify_han_power_export_total",
+   "name": "Cozify HAN Power Export Total",
+   "sc": "measurement",
+   "unit": "W"
+  },
+  "E1_pe_1": {
+   "dc": "power",
+   "entity_id": "sensor.cozify_han_power_export_l1",
+   "name": "Cozify HAN Power Export L1",
+   "sc": "measurement",
+   "unit": "W"
+  },
+  "E1_pe_2": {
+   "dc": "power",
+   "entity_id": "sensor.cozify_han_power_export_l2",
+   "name": "Cozify HAN Power Export L2",
+   "sc": "measurement",
+   "unit": "W"
+  },
+  "E1_pe_3": {
+   "dc": "power",
+   "entity_id": "sensor.cozify_han_power_export_l3",
+   "name": "Cozify HAN Power Export L3",
+   "sc": "measurement",
+   "unit": "W"
+  },
+  "E1_peak_p": {
+   "dc": "power",
+   "entity_id": "sensor.cozify_han_deprecated_power_max",
+   "name": "Cozify HAN DEPRECATED Power MAX",
+   "sc": "measurement",
+   "unit": "W"
+  },
+  "E1_peak_pe": {
+   "dc": "power",
+   "entity_id": "sensor.cozify_han_power_export_max",
+   "name": "Cozify HAN Power Export MAX",
+   "sc": "measurement",
+   "unit": "W"
+  },
+  "E1_peak_pi": {
+   "dc": "power",
+   "entity_id": "sensor.cozify_han_power_import_max",
+   "name": "Cozify HAN Power Import MAX",
+   "sc": "measurement",
+   "unit": "W"
+  },
+  "E1_pi_0": {
+   "dc": "power",
+   "entity_id": "sensor.cozify_han_power_import_total",
+   "name": "Cozify HAN Power Import Total",
+   "sc": "measurement",
+   "unit": "W"
+  },
+  "E1_pi_1": {
+   "dc": "power",
+   "entity_id": "sensor.cozify_han_power_import_l1",
+   "name": "Cozify HAN Power Import L1",
+   "sc": "measurement",
+   "unit": "W"
+  },
+  "E1_pi_2": {
+   "dc": "power",
+   "entity_id": "sensor.cozify_han_power_import_l2",
+   "name": "Cozify HAN Power Import L2",
+   "sc": "measurement",
+   "unit": "W"
+  },
+  "E1_pi_3": {
+   "dc": "power",
+   "entity_id": "sensor.cozify_han_power_import_l3",
+   "name": "Cozify HAN Power Import L3",
+   "sc": "measurement",
+   "unit": "W"
+  },
+  "E1_r_0": {
+   "dc": null,
+   "entity_id": "sensor.cozify_han_reactive_power_total",
+   "name": "Cozify HAN Reactive Power Total",
+   "sc": "measurement",
+   "unit": "var"
+  },
+  "E1_r_1": {
+   "dc": null,
+   "entity_id": "sensor.cozify_han_reactive_power_l1",
+   "name": "Cozify HAN Reactive Power L1",
+   "sc": "measurement",
+   "unit": "var"
+  },
+  "E1_r_2": {
+   "dc": null,
+   "entity_id": "sensor.cozify_han_reactive_power_l2",
+   "name": "Cozify HAN Reactive Power L2",
+   "sc": "measurement",
+   "unit": "var"
+  },
+  "E1_r_3": {
+   "dc": null,
+   "entity_id": "sensor.cozify_han_reactive_power_l3",
+   "name": "Cozify HAN Reactive Power L3",
+   "sc": "measurement",
+   "unit": "var"
+  },
+  "E1_serial_number": {
+   "dc": null,
+   "entity_id": "sensor.cozify_han_serial_number",
+   "name": "Cozify HAN Serial Number",
+   "sc": null,
+   "unit": null
+  },
+  "E1_ts": {
+   "dc": "timestamp",
+   "entity_id": "sensor.cozify_han_last_update",
+   "name": "Cozify HAN Last Update",
+   "sc": null,
+   "unit": null
+  },
+  "E1_u_0": {
+   "dc": "voltage",
+   "entity_id": "sensor.cozify_han_voltage_l1",
+   "name": "Cozify HAN Voltage L1",
+   "sc": "measurement",
+   "unit": "V"
+  },
+  "E1_u_1": {
+   "dc": "voltage",
+   "entity_id": "sensor.cozify_han_voltage_l2",
+   "name": "Cozify HAN Voltage L2",
+   "sc": "measurement",
+   "unit": "V"
+  },
+  "E1_u_2": {
+   "dc": "voltage",
+   "entity_id": "sensor.cozify_han_voltage_l3",
+   "name": "Cozify HAN Voltage L3",
+   "sc": "measurement",
+   "unit": "V"
+  }
+ }
+}

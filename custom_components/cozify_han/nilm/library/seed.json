@@ -1,0 +1,342 @@
+{
+  "_comment": "Generic starting points from published sources, NOT measurements of your home. They only give a first guess; your own names always win. Sources and licences: docs/SEED_SOURCES.md.",
+  "version": 3,
+  "signatures": [
+    {
+      "id": "kettle",
+      "name": "Vattenkokare",
+      "category": "kitchen",
+      "phases": 1,
+      "power_w": 2200,
+      "power_tol": 0.35,
+      "dur_min_s": 40,
+      "dur_max_s": 360,
+      "confidence": 0.4,
+      "src": [
+        "helen"
+      ],
+      "names": {
+        "sv": "Vattenkokare",
+        "en": "Kettle",
+        "fi": "Vedenkeitin"
+      },
+      "hours": {
+        "night": -0.15
+      }
+    },
+    {
+      "id": "microwave",
+      "name": "Mikrovågsugn",
+      "category": "kitchen",
+      "phases": 1,
+      "power_w": 1200,
+      "power_tol": 0.3,
+      "dur_min_s": 20,
+      "dur_max_s": 900,
+      "confidence": 0.3,
+      "names": {
+        "sv": "Mikrovågsugn",
+        "en": "Microwave oven",
+        "fi": "Mikroaaltouuni"
+      },
+      "hours": {
+        "night": -0.15
+      }
+    },
+    {
+      "id": "stove_plate",
+      "name": "Spisplatta",
+      "category": "kitchen",
+      "phases": 1,
+      "power_w": 1500,
+      "power_tol": 0.5,
+      "dur_min_s": 120,
+      "dur_max_s": 5400,
+      "confidence": 0.25,
+      "names": {
+        "sv": "Spisplatta",
+        "en": "Hob plate",
+        "fi": "Liesilevy"
+      },
+      "hours": {
+        "night": -0.15
+      }
+    },
+    {
+      "id": "oven",
+      "name": "Ugn",
+      "category": "kitchen",
+      "phases": 1,
+      "power_w": 2200,
+      "power_tol": 0.3,
+      "dur_min_s": 120,
+      "dur_max_s": 600,
+      "confidence": 0.25,
+      "names": {
+        "sv": "Ugn",
+        "en": "Oven",
+        "fi": "Uuni"
+      },
+      "hours": {
+        "night": -0.15
+      }
+    },
+    {
+      "id": "dishwasher_heat",
+      "name": "Diskmaskin (värmesteg)",
+      "category": "kitchen",
+      "phases": 1,
+      "power_w": 2100,
+      "power_tol": 0.2,
+      "dur_min_s": 600,
+      "dur_max_s": 3000,
+      "confidence": 0.35,
+      "src": [
+        "nilm_metadata",
+        "sahkoteho2019",
+        "kelly2015"
+      ],
+      "names": {
+        "sv": "Diskmaskin (värmesteg)",
+        "en": "Dishwasher (heating)",
+        "fi": "Astianpesukone (lämmitys)"
+      },
+      "kind": "dishwasher",
+      "hours": {
+        "night": 0.12
+      }
+    },
+    {
+      "id": "washer_heat",
+      "name": "Tvättmaskin (värmesteg)",
+      "category": "laundry",
+      "phases": 1,
+      "power_w": 2000,
+      "power_tol": 0.2,
+      "dur_min_s": 600,
+      "dur_max_s": 3600,
+      "confidence": 0.35,
+      "src": [
+        "kelly2015",
+        "helen"
+      ],
+      "names": {
+        "sv": "Tvättmaskin (värmesteg)",
+        "en": "Washing machine (heating)",
+        "fi": "Pesukone (lämmitys)"
+      },
+      "kind": "washer"
+    },
+    {
+      "id": "dryer",
+      "name": "Torktumlare",
+      "category": "laundry",
+      "phases": 1,
+      "power_w": 2300,
+      "power_tol": 0.25,
+      "dur_min_s": 1200,
+      "dur_max_s": 9000,
+      "confidence": 0.3,
+      "src": [
+        "helen"
+      ],
+      "names": {
+        "sv": "Torktumlare",
+        "en": "Tumble dryer",
+        "fi": "Kuivausrumpu"
+      },
+      "kind": "dryer"
+    },
+    {
+      "id": "fridge",
+      "name": "Kyl/frys (kompressor)",
+      "category": "cooling",
+      "phases": 1,
+      "power_w": 120,
+      "power_tol": 0.5,
+      "dur_min_s": 120,
+      "dur_max_s": 2400,
+      "confidence": 0.3,
+      "src": [
+        "kelly2015",
+        "helen"
+      ],
+      "names": {
+        "sv": "Kyl/frys (kompressor)",
+        "en": "Fridge/freezer (compressor)",
+        "fi": "Jääkaappi/pakastin (kompressori)"
+      }
+    },
+    {
+      "id": "heatpump_compressor",
+      "name": "Värmepump (kompressor)",
+      "category": "heating",
+      "phases": 1,
+      "power_w": 1200,
+      "power_tol": 0.7,
+      "dur_min_s": 600,
+      "dur_max_s": 86400,
+      "confidence": 0.2,
+      "names": {
+        "sv": "Värmepump (kompressor)",
+        "en": "Heat pump (compressor)",
+        "fi": "Lämpöpumppu (kompressori)"
+      },
+      "kind": "air_heat_pump"
+    },
+    {
+      "id": "sauna_heater",
+      "name": "Bastuaggregat",
+      "category": "heating",
+      "phases": 3,
+      "power_w": 7500,
+      "power_tol": 0.35,
+      "dur_min_s": 10,
+      "dur_max_s": 14400,
+      "confidence": 0.45,
+      "src": [
+        "sahkoteho2019"
+      ],
+      "names": {
+        "sv": "Bastuaggregat",
+        "en": "Sauna heater",
+        "fi": "Kiuas"
+      },
+      "kind": "sauna",
+      "elements": true
+    },
+    {
+      "id": "water_heater_3ph",
+      "name": "Varmvattenberedare (3-fas)",
+      "category": "water",
+      "phases": 3,
+      "power_w": 3000,
+      "power_tol": 0.35,
+      "dur_min_s": 300,
+      "dur_max_s": 21600,
+      "confidence": 0.3,
+      "src": [
+        "sahkoteho2019"
+      ],
+      "names": {
+        "sv": "Varmvattenberedare (3-fas)",
+        "en": "Water heater (3-phase)",
+        "fi": "Lämminvesivaraaja (3-vaihe)"
+      },
+      "kind": "water_heater"
+    },
+    {
+      "id": "ev_charger_3ph",
+      "name": "Elbilsladdning (3-fas)",
+      "category": "ev",
+      "phases": 3,
+      "power_w": 8000,
+      "power_tol": 0.5,
+      "dur_min_s": 900,
+      "dur_max_s": 86400,
+      "confidence": 0.4,
+      "mask": true,
+      "src": [
+        "sahkoteho2019"
+      ],
+      "names": {
+        "sv": "Elbilsladdning (3-fas)",
+        "en": "EV charging (3-phase)",
+        "fi": "Sähköauton lataus (3-vaihe)"
+      },
+      "kind": "ev"
+    },
+    {
+      "id": "ev_charger_1ph",
+      "name": "Elbilsladdning (1-fas)",
+      "category": "ev",
+      "phases": 1,
+      "power_w": 2200,
+      "power_tol": 0.4,
+      "dur_min_s": 900,
+      "dur_max_s": 86400,
+      "confidence": 0.2,
+      "mask": true,
+      "src": [
+        "sahkoteho2019"
+      ],
+      "names": {
+        "sv": "Elbilsladdning (1-fas)",
+        "en": "EV charging (1-phase)",
+        "fi": "Sähköauton lataus (1-vaihe)"
+      },
+      "kind": "ev"
+    },
+    {
+      "id": "water_heater_1ph",
+      "name": "Varmvattenberedare (1-fas)",
+      "category": "water",
+      "phases": 1,
+      "power_w": 2000,
+      "power_tol": 0.25,
+      "dur_min_s": 300,
+      "dur_max_s": 21600,
+      "confidence": 0.2,
+      "src": [
+        "sahkoteho2019"
+      ],
+      "names": {
+        "sv": "Varmvattenberedare (1-fas)",
+        "en": "Water heater (1-phase)",
+        "fi": "Lämminvesivaraaja (1-vaihe)"
+      },
+      "kind": "water_heater"
+    },
+    {
+      "id": "block_heater",
+      "name": "Motorvärmare",
+      "category": "heating",
+      "phases": 1,
+      "power_w": 500,
+      "power_tol": 0.4,
+      "dur_min_s": 1200,
+      "dur_max_s": 14400,
+      "confidence": 0.25,
+      "src": [
+        "sahkoteho2019"
+      ],
+      "names": {
+        "sv": "Motorvärmare",
+        "en": "Engine block heater",
+        "fi": "Lohkolämmitin"
+      },
+      "kind": "car_heater"
+    },
+    {
+      "id": "cabin_heater",
+      "name": "Kupévärmare",
+      "category": "heating",
+      "phases": 1,
+      "power_w": 1500,
+      "power_tol": 0.35,
+      "dur_min_s": 600,
+      "dur_max_s": 10800,
+      "confidence": 0.2,
+      "src": [
+        "sahkoteho2019"
+      ],
+      "names": {
+        "sv": "Kupévärmare",
+        "en": "Car cabin heater",
+        "fi": "Sisätilanlämmitin"
+      },
+      "kind": "car_heater"
+    }
+  ],
+  "sources": {
+    "sahkoteho2019": "Harsia et al., Sähköteho-opas 2019, Tampere University (ISBN 978-952-03-1078-3). Facts only, cited.",
+    "helen": "Helen Oy, Elapparaternas elförbrukning i siffror (consumption figures of electric appliances). Facts only, cited.",
+    "kelly2015": "Kelly & Knottenbelt, Neural NILM, ACM BuildSys 2015 (UK-DALE): appliance on-power thresholds and minimum on/off times, as tabulated in arXiv:2010.16050. Facts only, cited.",
+    "nilm_metadata": "nilmtk/nilm_metadata, central appliance metadata, Apache License 2.0."
+  },
+  "_fields": {
+    "kind": "Which household appliance this is (ev, sauna, water_heater, air_heat_pump, car_heater, dishwasher, washer, dryer). A kind the household says it does not have is never guessed.",
+    "elements": "true: equal heating elements, one per phase, that a thermostat may switch one at a time. While the appliance is running, a pulse of one element's power on one or two phases is the same appliance.",
+    "hours": "Added to the score by the time of day the event started: night is 22-06. A dishwasher on a timer runs at night; an oven does not."
+  }
+}
