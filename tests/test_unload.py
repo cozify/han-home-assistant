@@ -65,6 +65,10 @@ async def test_learning_keeps_running_when_the_platforms_refuse_to_unload(hass, 
     with patch.object(hass.config_entries, "async_unload_platforms", AsyncMock(return_value=False)):
         assert not await hass.config_entries.async_unload(entry.entry_id)
     assert entry.runtime_data.nilm is rt and hass.data[DOMAIN][OWNER] == entry.entry_id
+    # the entry cannot be unloaded after a failed unload: stop what runs, so no timer is left behind
+    await entry.runtime_data.coordinator.async_shutdown()
+    await rt.async_stop()
+    await hass.async_block_till_done()
 
 
 def _usable(db) -> bool:
