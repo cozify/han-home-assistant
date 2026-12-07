@@ -99,7 +99,7 @@ after 60 days without activity; if the watch has stopped, enable it again under 
   (`node tests/js/run-templates.mjs`): it generates the dashboard in every language and runs every
   button-card `[[[ … ]]]` template. A template that throws renders nothing, and no Python test sees it.
 
-**Required on `main`** (ruleset "Protect default branch"): `Hassfest`, `HACS`, `Dashboard templates`
+**Required on `main`** (ruleset "Protect default branch"): `Hassfest`, `HACS`, `Dashboard templates`, `Sanity`
 and the checks of the two supported Home Assistant releases (now `pytest (HA 2026.11)` and
 `pytest (HA 2026.12)`). When the window moves, change these names in the ruleset once the new checks have passed on that pull request and
 before merging it: the pull request no longer runs the old check, so it would wait for it for ever.
