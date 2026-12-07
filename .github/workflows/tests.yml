@@ -41,3 +41,18 @@ jobs:
 
       - name: "Run tests"
         run: python -m pytest -q
+
+  dashboard:
+    runs-on: "ubuntu-latest"
+    name: "Dashboard templates"
+    steps:
+      - name: "Check out code"
+        uses: "actions/checkout@v6"
+
+      - name: "Set up Node"
+        uses: "actions/setup-node@v6"
+        with:
+          node-version: "24"
+
+      - name: "Run every button-card template"
+        run: node tests/js/run-templates.mjs
