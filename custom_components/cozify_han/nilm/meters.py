@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 
 MIN_CHANGE_W = 150.0        # device changes smaller than this are not used
 SHARE_MIN_CHANGE_W = 300.0  # minute-to-minute change needed to learn phase shares
+CAL_MIN_OBS = 12            # observations before an estimating device (a heat pump) is corrected to the meter
+CAL_RANGE = (0.4, 2.5)      # ... and how far off its own figure may be
 SHARE_MIN_OBS = 6           # minute observations (about three on/off changes) before a device is subtracted
 MATCH_WINDOW_S = 45.0       # a device change this close to a cycle start names it
 CHANGING_WINDOW_S = 60.0    # cycles starting this close to a subtracted device's change are masked
@@ -28,6 +30,12 @@ MIRROR_HITS = 3             # ... for this many minutes (and mostly so) is the m
 TWIN_MIN_W = 300.0          # two devices both above this ...
 TWIN_TOL = 0.15             # ... within 15 % of each other ...
 TWIN_HITS = 3               # ... for this many minutes measure the same load (a car and its charger)
+SAME_MIN_W = 20.0           # two devices that move in the same minute ...
+SAME_MOVE_W = 5.0           # ... by at least this much ...
+COUNTER_MIN_KWH = 0.02      # two energy counters above this that both moved ...
+COUNTER_MOVE_KWH = 0.001    # ... by at least this since the last reading ...
+COUNTER_TOL = (0.002, 0.02) # ... and read the same (max(0.002 kWh, 2 %)) are one load too
+SAME_TOL = (2.0, 0.02)      # ... to the same value (max(2 W, 2 %)) show one load: indoor units of one outdoor unit
 RUNNING_W = 30.0            # a metered device counts as running above this ...
 SETTLE_S = 300.0            # readings this soon after start-up are the starting level, not changes
 STANDBY_STEP_W = 25.0       # a standby level wanders a little; less than this (or 30 %) is not a change
@@ -80,12 +88,33 @@ class Meter:
         """Switches faster than it reports: its readings lag the meter, so it is never subtracted."""
         return self.role == "" and self.short >= PULSED_N
 
+    @property
+    def estimates(self) -> bool:
+        """A heat pump works its power out; a plug or a charger measures it."""
+        return self.role == "climate"
+
+    def scale(self) -> float:
+        """What the meter sees per watt the device reports: 1 for a device that measures.
+
+        A heat pump's own figure is an estimate. The meter moves when the compressor does, so the
+        same comparison that finds its phase also tells how much the estimate is off.
+        """
+        if not self.estimates or self.pulsed or self.mirror or self.n < CAL_MIN_OBS or self.sxx <= 0:
+            return 1.0
+        total = sum(max(0.0, v / self.sxx) for v in self.sxy)
+        return total if CAL_RANGE[0] <= total <= CAL_RANGE[1] else 1.0
+
     def shares(self) -> list[float] | None:
         if self.pulsed or self.mirror or self.n < SHARE_MIN_OBS or self.sxx <= 0:
             return None
         s = [min(1.0, max(0.0, v / self.sxx)) for v in self.sxy]
         total = sum(s)
-        if not 0.6 <= total <= 1.4:
+        if self.estimates:
+            s = [max(0.0, v / self.sxx) for v in self.sxy]
+            total = sum(s)
+            if not CAL_RANGE[0] <= total <= CAL_RANGE[1]:
+                return None
+        elif not 0.6 <= total <= 1.4:
             return None
         # All of the device's power passes this meter; a slow sensor only blurs the estimate.
         return [v / total for v in s]
@@ -95,6 +124,9 @@ class Meters:
     def __init__(self, on_learned: Callable[[Meter], None] | None = None) -> None:
         self.meters: dict[str, Meter] = {}
         self._on_learned = on_learned
+        self.known_twins: set[frozenset] = set()        # pairs found earlier (kept over a restart)
+        self.on_twin: Callable[[str, str], None] | None = None
+        self._twin_miss: dict[frozenset, int] = {}
         self._minute: int | None = None
         self._acc_han = [0.0, 0.0, 0.0]
         self._acc_dev: dict[str, float] = {}
@@ -146,9 +178,10 @@ class Meters:
             price = self.price_at(ts) if self.price_at else None
             for m in self.meters.values():
                 if m.watts > 0:
-                    m.wh += m.watts * hours
+                    real = m.watts * m.scale()
+                    m.wh += real * hours
                     if price is not None:
-                        m.cost += m.watts * hours / 1000.0 * price / 100.0
+                        m.cost += real * hours / 1000.0 * price / 100.0
         self._last_ts = ts
         minute = int(ts // 60)
         if self._minute is not None and minute != self._minute and self._acc_n:
@@ -209,12 +242,52 @@ class Meters:
 
     def _check_twins(self, dev: dict[str, float]) -> None:
         """A car and its charger both report the same charging: count it once."""
+        hit = self._twin_hit
         big = [(eid, v) for eid, v in dev.items() if v >= TWIN_MIN_W and eid in self.meters]
         for i, (a, va) in enumerate(big):
             for b, vb in big[i + 1:]:
                 if abs(va - vb) <= TWIN_TOL * max(va, vb):
-                    self.meters[b].twins[a] = self.meters[b].twins.get(a, 0) + 1
-                    self.meters[a].twins[b] = self.meters[a].twins.get(b, 0) + 1
+                    hit(a, b)
+        # Several indoor units of one heat pump each report the outdoor unit's power: the same
+        # value, changing in the same minute. Counted once, whatever the power.
+        moved = [(eid, v) for eid, v in dev.items() if eid in self.meters and eid in self._prev_dev
+                 and abs(v - self._prev_dev[eid]) >= SAME_MOVE_W and max(v, self._prev_dev[eid]) >= SAME_MIN_W]
+        for i, (a, va) in enumerate(moved):
+            for b, vb in moved[i + 1:]:
+                top = max(va, vb)
+                if abs(va - vb) <= max(SAME_TOL[0], SAME_TOL[1] * top):
+                    if top < TWIN_MIN_W:        # above it the rule before has counted this minute
+                        hit(a, b)
+                elif abs(va - vb) > TWIN_TOL * top:
+                    pair = frozenset((a, b))
+                    self._twin_miss[pair] = self._twin_miss.get(pair, 0) + 1
+
+    def _twin_hit(self, a: str, b: str) -> None:
+        self.meters[b].twins[a] = self.meters[b].twins.get(a, 0) + 1
+        self.meters[a].twins[b] = self.meters[a].twins.get(b, 0) + 1
+        pair = frozenset((a, b))
+        if pair not in self.known_twins and self.is_twin(a, b):
+            self.known_twins.add(pair)
+            if self.on_twin:
+                self.on_twin(a, b)
+
+    def counters_read(self, kwh: dict[str, float]) -> None:
+        """Energy counters of the measured devices, read now and then (entity id of the meter -> kWh).
+
+        Two counters that both moved since the last reading and show the same value are one load,
+        also when the devices report no power at all (indoor units of one heat pump).
+        """
+        prev, self._prev_kwh = getattr(self, "_prev_kwh", {}), dict(kwh)
+        moved = [(e, v) for e, v in kwh.items() if e in self.meters and e in prev
+                 and abs(v - prev[e]) >= COUNTER_MOVE_KWH and v >= COUNTER_MIN_KWH]
+        for i, (a, va) in enumerate(moved):
+            for b, vb in moved[i + 1:]:
+                top = max(va, vb)
+                if abs(va - vb) <= max(COUNTER_TOL[0], COUNTER_TOL[1] * top):
+                    self._twin_hit(a, b)
+                elif abs(va - vb) > TWIN_TOL * top:
+                    pair = frozenset((a, b))
+                    self._twin_miss[pair] = self._twin_miss.get(pair, 0) + 1
 
     # --- outputs ------------------------------------------------------------
     def residual(self, p: list[float]) -> list[float]:
@@ -222,14 +295,20 @@ class Meters:
         out = list(p)
         for m in self.subtracted():
             if m.watts > 0:
-                s = m.shares()
+                s, k = m.shares(), m.scale()
                 for i in range(3):
-                    out[i] -= m.watts * s[i]
+                    out[i] -= m.watts * k * s[i]
         return out
 
     def is_twin(self, a: str, b: str) -> bool:
         ma = self.meters.get(a)
-        return ma is not None and ma.twins.get(b, 0) >= TWIN_HITS
+        if ma is None or b not in self.meters:
+            return False
+        pair = frozenset((a, b))
+        if pair in self.known_twins:
+            return True
+        hits = ma.twins.get(b, 0)
+        return hits >= TWIN_HITS and hits > 4 * self._twin_miss.get(pair, 0)
 
     def group_of(self, eid: str) -> str:
         """The device that stands for a load measured by several devices (the charger before the car)."""

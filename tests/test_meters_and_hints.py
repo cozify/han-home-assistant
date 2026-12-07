@@ -403,3 +403,99 @@ def test_standby_is_not_running_and_a_charger_start_is_not_another_appliance():
     assert m.match(1000.0, 4898.0, 150.0) == "Wallbox Right"
     m.mark("sensor.right", 2000.0)                           # the charger went unavailable
     assert m.charger_busy(2030.0) and not m.charger_busy(3000.0)
+
+
+# --- 1.21.6: indoor units of one heat pump report the outdoor unit's power ---------------------
+
+def _split(m, levels, names=("sensor.a_current_power", "sensor.b_current_power", "sensor.c_current_power"), other=None):
+    t = 0.0
+    for i, w in enumerate(levels):
+        for eid in names:
+            m.set_value(eid, t, float(w))
+        if other:
+            m.set_value(other, t, [40.0, 95.0, 60.0, 130.0][i % 4])
+        for _ in range(6):
+            m.han_sample(t, [300 + w / 3] * 3)
+            t += 10
+    return t
+
+
+def test_indoor_units_of_one_heat_pump_are_one_load():
+    """Three rooms each showed the same 1.5 kWh: it is one compressor, to be counted once."""
+    m = Meters()
+    found = []
+    m.on_twin = lambda a, b: found.append({a, b})
+    for eid, name in (("sensor.a_current_power", "Issis rum"), ("sensor.b_current_power", "Kontoret"),
+                      ("sensor.c_current_power", "Sovrummet")):
+        m.add(eid, name)
+    m.add("sensor.plug_power", "Lampa")
+    _split(m, [120, 180, 150, 220, 140, 260, 170, 230], other="sensor.plug_power")
+    assert len([x for x in m.shown() if x.name != "Lampa"]) == 1          # one appliance, not three
+    assert not m.is_twin("sensor.a_current_power", "sensor.plug_power")   # a plug that moves too is its own
+    assert len(found) == 3
+    # ... and it is remembered: after a restart they are one load from the first minute
+    again = Meters()
+    again.known_twins = {frozenset(p) for p in found}
+    for eid in ("sensor.a_current_power", "sensor.b_current_power", "sensor.c_current_power"):
+        again.add(eid, eid)
+    assert again.is_twin("sensor.a_current_power", "sensor.c_current_power")
+
+
+def test_twins_are_kept_in_the_store():
+    from custom_components.cozify_han.nilm import Store
+    s = Store(":memory:")
+    s.save_twin("sensor.b", "sensor.a")
+    s.save_twin("sensor.a", "sensor.b")
+    assert s.load_twins() == {frozenset(("sensor.a", "sensor.b"))}
+
+
+def test_counters_that_move_together_are_one_load_even_without_power():
+    """The indoor units reported no power at all, only the same energy today: 0.033, 0.034, 0.034 kWh."""
+    m = Meters()
+    for eid in ("sensor.a_current_power", "sensor.b_current_power", "sensor.c_current_power", "sensor.plug_power"):
+        m.add(eid, eid)
+    for i in range(5):
+        k = 0.030 + 0.004 * i
+        m.counters_read({"sensor.a_current_power": k, "sensor.b_current_power": k + 0.001,
+                         "sensor.c_current_power": k, "sensor.plug_power": 0.4 + 0.1 * i})
+    assert m.is_twin("sensor.a_current_power", "sensor.b_current_power")
+    assert m.is_twin("sensor.b_current_power", "sensor.c_current_power")
+    assert not m.is_twin("sensor.a_current_power", "sensor.plug_power")
+
+
+# --- 1.21.6: a heat pump's own figure is an estimate; the meter gives the real level ------------
+
+def _cooling(m, eid, real_per_reported, minutes=40):
+    t = 0.0
+    for minute in range(minutes):
+        w = [0, 600, 600, 1100, 1100, 400, 400, 0][minute % 8] * 1.0
+        m.set_value(eid, t, w)
+        for _ in range(6):
+            m.han_sample(t, [250.0, 250.0 + w * real_per_reported, 250.0])
+            t += 10
+    return t
+
+
+def test_a_heat_pump_estimate_is_corrected_to_the_meter():
+    m = Meters()
+    m.add("sensor.ac_current_power", "Panasonic AC Multisplitter", role="climate")
+    t = _cooling(m, "sensor.ac_current_power", 1.3)          # it draws 30 % more than it says
+    ac = m.meters["sensor.ac_current_power"]
+    assert abs(ac.scale() - 1.3) < 0.05
+    assert [round(x, 1) for x in ac.shares()] == [0.0, 1.0, 0.0]
+    m.set_value("sensor.ac_current_power", t, 1000.0)
+    left = m.residual([250.0, 250.0 + 1300.0, 250.0])
+    assert all(abs(v - 250) < 80 for v in left), left         # the real 1.3 kW is taken out, not the reported 1.0
+    wh_reported = sum([0, 600, 600, 1100, 1100, 400, 400, 0]) * 5 / 60.0
+    assert ac.wh > wh_reported * 1.1                           # the energy follows once the level is known
+
+
+def test_a_plug_is_never_rescaled_and_a_wild_estimate_is_left_alone():
+    m = Meters()
+    m.add("sensor.plug_power", "Plug")
+    _cooling(m, "sensor.plug_power", 1.2)
+    assert m.meters["sensor.plug_power"].scale() == 1.0       # a plug measures: trust it
+    far = Meters()
+    far.add("sensor.ac_current_power", "AC", role="climate")
+    _cooling(far, "sensor.ac_current_power", 4.0)             # something else moved with it
+    assert far.meters["sensor.ac_current_power"].scale() == 1.0

@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS series (
 CREATE TABLE IF NOT EXISTS peaks (entity TEXT PRIMARY KEY, peak REAL);
 CREATE TABLE IF NOT EXISTS meter_names (entity TEXT PRIMARY KEY, name TEXT);
 CREATE TABLE IF NOT EXISTS wrong (sig_id TEXT, bucket TEXT, PRIMARY KEY (sig_id, bucket));
+CREATE TABLE IF NOT EXISTS twins (a TEXT, b TEXT, PRIMARY KEY (a, b));
 CREATE TABLE IF NOT EXISTS meters (
   entity TEXT PRIMARY KEY, sxx REAL, sxy1 REAL, sxy2 REAL, sxy3 REAL, n INTEGER
 );
@@ -619,6 +620,16 @@ class Store:
     def save_meter(self, entity: str, sxx: float, sxy: list[float], n: int) -> None:
         self.db.execute("INSERT OR REPLACE INTO meters VALUES (?,?,?,?,?,?)", (entity, sxx, *sxy, n))
         self.db.commit()
+
+    @_locked
+    def save_twin(self, a: str, b: str) -> None:
+        """Two devices that measure the same load (a car and its charger, indoor units of one heat pump)."""
+        self.db.execute("INSERT OR IGNORE INTO twins VALUES (?,?)", tuple(sorted((a, b))))
+        self.db.commit()
+
+    @_locked
+    def load_twins(self) -> set[frozenset]:
+        return {frozenset((r["a"], r["b"])) for r in self.db.execute("SELECT a, b FROM twins")}
 
     @_locked
     def load_meters(self) -> dict[str, tuple[float, list[float], int]]:
