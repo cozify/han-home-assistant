@@ -21,6 +21,11 @@ jobs:
           - ha: "2026.10"
             python: "3.14"
             phcc: "0.13.375"
+          # the current release: the test package lags behind, so HA itself is installed over it
+          - ha: "2026.12"
+            python: "3.14"
+            phcc: "0.13.375"
+            core: "2026.12.0"
     steps:
       - name: "Check out code"
         uses: "actions/checkout@v6"
@@ -38,6 +43,10 @@ jobs:
           if [ -n "${{ matrix.phcc }}" ]; then
             python -m pip install "pytest-homeassistant-custom-component==${{ matrix.phcc }}"
           fi
+          if [ -n "${{ matrix.core }}" ]; then
+            python -m pip install "homeassistant==${{ matrix.core }}"
+          fi
+          python -c "from homeassistant.const import __version__; print('Home Assistant', __version__)"
 
       - name: "Run tests"
         run: python -m pytest -q
