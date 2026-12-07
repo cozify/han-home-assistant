@@ -81,7 +81,7 @@ async def test_names_can_be_left_out(hass, mock_han, tmp_path):
     entry, rt = await _learning_home(hass, mock_han, tmp_path)
     made = await report.async_build(hass, entry, "appliances", "day", "x", False)
     whole = json.dumps(made["report"], ensure_ascii=False)
-    assert "Diskmaskin" not in whole and "appliance 1" in whole
+    assert "diskmaskin" not in whole.lower() and "appliance 1" in whole     # the signature ids too (p_diskmaskin)
 
 
 @on

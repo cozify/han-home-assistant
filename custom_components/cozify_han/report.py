@@ -166,7 +166,7 @@ def _options(options) -> dict:
     return out
 
 
-def _learning(hass: HomeAssistant, entry, since: float, limit: int, alias) -> dict | None:
+def _learning(hass: HomeAssistant, entry, since: float, limit: int, alias, names: bool = True) -> dict | None:
     """Executor: appliance learning as it stands, and the events since a time."""
     from . import describe, household
 
@@ -186,8 +186,17 @@ def _learning(hass: HomeAssistant, entry, since: float, limit: int, alias) -> di
             return alias(name)
         return others.setdefault(name, f"device {len(others) + 1}")
 
-    events = [[(device(v) if r[si] == "context" else alias(v)) if i == li else v for i, v in enumerate(r)]
-              for r in rows]
+    gi = cols.index("sig_id")
+    sigs: dict[str, str] = {}
+
+    def signature(sig):
+        """A personal signature's id is made from the appliance's name ("p_sauna", "desc:sauna")."""
+        if names or not isinstance(sig, str) or not sig.startswith(("p_", "desc:")):
+            return sig
+        return sigs.setdefault(sig, f"signature {len(sigs) + 1}")
+
+    events = [[(device(v) if r[si] == "context" else alias(v)) if i == li else signature(v) if i == gi else v
+               for i, v in enumerate(r)] for r in rows]
     by = rt.store.counts_by_source()
     today = rt.today()
     house = household.summary(entry.options)
@@ -248,7 +257,7 @@ async def async_build(hass: HomeAssistant, entry, area: str, when: str, text: st
               "meters_configured": len(hass.config_entries.async_entries(DOMAIN))}
 
     async def data(limit: int) -> dict:
-        learning = await hass.async_add_executor_job(_learning, hass, entry, since, limit, alias)
+        learning = await hass.async_add_executor_job(_learning, hass, entry, since, limit, alias, names)
         return json.loads(scrub(json.dumps({**base, "data": {**common, "learning": learning}}, ensure_ascii=False,
                                            default=str)))
 
