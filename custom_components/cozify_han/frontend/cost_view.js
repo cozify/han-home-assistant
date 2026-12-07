@@ -167,8 +167,8 @@ export function periodCharts({ periodEntity, kind, title, chart, texts = {} }) {
     };
     if (p.span) card.span = p.span;
     if (kind === "live") {
-      card.series = chart.series.map((serie) => {
-        const out = { ...serie };
+      card.series = chart.series.map((one) => {
+        const out = { ...one };
         if (p.statistics) out.statistics = p.statistics;
         else if (!out.curve || out.curve !== "stepline") out.group_by = p.group;
         return out;

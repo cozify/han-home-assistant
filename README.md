@@ -61,8 +61,6 @@ To try a release candidate before it is released, enable the **Pre-release** swi
 
 Options (**Configure** on the integration): update interval, live stream (on by default) and appliance learning.
 
-![Example view of the Cozify HAN Home Assistant page](images/Cozify_HAN_Home_Assistant_INFO.png)
-
 ## Ready-made dashboard
 
 **Settings → Dashboards → Add dashboard → Cozify HAN** (under *Community dashboards*). Its options are in the dashboard's raw configuration:

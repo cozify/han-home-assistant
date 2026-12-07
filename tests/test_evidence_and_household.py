@@ -146,11 +146,11 @@ async def test_export_groups_the_pulses_of_one_use_into_a_run(hass, mock_han, tm
     t0 = time.time() - 3600
     for start, seconds in ((0, 10), (40, 10), (60, 30), (100, 30), (2000, 50)):      # one coffee, then another
         rt.store.add_cycle(Cycle(t0 + start, t0 + start + seconds, [0.0, 1440.0, 0.0]), None, 1.0,
-                           "Jura E8 kaffemaskin", "user", "labelled")
+                           "Coffee machine", "user", "labelled")
     got = await hass.services.async_call(DOMAIN, "export_cycles", {}, blocking=True, return_response=True)
     assert got["run_columns"] == ["name", "start", "end", "pulses", "on_seconds", "wh"]
     first, second = got["runs"]
-    assert first[0] == "Jura E8 kaffemaskin" and first[3:] == [4, 80, 32.0] and round(first[2] - first[1]) == 130
+    assert first[0] == "Coffee machine" and first[3:] == [4, 80, 32.0] and round(first[2] - first[1]) == 130
     assert second[3:] == [1, 50, 20.0]
 
 
@@ -192,7 +192,7 @@ async def test_a_plug_that_switches_with_a_named_appliance_is_asked_about_and_it
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
     rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
     rt.engine.label(rt.store.add_cycle(Cycle(1000.0, 1050.0, [0.0, 1490.0, 0.0], [0.0, 0.0, 0.0], 0.0)),
-                    "Jura E8 kaffemaskin", "kitchen")
+                    "Coffee machine", "kitchen")
     rt.meters.add("sensor.plug_power", "Kaffemaskinen")
     plug = rt.meters.meters["sensor.plug_power"]
     plug.peak = 1450.0
@@ -206,13 +206,13 @@ async def test_a_plug_that_switches_with_a_named_appliance_is_asked_about_and_it
     key = f"same_{entry.entry_id}_kaffemaskinen"
     issue = ir.async_get(hass).async_get_issue(DOMAIN, key)
     assert issue is not None and issue.translation_placeholders == {
-        "device": "Kaffemaskinen", "appliance": "Jura E8 kaffemaskin"}
+        "device": "Kaffemaskinen", "appliance": "Coffee machine"}
     old = rt.store.add_cycle(Cycle(now - 60, now - 40, [0.0, 1465.0, 0.0]), None, 1.0, "Kaffemaskinen", "metered", "auto")
-    rt.store.add_usage([("2026-12-05", "Kaffemaskinen", 0.2, 0.01), ("2026-12-05", "Jura E8 kaffemaskin", 0.1, None)])
-    await rt.async_rename("Kaffemaskinen", "Jura E8 kaffemaskin")
+    rt.store.add_usage([("2026-12-05", "Kaffemaskinen", 0.2, 0.01), ("2026-12-05", "Coffee machine", 0.1, None)])
+    await rt.async_rename("Kaffemaskinen", "Coffee machine")
     await hass.async_block_till_done()
-    assert rt.store.get_cycle(old)[1]["label"] == "Jura E8 kaffemaskin"
-    assert round(rt.store.usage_since("2026-12-05")["Jura E8 kaffemaskin"][0], 2) == 0.3
+    assert rt.store.get_cycle(old)[1]["label"] == "Coffee machine"
+    assert round(rt.store.usage_since("2026-12-05")["Coffee machine"][0], 2) == 0.3
     assert ir.async_get(hass).async_get_issue(DOMAIN, key) is None
 
 

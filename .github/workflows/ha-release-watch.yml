@@ -60,12 +60,27 @@ jobs:
                 "- [ ] Release, so that the new minimum reaches the Marketplace.",
               ].join("\n"));
             }
-            for (const v of loaded) {
-              if (testable && !newer(v, testable)) {
-                await open(`The test package now covers Home Assistant ${v}: run the full tests on it`, [
-                  `pytest-homeassistant-custom-component ${phcc.info.version} brings Home Assistant ${pin[1]}.`,
-                  "",
-                  `- [ ] Move ${v} from the load check to the pytest matrix in \`.github/workflows/tests.yml\`, with the newest package for ${v}.`,
-                ].join("\n"));
+            // The package pins one HA release per version and may skip a month: look for a package
+            // version whose pin is exactly that month, newest first, and stop once the pins are older.
+            const versions = Object.keys(phcc.releases).filter((v) => /^[\d.]+$/.test(v))
+              .sort((a, b) => b.localeCompare(a, undefined, { numeric: true })).slice(0, 80);
+            const packageFor = async (v) => {
+              for (const pv of versions) {
+                const d = (await (await fetch(`https://pypi.org/pypi/pytest-homeassistant-custom-component/${pv}/json`)).json()).info.requires_dist || [];
+                const p = d.map((x) => x.match(/^homeassistant==([\d.]+)/)).find(Boolean);
+                if (!p) continue;
+                if (month(p[1]) === v) return { pv, ha: p[1] };
+                if (newer(v, month(p[1]))) return null;
               }
+              return null;
+            };
+            for (const v of loaded) {
+              if (!testable || newer(v, testable)) continue;
+              const hit = await packageFor(v);
+              if (!hit) { core.info(`no test package pins ${v}`); continue; }
+              await open(`The test package now covers Home Assistant ${v}: run the full tests on it`, [
+                `pytest-homeassistant-custom-component ${hit.pv} brings Home Assistant ${hit.ha}.`,
+                "",
+                `- [ ] Move ${v} from the load check to the pytest matrix in \`.github/workflows/tests.yml\`, with package ${hit.pv}.`,
+              ].join("\n"));
             }

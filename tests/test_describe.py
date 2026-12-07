@@ -105,7 +105,7 @@ def test_models_checked_against_the_manufacturer_1_21_1():
 
 
 def test_a_dishwasher_and_a_washing_machine_at_the_same_power_are_asked_about():
-    """Seen live 2026-12-06: the dishwasher's three heating steps were named after the washing machine."""
+    """A dishwasher's heating steps must not be named after a washing machine of the same power."""
     from custom_components.cozify_han.nilm import NilmEngine, Store
 
     def close(watts):
