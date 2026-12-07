@@ -241,13 +241,19 @@ def test_knowledge_is_data_elements_of_a_running_heater_and_the_time_of_day():
 
 
 async def test_the_setup_guide_is_offered_until_it_has_been_run(hass, mock_han, tmp_path):
-    """1.20.1: a HAN added before the guide existed says so (Repairs, and a button on the dashboard)."""
+    """The guide is offered on the dashboard; Repairs only asks for it when appliance learning is on."""
     from homeassistant.helpers import issue_registry as ir
     from custom_components.cozify_han.dashboard import meters
     mock_han()
     entry = await _setup(hass, {}, tmp_path)                 # as after an upgrade: no learning, nothing answered
     key = f"household_{entry.entry_id}"
-    assert ir.async_get(hass).async_get_issue(DOMAIN, key) is not None and meters(hass)[0]["setup"] is False
+    assert ir.async_get(hass).async_get_issue(DOMAIN, key) is None and meters(hass)[0]["setup"] is False
+    from custom_components.cozify_han.houses import update_issue
+    hass.config_entries.async_update_entry(entry, options={"appliance_learning": True, "_probe": 1})
+    update_issue(hass)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, key) is not None     # learning on, guide not run
+    hass.config_entries.async_update_entry(entry, options={})
+    await hass.async_block_till_done()
     flow = await hass.config_entries.options.async_init(entry.entry_id)
     flow = await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "guide"})
     assert flow["step_id"] == "guide"
