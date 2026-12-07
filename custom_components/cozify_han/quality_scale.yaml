@@ -1,6 +1,6 @@
 # Home Assistant Integration Quality Scale, rule by rule (https://contributors.home-assistant.io/core/quality-scale/).
 # Custom integrations have no tier and hassfest does not read this file; tests/test_quality_scale.py does.
-# Target: Bronze now, Gold next.
+# Target: one tier at a time. Bronze reached; Silver next, then Gold (see AGENTS.md).
 rules:
   # Bronze
   action-setup: done

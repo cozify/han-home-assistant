@@ -31,6 +31,42 @@ Contributors' guidelines are in `.github/CONTRIBUTING.md`.
 - **Versions:** semantic versioning, `X.Y.Z` (Z fixes, Y features, X needs action from users),
   release candidates `X.Y.Z-rcN`, tags without `v`.
 
+## Quality scale
+
+The target is the [Home Assistant integration quality scale](https://contributors.home-assistant.io/core/quality-scale/),
+one tier at a time: **Bronze now (reached), then Silver, then Gold**. Custom integrations get no tier
+and the Marketplace shows none; the scale is our own bar. Every rule and its state is in
+`custom_components/cozify_han/quality_scale.yaml` (`done`, `todo`, or `exempt` with a reason).
+hassfest does not read the file for custom integrations, so `tests/test_quality_scale.py` checks that
+every rule is listed and that Bronze has no `todo` (extend the check to each tier as it is reached). A change that breaks a `done`
+rule is a bug; a change that completes a rule updates the file in the same pull request.
+
+**Bronze** (20 rules) is what it takes to be a sound integration: set up from the UI with a config
+flow that tests the connection before creating the entry and allows one entry per device; setup fails
+cleanly (`ConfigEntryNotReady`) when the device is unreachable; config-flow tests cover every path;
+per-entry state in `entry.runtime_data`; actions registered in `async_setup`; a shared coordinator
+and base entity (`coordinator.py`, `entity.py`); entities with a unique id and `has_entity_name`;
+polling at a sensible interval; brand images; README covering what it is, installing, removing and
+the actions. Here it is reached; conditions, triggers and dependencies are exempt (there are none).
+
+**To Silver** (reliable in daily use), four rules are left:
+
+- `parallel-updates`: set `PARALLEL_UPDATES` in every platform module (`0` where entities only read
+  the coordinator, `1` where they write to the device).
+- `log-when-unavailable`: log once (info) when the HAN stops answering and once when it is back, not
+  on every failed poll.
+- `docs-configuration-parameters`: README describes every option of the options flow.
+- `test-coverage`: above 95 % for the integration's modules (`pytest --cov=custom_components.cozify_han`).
+
+Done already: action exceptions, unloading, entity availability, installation parameters, an owner;
+re-authentication is exempt (the local API needs no credentials).
+
+**Then Gold** (the best experience): `diagnostics` (redacted), `reconfiguration-flow` (change the
+host), `entity-translations`, `exception-translations` and `icon-translations` (names, errors and icons
+from `translations/`/`icons.json` instead of code), `entity-disabled-by-default` (rarely used
+entities off), README `docs-known-limitations` and `docs-troubleshooting`. Platinum adds
+`strict-typing`.
+
 ## Supported Home Assistant versions
 
 The two latest monthly Home Assistant releases are **supported**: their checks block the merge, and a

@@ -2,6 +2,22 @@
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.1.1-rc2 – 2026-12-07
+
+Everything in 1.1.1-rc1, plus groundwork for the Home Assistant integration quality scale (Bronze): the integration now names its entities the way Home Assistant recommends, keeps its state where Home Assistant expects it and has its actions registered once. Nothing changes in how it works.
+
+**Do I need to do anything?** No. Entity ids, history, automations and the dashboard stay as they are. Two names can look different: if you have renamed the Cozify HAN device, its entities' names now start with your device name; and appliance entities (appliance learning) are named "Cozify HAN Sauna" instead of "Sauna". Names you have given entities yourself are kept.
+
+<details>
+<summary>Technical details</summary>
+
+- Entities set `has_entity_name`; the name is the device name plus the entity's own name.
+- Per-entry state lives in `entry.runtime_data`; the actions are registered in `async_setup`.
+- `quality_scale.yaml` lists every rule of the quality scale and its state.
+- The full tests run on Home Assistant 2026.7–2026.12.
+
+</details>
+
 ## 1.1.1-rc1 – 2026-12-07
 
 You choose the language of the entity names: **English** or **Home Assistant's language**. Finnish, Swedish and English are supported; with any other language the names are in English. In 1.1.0 the names always followed the language of Home Assistant, although the release notes said that names stay as they are.
