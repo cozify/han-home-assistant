@@ -23,4 +23,4 @@ jobs:
       - name: "No notes files, build output, secrets or tool names; translations complete; version not backwards"
         run: |
           python -m pip install -q awesomeversion
-          python tools/pr_check.py ${{ github.event_name == 'pull_request' && format('--base {0}', github.event.pull_request.base.sha) || '' }}
+          python tools/pr_check.py ${{ github.event_name == 'pull_request' && format('--base {0} --base-ref {1}', github.event.pull_request.base.sha, github.event.pull_request.base.ref) || '' }}
