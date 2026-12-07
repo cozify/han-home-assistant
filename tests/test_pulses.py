@@ -1,4 +1,4 @@
-"""1.19.0: short pulses. The fixture is a real coffee (Jura E8 behind a plug, 2026-12-06 09:47 UTC)."""
+"""1.19.0: short pulses. The fixture is a coffee machine brewing two cups behind a smart plug."""
 import pytest
 
 from custom_components.cozify_han.nilm import Library, NilmEngine, Store
@@ -6,7 +6,7 @@ from custom_components.cozify_han.nilm.detector import StepDetector
 from custom_components.cozify_han.nilm.meters import Meters
 from custom_components.cozify_han.nilm.signatures import Cycle
 
-# Phase L2 every 10 s from 09:46:32; L1 and L3 had no steps.
+# Phase L2 every 10 s; L1 and L3 have no steps.
 L2 = [220, 201, 193, 164, 168, 179, 171, 135, 181, 1600, 140, 213, 178, 1622, 166, 1574, 1621, 1720,
       153, 1591, 564, 1574, 226, 199, 149, 184, 197]
 
@@ -15,7 +15,7 @@ def _engine():
     eng = NilmEngine(Store(":memory:"), Library.load_seed("sv"))
     # the cold start the user named the same morning: 1490 W on L2 for 50 s
     eng.label(eng.store.add_cycle(Cycle(1000.0, 1050.0, [0.0, 1490.0, 0.0], [0.0, 0.0, 0.0], 0.0)),
-              "Jura E8 kaffemaskin", "kitchen")
+              "Coffee machine", "kitchen")
     return eng
 
 
@@ -26,9 +26,9 @@ def test_a_coffee_is_all_pulses_of_the_coffee_machine(lead):
     for i, w in enumerate(L2[8 - lead:] + [190, 185, 180, 188]):
         eng.feed(t0 + i * 10, [521.0, float(w), 207.0])
     rows = eng.store.db.execute("SELECT * FROM cycles WHERE start >= ?", (t0,)).fetchall()
-    named = [r for r in rows if r["label"] == "Jura E8 kaffemaskin"]
+    named = [r for r in rows if r["label"] == "Coffee machine"]
     assert 4 <= len(named) <= 6
-    assert not [r for r in rows if r["label"] != "Jura E8 kaffemaskin"]      # nothing left to ask about
+    assert not [r for r in rows if r["label"] != "Coffee machine"]      # nothing left to ask about
     on_time = sum(r["end"] - r["start"] for r in named)
     assert 60 <= on_time <= 90
     wh = sum((r["end"] - r["start"]) * abs(r["dp2"]) / 3600.0 for r in named)
@@ -45,7 +45,7 @@ def test_one_noisy_sample_is_not_a_pulse_but_a_short_kettle_is():
 
 def test_a_plug_that_pulses_is_not_subtracted_and_stays_running_between_pulses():
     m = Meters()
-    m.add("sensor.plug", "Jura E8 kaffemaskin")
+    m.add("sensor.plug", "Coffee machine")
     plug = m.meters["sensor.plug"]
     plug.sxx, plug.sxy, plug.n = 1e6, [0.0, 1e6, 0.0], 10             # its phase is known
     assert plug.shares()
@@ -61,8 +61,8 @@ def test_a_plug_that_pulses_is_not_subtracted_and_stays_running_between_pulses()
 
 
 def test_a_pulse_after_a_small_drift_and_phases_that_fall_a_reading_apart():
-    """Seen live 2026-12-06 10:23 UTC: a 2 kW hob pulse was lost after the level had drifted 50 W,
-    and a two-phase pulse left its on-step open (shown as running for hours)."""
+    """A 2 kW hob pulse must not be lost after the level has drifted 50 W,
+    and a two-phase pulse must not leave its on-step open (shown as running for hours)."""
     det = StepDetector()
     out = []
     for i, w in enumerate([475, 481, 525, 548, 527, 2627, 2596, 1681, 532, 538, 537, 539, 523]):
@@ -79,7 +79,7 @@ def test_a_pulse_after_a_small_drift_and_phases_that_fall_a_reading_apart():
 
 
 async def test_a_toaster_on_the_coffee_machines_phase_is_not_the_coffee_machine(hass, mock_han, tmp_path):
-    """Seen live 2026-12-06 18:01: 1397 W on L2 for 140 s was named Jura while its plug showed 0 W."""
+    """1397 W on L2 for 140 s must not be named the coffee machine while its plug shows 0 W."""
     import time
     from custom_components.cozify_han.const import DOMAIN
     from .test_appliance_learning import _setup
@@ -87,12 +87,12 @@ async def test_a_toaster_on_the_coffee_machines_phase_is_not_the_coffee_machine(
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
     rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
     rt.engine.label(rt.store.add_cycle(Cycle(1000.0, 1050.0, [0.0, 1490.0, 0.0], [0.0, 0.0, 0.0], 0.0)),
-                    "Jura E8 kaffemaskin", "kitchen")
-    rt.meters.add("sensor.plug_power", "Jura E8 kaffemaskin")
+                    "Coffee machine", "kitchen")
+    rt.meters.add("sensor.plug_power", "Coffee machine")
     plug = rt.meters.meters["sensor.plug_power"]
     plug.peak = 1450.0
     now = time.time()
-    sig = next(s for s in rt.engine.library.sigs if s.name == "Jura E8 kaffemaskin")
+    sig = next(s for s in rt.engine.library.sigs if s.name == "Coffee machine")
     toast = Cycle(now - 150, now - 10, [0.0, 1397.0, 0.0], [0.0, 0.0, 0.0], 0.0)
     assert rt._judge(sig, toast) == "new"                     # the plug saw nothing: left for the user to name
     rt.meters.set_value("sensor.plug_power", now - 100, 1440.0)

@@ -447,6 +447,7 @@ function priceColor(hass, pr, lo, hi) {
 const comma_of = (l) => (l === "en" ? "." : ",");
 const tariffNames = (l) => Object.fromEntries(["flat", "day", "night", "winter_day", "other_time"].map((k) => [k, T(l, "t_" + k)]));
 
+// advanced: the diagnostics view's path, or false
 function statusChips(m, e, l, hass, advanced) {
   const cards = [];
   const apps = m.appliances.map((id) => ({ id, n: esc(shortName(hass, id)) }));
@@ -464,7 +465,7 @@ function statusChips(m, e, l, hass, advanced) {
     cards.push(chipCard({ update: watch, visibility: [{ condition: "or", conditions: [
         ...(e.pi_0 ? [{ condition: "state", entity: e.pi_0, state: ["unavailable", "unknown"] }] : []),
         ...(e.data_source ? [{ condition: "state", entity: e.data_source, state: "polling" }] : [])] }],
-      tap: advanced ? { action: "navigate", navigation_path: "[[[ return '/' + window.location.pathname.split('/')[1] + '/diagnostics'; ]]]" }
+      tap: advanced ? { action: "navigate", navigation_path: `[[[ return '/' + window.location.pathname.split('/')[1] + '/${advanced}'; ]]]` }
         : { action: "none" }, htmlJs: `
       const p = ${JSON.stringify(e.pi_0 || null)}, d = ${JSON.stringify(e.data_source || null)};
       const ps = p && states[p] ? states[p].state : 'unavailable';
@@ -1226,11 +1227,11 @@ class CozifyHanDashboardStrategy extends HTMLElement {
       : await Promise.all([defined("button-card", 1500), defined("apexcharts-card", 1500), defined("sankey-chart", 1500)]);
     const lux = hasButton;
     const apex = lux && hasApex;
-    const build = (m) => {
+    const build = (m, diag = "diagnostics") => {  // diag: the diagnostics view's path
       const e = m.entities || {};
       const fuse = parseFloat((hass.states[e.conf_fuse] || {}).state) || 25;
       const cost = costTab(m, e, l, lux, apex, hass);
-      const views = [overview(m, e, l, lux, apex, fuse, hass, !!config.advanced), ...(cost ? [cost] : []),
+      const views = [overview(m, e, l, lux, apex, fuse, hass, config.advanced ? diag : false), ...(cost ? [cost] : []),
         appliancesView(m, e, l, lux, hass, lux && hasSankey)];
       if (config.advanced) views.push(techView(m, e, l, lux), diagnosticsView(m, e, l, hass, lux, fuse));
       if (!m.setup && views[0].sections) {
@@ -1256,7 +1257,7 @@ class CozifyHanDashboardStrategy extends HTMLElement {
     const go = (path) => ({ action: "navigate", navigation_path: `/${window.location.pathname.split("/")[1]}/${path}` });
     const views = [];
     meters.forEach((m, i) => {
-      const own = build(m), prefix = slug(m.title, i);
+      const prefix = slug(m.title, i), own = build(m, `${prefix}-diagnostics`);
       const links = own.slice(1).map((v) => ({ title: v.title, path: `${prefix}-${v.path}`, icon: v.path === "appliances" ? "mdi:home-lightning-bolt" : v.path === "technology" ? "mdi:chip" : "mdi:stethoscope" }));
       own.forEach((v, k) => {
         v.path = k === 0 ? prefix : `${prefix}-${v.path}`;

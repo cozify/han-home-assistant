@@ -132,7 +132,7 @@ heating step ...) with its power, phases and duration range from published sourc
 
 **`nilm/library/models.json`: known models.** One row per brand and model, with the facts from the
 manufacturer's documentation (`power_w`, `phases`, `element_w`, `elements`), where they come from
-(`src`) and, when someone has measured it, what the meter showed (`measured`). When a user writes that
+(`src`). When a user writes that
 model under *Configure → Household → Brand and model*, the model gets its own narrow starting signature
 (8 % tolerance instead of the kind's 35 %).
 
@@ -146,7 +146,8 @@ model under *Configure → Household → Brand and model*, the model gets its ow
 2. Look the model up in the manufacturer's own documentation (manual, data sheet, spare parts list).
    Every row needs a `src`. Do not add a row from a measurement alone, and do not copy figures from
    a shop page when the manual says otherwise.
-3. Compare with the measurement when there is one (power, phases, pulses) and write what was seen in
-   `measured`, with the date. If the two disagree, keep the manual's figures and note the difference.
+3. Compare with the measurement when there is one (power, phases, pulses). If the two disagree, keep
+   the manual's figures. Measurements stay out of the catalogue: it is public, and a measurement
+   describes one home.
 4. Add the row to `models.json` and a test line in `tests/test_evidence_and_household.py`. No other
    code changes.
