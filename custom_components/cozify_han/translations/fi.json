@@ -333,6 +333,9 @@
     },
     "nothing_to_confirm": {
       "message": "Tämä laite on jo vahvistettu: olet nimennyt sen tai laite mittaa sen itse. Vain ?-merkitty arvaus tarvitsee vahvistuksen."
+    },
+    "unknown_cycle": {
+      "message": "Laitetapahtumaa {cycle_id} ei ole."
     }
   },
   "issues": {

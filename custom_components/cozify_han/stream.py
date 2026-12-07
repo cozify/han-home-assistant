@@ -191,5 +191,8 @@ class HanStream:
             self._session_meters += 1
             if self._session_meters >= WORKING_AFTER_METERS:
                 self._session_data = True
+        if not self._coordinator.last_update_success:
+            # the coordinator logs a recovery only for its own poll; a stream message is the other way back
+            _LOGGER.info("The HAN answers again (live stream)")
         self._coordinator.async_set_updated_data(new)
         return kind == METER

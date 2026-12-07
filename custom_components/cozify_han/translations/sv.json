@@ -333,6 +333,9 @@
     },
     "nothing_to_confirm": {
       "message": "Den här apparaten är redan bekräftad: den är namngiven av dig eller mäts av en enhet. Bara en gissning märkt med ? behöver bekräftas."
+    },
+    "unknown_cycle": {
+      "message": "Det finns ingen apparathändelse {cycle_id}."
     }
   },
   "issues": {

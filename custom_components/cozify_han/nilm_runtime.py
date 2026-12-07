@@ -912,11 +912,11 @@ class NilmRuntime:
         """Rename an appliance, or merge it into another one by giving it that name."""
         new = (new or "").strip()
         if old not in self.appliances():
-            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_appliance")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="pick_appliance")
         if not new:
-            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="enter_name")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="enter_name")
         if old in self.thermal:
-            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="measured_name")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="measured_name")
         if old in self.metered_appliances():
             # A measured device takes your name. Give it the name of an appliance you already
             # named (the plug in front of the coffee machine) and the two are one from now on.
@@ -941,9 +941,9 @@ class NilmRuntime:
     async def async_forget(self, name: str) -> None:
         """Remove an appliance; its events are asked about again and the name is not guessed any more."""
         if name not in self.appliances():
-            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_appliance")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="pick_appliance")
         if name in self.metered_appliances() or name in self.thermal:
-            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="measured_name")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="measured_name")
         if self.source(name) == "recognised":
             # A wrong guess, not an appliance to forget: the events are asked about again and this
             # starter is not guessed for this kind of cycle; it may still be right for another kind.
@@ -966,9 +966,9 @@ class NilmRuntime:
     async def async_confirm(self, name: str) -> None:
         """A recognised guess is right: make it one of your own appliances."""
         if name not in self.appliances():
-            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_appliance")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="pick_appliance")
         if self.source(name) != "recognised":
-            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="nothing_to_confirm")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="nothing_to_confirm")
         category = self.appliances().get(name) or guess_category(name)
         def work():
             for cid in self.store.confirm_label(name):
@@ -1070,7 +1070,7 @@ class NilmRuntime:
     async def async_edit_apply(self, action: str) -> None:
         name = self.editing.get("name")
         if not name:
-            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_appliance")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="pick_appliance")
         if action == "rename":
             await self.async_rename(name, self.editing.get("new") or "")
         elif action == "forget":
@@ -1090,9 +1090,9 @@ class NilmRuntime:
         """Name the picked event with the name and category on the dashboard."""
         cid, name = self.naming.get("cycle_id"), (self.naming.get("name") or "").strip()
         if cid is None or self.unknown_event(cid) is None:
-            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_event")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="pick_event")
         if not name:
-            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="enter_name")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="enter_name")
         category = self.naming.get("category") or "other"
         if category == "other":
             category = guess_category(name)
@@ -1108,7 +1108,7 @@ class NilmRuntime:
         ev = self.unknown_event(self.naming.get("cycle_id"))
         choices = (ev or {}).get("choices") or []
         if ev is None or index >= len(choices):
-            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_event")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="pick_event")
         self.naming["name"] = choices[index]
         known = self.appliances().get(choices[index])
         if known:
@@ -1118,7 +1118,7 @@ class NilmRuntime:
     async def async_ignore_picked(self) -> None:
         cid = self.naming.get("cycle_id")
         if cid is None or self.unknown_event(cid) is None:
-            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_event")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="pick_event")
         await self.hass.async_add_executor_job(self.store.ignore, cid)
         self.naming = {"cycle_id": None, "name": "", "category": "other"}
         await self.hass.async_add_executor_job(self.refresh_stats)
@@ -1906,14 +1906,22 @@ def async_register_services(hass: HomeAssistant) -> None:
             raise ServiceValidationError("Appliance learning is not turned on")
         return runtimes[-1]
 
+    async def _cycle(cur: NilmRuntime, cycle_id: int) -> None:
+        """An action on an event that does not exist must fail, not do nothing."""
+        if await hass.async_add_executor_job(cur.store.get_cycle, cycle_id) is None:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="unknown_cycle",
+                                         translation_placeholders={"cycle_id": str(cycle_id)})
+
     async def _label(call: ServiceCall) -> None:
         cur = _runtime()
+        await _cycle(cur, call.data["cycle_id"])
         await hass.async_add_executor_job(
             cur.engine.label, call.data["cycle_id"], call.data["name"], call.data["category"])
         await cur.async_appliances_changed()
 
     async def _ignore(call: ServiceCall) -> None:
         cur = _runtime()
+        await _cycle(cur, call.data["cycle_id"])
         await hass.async_add_executor_job(cur.store.ignore, call.data["cycle_id"])
         await hass.async_add_executor_job(cur.refresh_stats)
         for ent in cur.listeners:

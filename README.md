@@ -59,7 +59,18 @@ To try a release candidate before it is released, enable the **Pre-release** swi
 2. Under *Discovered*, click **Add** on "Cozify HAN" and confirm.
 3. If it does not show up, click Add integration, search for "Cozify HAN", enter the IP address of your device (e.g. 192.168.1.10) and click Submit.
 
-Options (**Configure** on the integration): update interval, live stream (on by default) and appliance learning.
+What setup asks:
+
+| Field | What it is |
+|---|---|
+| **IP address** | Only when the HAN was not discovered: the address of the HAN on your network. Your router's list of connected devices shows it (the HAN's name starts with `cozify-han-`). |
+| **Name of this place (optional)** | A name such as Home or Cottage. Empty: `Cozify HAN (<address>)`. |
+| **Learn which appliances use the electricity (local, experimental)** | Switches on appliance learning (see below). Off by default. |
+| **How the home is heated** | District heating, direct electric heating, heat pump, or other (wood, oil, gas). Optional; it keeps the learning from suggesting what the home cannot have. |
+| **What the home has** | The big appliances: electric car, sauna, air source heat pump, water heater, floor heating, engine heater, dishwasher, washing machine, tumble dryer. Optional. |
+| **Brand and model (optional)** | Asked only for the appliances ticked above, for example "Harvia Kivi PI70". A model the integration knows gets an exact starting point. |
+
+Everything except the address can be left empty and changed later under **Configure** (see [Options](#options)).
 
 ### Removing
 
@@ -67,6 +78,55 @@ Settings → Devices & services → **Cozify HAN** → ⋮ → **Delete**. Then 
 (Settings → Marketplace → Cozify HAN → ⋮ → **Remove**) and restart Home Assistant. Nothing is changed on
 the device. Appliance learning keeps its database in Home Assistant's configuration folder
 (`.storage/cozify_han_appliances_*.db`); delete that file too if you do not want to keep what it learned.
+
+## Options
+
+**Settings → Devices & services → Cozify HAN → Configure** opens a menu. Each page changes only its own settings.
+
+**Integration**
+
+| Option | Default | What it does |
+|---|---|---|
+| **Update interval (s)** | 5 | How often the meter is read when there is no live stream, 5 to 60 seconds. |
+| **Live stream (SSE) when the HAN supports it, polling as fallback (experimental)** | on | Readings pushed by the HAN over `GET /sse`. Without `/sse`, or when the stream stops, the integration polls. |
+| **Entity names** | Home Assistant's language | *English* or *Home Assistant's language* for the names of the sensors and other entities. Entity ids stay the same. HANs added before 1.1.1 keep English. |
+| **Appliance learning (experimental)** | off | Recognises appliances from the meter readings, locally. |
+| **Known loads to mask (e.g. EV charger status)** | none | Entities that tell when a known load, such as an EV charger, is running (a charging state); power steps while it runs are left out of the learning. |
+| **Devices that give hints (switches, plugs, sensors)** | none | Entities whose changes help to name the events that happen at the same time. |
+| **Use devices around the house automatically (switches, plugs, chargers, heat pumps, temperatures)** | on | Power sensors are subtracted from the readings and name events directly; switches, heat pumps and temperatures become hints. |
+| **Devices to leave out** | none | Entities the automatic hints must not use, for example a second whole-house meter. |
+
+**Price and tariffs** (four short pages). Amounts include VAT; decimals can be written with a comma or a point; leave 0 for what does not apply.
+
+| Option | Default | What it does |
+|---|---|---|
+| **Seller's margin on the spot price (c/kWh)** | 0 | Added to every spot price; not used with a fixed price. |
+| **Monthly fee of the electricity contract** | 0 | Per month, in the HAN's currency. |
+| **Electricity tax (c/kWh)** | 0 | Added to every kWh. |
+| **Monthly fee of the transfer** | 0 | Per month, in the HAN's currency. |
+| Transfer tariff | Flat | *Flat* (one price), *Day and night* (two prices by the hours) or *Seasonal* (winter day, Monday to Saturday in the daytime hours, and other time). The next page asks only what the choice needs. |
+| **Transfer price** / **Day price** / **Winter day price (c/kWh)** | 0 | The transfer price, or the day or winter day price. |
+| **Night price** / **Other time price (c/kWh)** | 0 | The price for the rest of the time (day and night, seasonal). |
+| **Daytime starts (hour)** / **Daytime ends (hour)** | 7 / 22 | The daytime hours, local time (day and night, seasonal). |
+| **Winter season starts (day.month)** / **Winter season ends (day.month)** | 1.11 / 31.3 | The winter season, inclusive (seasonal). |
+| **Cheap hours per day** | 6 | *Cheap Electricity Now* is on during this many of the day's cheapest hours (1 to 23). |
+| **Price is low below (c/kWh)** / **Price is high from (c/kWh)** | 10 / 20 | The price colours of the dashboard; low must be below high. |
+
+**House and rooms**
+
+| Option | What it does |
+|---|---|
+| **Name of this place** | The name of this HAN's entry (Home, Cottage). |
+| **Rooms measured by this meter** | The Home Assistant areas whose devices this meter measures. Empty: all rooms. Matters with several HANs; a room belongs to one meter. |
+| **Test device: do not show as a house** | For a HAN on a test bench. |
+
+**Household**: **How the home is heated**, **What the home has** and **Brand and model**, the same questions as at setup.
+
+**Setup guide**: the setup questions again, starting with **Learn which appliances use the electricity (local, experimental)**, then the household.
+
+**Tell about an appliance**: **Name**, **Brand and model** and **Description** in your own words. The learning uses what it understands to name the appliance. Writing the same name again changes the description; only the name removes it.
+
+**Report a problem**: **What is it about?**, **When did it happen?**, **What happened?** and **Include the names of my appliances**. The next page gives a finished mail to Cozify support and a report file; nothing is sent from Home Assistant.
 
 ## Ready-made dashboard
 

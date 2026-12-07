@@ -13,6 +13,9 @@ from homeassistant.util import slugify
 from .const import DOMAIN
 from .entity import CozifyBaseEntity
 
+# The coordinator fetches the data, so updates need no limit
+PARALLEL_UPDATES = 0
+
 ICONS = {
     "heating": "mdi:fire",
     "sauna": "mdi:fire",

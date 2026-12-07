@@ -19,6 +19,9 @@ from .const import DEFAULT_PREFER_SSE, DOMAIN
 from .entity import CozifyBaseEntity
 from .stream import HanStream
 
+# The coordinator fetches the data, so updates need no limit
+PARALLEL_UPDATES = 0
+
 _LOGGER = logging.getLogger(__name__)
 
 # Unit shown for the price sensor: the HAN reports prices in minor currency
@@ -656,10 +659,6 @@ class CozifyDataSourceSensor(CozifyBaseEntity, SensorEntity):
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
         self._attr_device_class = SensorDeviceClass.ENUM
         self._attr_options = ["sse", "polling"]
-
-    @property
-    def available(self) -> bool:
-        return True
 
     @property
     def native_value(self):

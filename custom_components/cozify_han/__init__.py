@@ -73,9 +73,11 @@ async def update_listener(hass: HomeAssistant, entry: ConfigEntry):
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload the integration."""
+    if not await hass.config_entries.async_unload_platforms(entry, ["sensor", *LATER_PLATFORMS]):
+        return False
     han = entry.runtime_data
     if han.nilm is not None:
         await han.nilm.async_stop()
         han.nilm = None
     release_nilm(hass, entry.entry_id)
-    return await hass.config_entries.async_unload_platforms(entry, ["sensor", *LATER_PLATFORMS])
+    return True

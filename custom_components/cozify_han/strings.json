@@ -333,6 +333,9 @@
     },
     "nothing_to_confirm": {
       "message": "This appliance is already confirmed: it is named by you or measured by a device. Only a guess marked with ? needs confirming."
+    },
+    "unknown_cycle": {
+      "message": "There is no appliance event {cycle_id}."
     }
   },
   "issues": {

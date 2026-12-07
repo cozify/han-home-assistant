@@ -14,6 +14,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
+try:    # Home Assistant 2026.12+: the coordinator logs an unreachable device once, at info level
+    from homeassistant.helpers.update_coordinator import UpdateFailedUnreachable
+except ImportError:     # older releases log the first failure (once) themselves
+    UpdateFailedUnreachable = UpdateFailed
+
 from .config_flow import unique_id_from_info
 from .const import DOMAIN
 
@@ -167,7 +172,9 @@ async def async_setup_han(hass: HomeAssistant, entry: ConfigEntry) -> HanData:
     # 2. Coordinator: the meter readings on every poll, the rest only when due
     # A meter that many things read at once does not always answer in time. One missed reading
     # must not turn every sensor "unavailable": the earlier values are kept for up to a minute.
-    missed = {"since": None, "count": 0}
+    # "data" is what the coordinator held when the misses began: a stream message in between
+    # replaces it, and the next miss starts a new minute.
+    missed = {"since": None, "count": 0, "data": None}
 
     async def async_update_data():
         combined_data = {}
@@ -182,19 +189,21 @@ async def async_setup_han(hass: HomeAssistant, entry: ConfigEntry) -> HanData:
                 combined_data["prices"] = await async_fetch_prices()
                 if missed["count"]:
                     _LOGGER.debug("The meter answers again after %s missed readings", missed["count"])
-                missed["since"], missed["count"] = None, 0
+                missed["since"], missed["count"], missed["data"] = None, 0, None
                 return combined_data
         except Exception as err:
             earlier = coordinator.data if coordinator is not None else None
+            if missed["since"] is not None and earlier is not missed["data"]:
+                missed["since"], missed["count"] = None, 0      # the stream delivered in between
             missed["count"] += 1
             if missed["since"] is None:
-                missed["since"] = monotonic()
+                missed["since"], missed["data"] = monotonic(), earlier
             if earlier and monotonic() - missed["since"] < KEEP_ON_MISS_SECONDS:
                 _LOGGER.debug("No answer from the meter (%s in a row), keeping the earlier values: %r",
                               missed["count"], err)
                 return earlier
-            _LOGGER.error("Could not read the meter: %s", err or type(err).__name__)
-            raise UpdateFailed(f"No connection to the device: {err or type(err).__name__}")
+            # Not logged here: the coordinator logs the first failure and the recovery, once each
+            raise UpdateFailedUnreachable(f"No connection to the device: {err or type(err).__name__}") from err
 
     coordinator = None
 
