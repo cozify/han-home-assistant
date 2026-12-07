@@ -250,6 +250,14 @@
       },
       "nilm_edit": {
         "name": "Apparat att ändra"
+      },
+      "nilm_period": {
+        "name": "Förbrukningsperiod",
+        "state": {
+          "today": "I dag",
+          "week": "7 dagar",
+          "month": "Månad"
+        }
       }
     },
     "text": {

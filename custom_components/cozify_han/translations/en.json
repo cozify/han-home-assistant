@@ -250,6 +250,14 @@
       },
       "nilm_edit": {
         "name": "Appliance to change"
+      },
+      "nilm_period": {
+        "name": "Consumption period",
+        "state": {
+          "today": "Today",
+          "week": "7 days",
+          "month": "Month"
+        }
       }
     },
     "text": {

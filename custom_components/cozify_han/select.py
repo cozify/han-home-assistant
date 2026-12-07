@@ -15,6 +15,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         EventSelect(coordinator, entry, rt, info, "nilm_pick", "Event To Name", "mdi:help-circle-outline"),
         CategorySelect(coordinator, entry, rt, info, "nilm_category", "Appliance Category", "mdi:shape-outline"),
         EditSelect(coordinator, entry, rt, info, "nilm_edit", "Appliance To Change", "mdi:pencil"),
+        PeriodSelect(coordinator, entry, rt, info, "nilm_period", "Consumption Period", "mdi:calendar-range"),
     ])
 
 
@@ -105,3 +106,20 @@ class CategorySelect(NamingEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         self._rt.async_set_naming(category=option)
+
+
+PERIODS = ["today", "week", "month"]
+
+
+class PeriodSelect(NamingEntity, SelectEntity):
+    """The period the dashboard shows where the electricity went for: today, 7 days or this month."""
+
+    _attr_options = PERIODS
+
+    @property
+    def current_option(self) -> str:
+        return self._rt.flow_period if self._rt.flow_period in PERIODS else "today"
+
+    async def async_select_option(self, option: str) -> None:
+        self._rt.flow_period = option if option in PERIODS else "today"
+        self.async_write_ha_state()
