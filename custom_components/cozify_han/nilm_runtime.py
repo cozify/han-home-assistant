@@ -1814,7 +1814,20 @@ def _load_model(path: str) -> Model | None:
     return m
 
 
-OWNER = "nilm_owner"     # the one entry whose appliance learning runs (one database, no entry column yet)
+OWNER = "nilm_owner"     # the entry whose runtime is running now (cleared when it stops)
+
+
+def learning_owner(hass: HomeAssistant) -> str | None:
+    """The one HAN whose appliance learning runs: the oldest entry that has it on and is enabled.
+
+    One database without an entry column holds the learning, so it must always belong to the same
+    HAN: derived from the entries (kept in their order across restarts), never from which entry
+    happened to start first.
+    """
+    for e in hass.config_entries.async_entries(DOMAIN):
+        if e.options.get("appliance_learning") and e.disabled_by is None:
+            return e.entry_id
+    return None
 
 
 def release_nilm(hass: HomeAssistant, entry_id: str) -> None:
@@ -1827,12 +1840,12 @@ async def async_setup_nilm(hass: HomeAssistant, entry) -> NilmRuntime | None:
     if not entry.options.get("appliance_learning", False):
         return None
     data = hass.data.setdefault(DOMAIN, {})
-    owner = data.get(OWNER)
-    if owner not in (None, entry.entry_id):
-        _LOGGER.warning("Appliance learning already runs for another Cozify HAN. It works for one HAN at a "
-                        "time for now, so it stays off for %s", entry.title)
+    owner = learning_owner(hass)
+    if owner != entry.entry_id or data.get(OWNER) not in (None, entry.entry_id):
+        _LOGGER.warning("Appliance learning is on for another Cozify HAN. It works for one HAN at a time "
+                        "for now, so it stays off for %s", entry.title)
         return None
-    data[OWNER] = entry.entry_id        # claimed before the first await, so two entries cannot both start
+    data[OWNER] = entry.entry_id
     store = rt = None
     try:
         path = hass.config.path(f".storage/{DOMAIN}_appliances.db")

@@ -35,8 +35,14 @@ async def test_learning_runs_for_one_han_at_a_time(hass, mock_han, tmp_path):
     assert f"nilm_{first.entry_id}" in hass.data[DOMAIN]
     assert "nilm_second_entry" not in hass.data[DOMAIN]
 
+    # The owner does not change because the other HAN starts first (a restart, a reload)
     assert await hass.config_entries.async_unload(first.entry_id)
     await hass.async_block_till_done()
+    assert await hass.config_entries.async_reload(second.entry_id)
+    await hass.async_block_till_done()
+    assert "nilm_second_entry" not in hass.data[DOMAIN]
+    # Only when the first HAN no longer learns does the second one
+    hass.config_entries.async_update_entry(first, options={"appliance_learning": False})
     assert await hass.config_entries.async_reload(second.entry_id)
     await hass.async_block_till_done()
     assert "nilm_second_entry" in hass.data[DOMAIN]
