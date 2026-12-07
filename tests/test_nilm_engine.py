@@ -1,5 +1,4 @@
 """Tests for the appliance learning engine (no Home Assistant needed)."""
-import importlib.util
 import sys
 from pathlib import Path
 

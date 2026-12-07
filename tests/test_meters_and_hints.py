@@ -32,7 +32,7 @@ def _charge(meters, charger, t0, minutes, kw_by_minute, base=(300.0, 300.0, 300.
 
 def test_phase_shares_are_learned_and_subtracted():
     m = Meters()
-    m.add("sensor.wallbox_power", "Polestar")
+    m.add("sensor.wallbox_power", "Acme Car")
     # charging power steps up and down every few minutes
     _charge(m, "sensor.wallbox_power", 0, 30, lambda i: [0, 6, 6, 3, 3, 9, 9, 0][i % 8])
     shares = m.meters["sensor.wallbox_power"].shares()
@@ -208,8 +208,8 @@ async def test_learning_status_sensor(hass, mock_han, tmp_path):
 def test_a_copy_of_the_meter_is_never_subtracted():
     """Another integration showing this same HAN must not be subtracted from it (1.8.1)."""
     meters = Meters()
-    meters.add("sensor.other_han_power", "Cozify HAN (SN-A01-0638)")
-    meters.add("sensor.other_han_phase_2_power", "Cozify HAN (SN-A01-0638)")
+    meters.add("sensor.other_han_power", "Cozify HAN (SN-A01-0000)")
+    meters.add("sensor.other_han_phase_2_power", "Cozify HAN (SN-A01-0000)")
     meters.add("sensor.heater", "Heater")
     t = 1_000_000.0
     for minute in range(12):
@@ -233,12 +233,12 @@ def test_a_copy_of_the_meter_is_never_subtracted():
 async def test_other_han_integrations_and_offered_power_are_not_followed(hass, mock_han, tmp_path):
     hass.config.config_dir = str(tmp_path)
     reg = er.async_get(hass)
-    other = MockConfigEntry(domain="cozify_hub_dev")
+    other = MockConfigEntry(domain="other_integration")
     other.add_to_hass(hass)
     from homeassistant.helpers import device_registry as dr
     dev = dr.async_get(hass).async_get_or_create(
-        config_entry_id=other.entry_id, identifiers={("cozify_hub_dev", "han")}, name="Cozify HAN (SN-A01-0638)")
-    copy = reg.async_get_or_create("sensor", "cozify_hub_dev", "han_power", device_id=dev.id,
+        config_entry_id=other.entry_id, identifiers={("other_integration", "han")}, name="Cozify HAN (SN-A01-0000)")
+    copy = reg.async_get_or_create("sensor", "other_integration", "han_power", device_id=dev.id,
                                    original_device_class="power", config_entry=other)
     offered = reg.async_get_or_create("sensor", "ocpp", "left_power_offered", suggested_object_id="left_power_offered",
                                       original_device_class="power")
@@ -263,7 +263,7 @@ async def test_other_han_integrations_and_offered_power_are_not_followed(hass, m
 
 def test_twins_are_counted_once_and_energy_is_measured():
     m = Meters()
-    m.add("sensor.car_charging_power", "Polestar")
+    m.add("sensor.car_charging_power", "Acme Car")
     m.add("sensor.wallbox_charging_power", "Wallbox Left")
     t = 0.0
     for minute in range(30):                               # both report the same charging
@@ -340,7 +340,7 @@ async def test_measured_device_is_an_appliance_with_todays_energy(hass, mock_han
 def test_charger_stands_for_the_car_and_two_chargers_learn_apart():
     """1.13.1: the charger is the appliance, not the car; two cars charging at once do not mix."""
     m = Meters()
-    m.add("sensor.car", "Polestar 4", role="vehicle")
+    m.add("sensor.car", "Acme Car", role="vehicle")
     m.add("sensor.left", "Wallbox Left", role="charger")
     m.add("sensor.right", "Wallbox Right", role="charger")
     t = 0.0
@@ -371,7 +371,7 @@ def test_charger_stands_for_the_car_and_two_chargers_learn_apart():
 def test_charger_is_shown_at_once_but_a_car_only_when_followed():
     """1.13.2: a charger already charging at start-up is an appliance right away."""
     m = Meters()
-    m.add("sensor.car", "Polestar 4", role="vehicle")
+    m.add("sensor.car", "Acme Car", role="vehicle")
     m.add("sensor.left", "Wallbox Left", role="charger")
     m.add("sensor.plug", "TV", role="")
     m.set_value("sensor.left", 0, 6000.0)
@@ -506,7 +506,7 @@ def test_a_car_and_its_charger_are_found_from_the_energy_of_the_day():
     m = Meters()
     m.add("sensor.left_power", "Wallbox Left", role="charger")
     m.add("sensor.right_power", "Wallbox Right", role="charger")
-    m.add("sensor.car_power", "Polestar 4 SUV", role="vehicle")
+    m.add("sensor.car_power", "Acme Car SUV", role="vehicle")
     day = {"sensor.left_power": 23.6, "sensor.right_power": 0.0, "sensor.car_power": 23.2}
     m.energy_read(day)
     m.energy_read(day)

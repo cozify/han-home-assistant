@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .pricing import DEFAULTS as PRICE_DEFAULTS, TRANSFER_TYPES, parse_day_month
+from .pricing import DEFAULTS as PRICE_DEFAULTS, parse_day_month
 from .const import DEFAULT_PREFER_SSE, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)

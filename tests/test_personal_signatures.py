@@ -1,5 +1,4 @@
 """Naming an appliance that has several power levels, and naming earlier cycles (1.4.1)."""
-import sqlite3
 
 from custom_components.cozify_han.nilm import NilmEngine, Store
 from custom_components.cozify_han.nilm.signatures import Cycle

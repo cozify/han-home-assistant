@@ -5,7 +5,6 @@ import functools
 import math
 import sqlite3
 import threading
-import time
 from pathlib import Path
 
 from .categories import guess_category
@@ -189,24 +188,6 @@ class Store:
                 " AND status IN ('labelled','auto') AND end IS NOT NULL ORDER BY end"):
             out[r["label"]] = {"start": r["start"], "end": r["end"],
                                "power_w": round(abs(r["dp1"]) + abs(r["dp2"]) + abs(r["dp3"]))}
-        return out
-
-    @_locked
-    def labelled_cycles(self, since: float) -> list[tuple[str, float, float]]:
-        """(label, rough energy in Wh, start) of each labelled cycle: on-step power x duration."""
-        out = []
-        for r in self.db.execute(
-                "SELECT label, dp1, dp2, dp3, start, end FROM cycles WHERE label IS NOT NULL"
-                " AND end IS NOT NULL AND start>=?", (since,)):
-            w = abs(r["dp1"]) + abs(r["dp2"]) + abs(r["dp3"])
-            out.append((r["label"], w * (r["end"] - r["start"]) / 3600.0, r["start"]))
-        return out
-
-    def energy_by_label(self, since: float) -> dict[str, float]:
-        """Rough energy per label (Wh) since a time."""
-        out: dict[str, float] = {}
-        for label, wh, _ in self.labelled_cycles(since):
-            out[label] = out.get(label, 0.0) + wh
         return out
 
     @_locked
@@ -641,10 +622,3 @@ class Store:
     def load_meters(self) -> dict[str, tuple[float, list[float], int]]:
         return {r["entity"]: (r["sxx"], [r["sxy1"], r["sxy2"], r["sxy3"]], r["n"])
                 for r in self.db.execute("SELECT * FROM meters")}
-
-    @_locked
-    def prune(self, days: int = 120) -> None:
-        cutoff = time.time() - days * 86400
-        self.db.execute("DELETE FROM cycles WHERE start<? AND status!='labelled'", (cutoff,))
-        self.db.execute("DELETE FROM context WHERE ts<?", (cutoff,))
-        self.db.commit()

@@ -40,10 +40,10 @@ async def test_house_step_sets_name_and_rooms(hass, mock_han):
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "house"})
     assert result["type"] is FlowResultType.FORM and result["step_id"] == "house"
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"house_name": "Laxvägen", "appliance_areas": [kitchen]})
+        result["flow_id"], {"house_name": "Exempelvägen", "appliance_areas": [kitchen]})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
-    assert entry.title == "Laxvägen" and entry.options["appliance_areas"] == [kitchen]
+    assert entry.title == "Exempelvägen" and entry.options["appliance_areas"] == [kitchen]
     assert "appliance_exclude_areas" not in entry.options and entry.options["prefer_sse"] is False
     assert excluded_areas(hass, entry) == {far}
 

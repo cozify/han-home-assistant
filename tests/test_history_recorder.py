@@ -120,8 +120,6 @@ async def test_todays_charging_is_read_from_history(
 
 async def test_past_days_are_filled_from_history(recorder_mock, hass, mock_han, tmp_path, no_learning_setup_poll):
     """1.15.6: the week and month views do not start empty."""
-    import time as _t
-    from custom_components.cozify_han.nilm.signatures import Cycle
     mock_han()
     hass.config.config_dir = str(tmp_path)
     entry = MockConfigEntry(domain=DOMAIN, data={CONF_HOST: HOST}, options={"appliance_learning": True},
