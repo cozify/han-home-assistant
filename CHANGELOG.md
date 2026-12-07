@@ -54,9 +54,15 @@ The biggest update since the first release. Readings now arrive as a live stream
 - Firmware without `/sse` keeps being polled as before; the integration checks for the stream again every 15 minutes.
 - Existing entries get the HAN's serial number as their unique id at the first start, so discovery recognises them and does not offer them again.
 
+### Known limitations of appliance learning (experimental)
+
+- It runs for one Cozify HAN at a time: with several HANs, the first one that turns it on learns and the others keep it off (a warning in the log). The data of several houses in one database comes later.
+- Its local database is not trimmed yet and is kept when the integration is removed (`.storage/cozify_han_appliances.db`; delete it by hand to start over).
+- *Learn from history* and the first start of the day read a lot of recorded data on a busy installation; Home Assistant can be slow for a moment while it runs.
+
 ### Quality
 
-- 186 automated tests (pytest-homeassistant-custom-component) run on every change on GitHub, together with hassfest and the Marketplace (HACS action) validation, including a check that every entity from 1.0.14 keeps its unique id, entity id and name.
+- Automated tests (pytest-homeassistant-custom-component) run on every change on GitHub, together with hassfest and the Marketplace (HACS action) validation, including a check that every entity from 1.0.14 keeps its unique id, entity id and name.
 - In daily use on a real installation (firmware 1.0.1.17) since November 2026.
 
 <details>
