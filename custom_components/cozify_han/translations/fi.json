@@ -250,6 +250,14 @@
       },
       "nilm_edit": {
         "name": "Muutettava laite"
+      },
+      "nilm_period": {
+        "name": "Kulutusjakso",
+        "state": {
+          "today": "Tänään",
+          "week": "7 päivää",
+          "month": "Kuukausi"
+        }
       }
     },
     "text": {

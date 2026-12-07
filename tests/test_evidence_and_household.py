@@ -321,3 +321,22 @@ async def test_indoor_units_become_one_heat_pump_with_its_own_name(hass, mock_ha
         rt.meters._twin_hit("sensor.c_current_power", "sensor.d_current_power")
     assert rt.meters.meters["sensor.d_current_power"].name == "Panasonic AC Multisplitter"
     await hass.async_block_till_done()                  # the refresh each new pair asked for
+
+
+async def test_the_flow_chart_can_show_today_a_week_or_the_month(hass, mock_han, tmp_path):
+    """1.22.2: a period picker for where the electricity went; each appliance has its week and month."""
+    from homeassistant.helpers import entity_registry as er
+    from homeassistant.util import dt as dt_util
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    sel = er.async_get(hass).async_get_entity_id("select", DOMAIN, f"{entry.entry_id}_nilm_period")
+    assert hass.states.get(sel).state == "today"
+    assert hass.states.get(sel).attributes["options"] == ["today", "week", "month"]
+    await hass.services.async_call("select", "select_option", {"entity_id": sel, "option": "week"}, blocking=True)
+    assert hass.states.get(sel).state == "week" and rt.flow_period == "week"
+    day = dt_util.now().date().isoformat()
+    rt.store.add_usage([(day, "Gone plug", 3.0, None)])
+    rt.history = rt.periods()
+    assert rt.period_kwh("week", "Gone plug") == 0.0            # not an appliance now: not a part of the chart
+    assert rt.period_kwh("month", "Nothing") == 0.0

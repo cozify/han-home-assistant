@@ -205,6 +205,7 @@ class NilmRuntime:
         self.history_running: dict | None = None
         # What the user is naming from the dashboard (select, text and button entities)
         self.naming: dict = {"cycle_id": None, "name": "", "category": "other"}
+        self.flow_period = "today"                  # what the dashboard's flow chart shows (not kept over a restart)
         self.stats: dict = {}
         self._stats_at = 0.0
         self._reliability_at = 0.0
@@ -846,6 +847,11 @@ class NilmRuntime:
             out[key] = {"total_kwh": round(max(total, known), 1), "base_kwh": round(base, 1), "appliances": rows[:20]}
             self.period_rows[key] = {r["name"]: r for r in every}     # every appliance, for its own details
         return out
+
+    def period_kwh(self, key: str, name: str) -> float:
+        """An appliance's energy over the last 7 days or this month (0 when it is not in the table)."""
+        shown = {r["name"] for r in ((self.history or {}).get(key) or {}).get("appliances", [])}
+        return (self.period_rows.get(key) or {}).get(name, {}).get("kwh", 0.0) if name in shown else 0.0
 
     def save_daily(self) -> None:
         """Executor: keep the measured devices' energy over a restart, and today's split for the week and month."""

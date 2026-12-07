@@ -68,7 +68,7 @@ const STR = {
     setup_hint: "Get started: three questions about your home", d_title: "Details", d_tap: "Tap an appliance for its consumption and cost.", d_now: "Now", d_today: "Today", d_week: "7 days", d_month: "This month", d_runs: "Runs today", d_last: "Last run", d_measured: "Measured by the device itself", d_derived: "Seen in its own temperature", d_named: "Named by you", d_guess: "A guess: confirm it if it is right", d_close: "Close",
     flow_base: "Always on", period_title: "Last 7 days and this month", p_week: "7 days", p_month: "Month", p_none: "Collected from today on. Come back tomorrow.", per_total: "Total", fix_title: "Change or remove an appliance", fix_help: "Pick an appliance. Write a new name to rename it; the name of another appliance merges the two. A guess marked with ? can be confirmed.", fix_new: "New name", fix_rename: "Rename", fix_confirm: "It is right", fix_remove: "Remove", fix_wrong: "Wrong or unknown", fix_wrong_q: "Is the guess wrong, or do you not know what this is? These events are asked about again, and this guess is not made for this kind of consumption any more.", fix_remove_q: "Remove this appliance? Its events are asked about again.", misplaced: "The meter never reacts to {0} devices. Are they in the right rooms? (Configure → House and rooms)",
     q_started: "something started that drew", q_for: "for", q_times: "This has happened {0} times lately. Name it once and all of them are named.", q_tap: "Tap what it was:", q_other: "Something else? Write its name", q_save: "Save name", q_later: "Ask me later", q_never: "Never ask about this", q_done: "All caught up. New events show up here when something unknown starts.", q_phase1: "one phase", q_phaseN: "{0} phases",
-    today_flow: "Where the electricity went today", flow_unknown: "Not identified", flow_known: "identified", flow_none: "No consumption measured yet today", flow_total: "Today",
+    today_flow: "Where the electricity went today", flow_title: "Where the electricity went", flow_week: "7 days", flow_month: "Month", flow_unknown: "Not identified", flow_known: "identified", flow_none: "No consumption measured yet today", flow_total: "Today",
     q_noclue: "No clue from your devices. What do you think it was?", q_none: "Nothing to ask about right now",
     q_waiting: "{0} more waiting", q_skip: "Not now", q_today: "Today", q_yesterday: "Yesterday", q_ran: "ran for", q_min: "min", q_name: "What was it called?",
     running_w: "Running", off_w: "Off", today_w: "today", report_btn: "Report a problem: Configure → Report a problem", needs_attention: "Needs attention", all_ok: "Everything works",
@@ -132,7 +132,7 @@ const STR = {
     setup_hint: "Kom igång: tre frågor om ditt hem", d_title: "Detaljer", d_tap: "Tryck på en apparat för att se förbrukning och kostnad.", d_now: "Nu", d_today: "I dag", d_week: "7 dagar", d_month: "Den här månaden", d_runs: "Körningar i dag", d_last: "Senaste körning", d_measured: "Mäts av enheten själv", d_derived: "Syns i sin egen temperatur", d_named: "Namngiven av dig", d_guess: "En gissning: bekräfta om den stämmer", d_close: "Stäng",
     flow_base: "Alltid på", period_title: "Senaste 7 dagarna och den här månaden", p_week: "7 dagar", p_month: "Månad", p_none: "Samlas in från och med i dag. Titta igen i morgon.", per_total: "Totalt", fix_title: "Ändra eller ta bort en apparat", fix_help: "Välj en apparat. Skriv ett nytt namn för att byta namn; en annan apparats namn slår ihop de två. En gissning märkt med ? kan bekräftas.", fix_new: "Nytt namn", fix_rename: "Byt namn", fix_confirm: "Den stämmer", fix_remove: "Ta bort", fix_wrong: "Fel eller okänd", fix_wrong_q: "Är gissningen fel, eller vet du inte vad det här är? Händelserna frågas om igen, och den här gissningen görs inte längre för den här sortens förbrukning.", fix_remove_q: "Ta bort den här apparaten? Dess händelser frågas om igen.", misplaced: "Mätaren reagerar aldrig på {0} enheter. Ligger de i rätt rum? (Konfigurera → Hus och rum)",
     q_started: "startade något som drog", q_for: "i", q_times: "Det här har hänt {0} gånger på sistone. Döp det en gång, så får alla namnet.", q_tap: "Tryck på vad det var:", q_other: "Något annat? Skriv namnet", q_save: "Spara namn", q_later: "Fråga senare", q_never: "Fråga aldrig om detta", q_done: "Allt är besvarat. Nya händelser visas här när något okänt startar.", q_phase1: "en fas", q_phaseN: "{0} faser",
-    today_flow: "Vart elen gick i dag", flow_unknown: "Inte identifierat", flow_known: "identifierat", flow_none: "Ingen förbrukning uppmätt ännu i dag", flow_total: "I dag",
+    today_flow: "Vart elen gick i dag", flow_title: "Vart elen gick", flow_week: "7 dagar", flow_month: "Månad", flow_unknown: "Inte identifierat", flow_known: "identifierat", flow_none: "Ingen förbrukning uppmätt ännu i dag", flow_total: "I dag",
     q_noclue: "Inga ledtrådar från dina enheter. Vad tror du det var?", q_none: "Inget att fråga om just nu",
     q_waiting: "{0} till väntar", q_skip: "Inte nu", q_today: "Idag", q_yesterday: "Igår", q_ran: "pågick i", q_min: "min", q_name: "Vad heter den?",
     running_w: "Igång", off_w: "Av", today_w: "i dag", report_btn: "Rapportera ett fel: Konfigurera → Rapportera ett fel", needs_attention: "Behöver åtgärd", all_ok: "Allt fungerar",
@@ -196,7 +196,7 @@ const STR = {
     setup_hint: "Aloita: kolme kysymystä kodistasi", d_title: "Tiedot", d_tap: "Napauta laitetta nähdäksesi kulutuksen ja kustannuksen.", d_now: "Nyt", d_today: "Tänään", d_week: "7 päivää", d_month: "Tämä kuukausi", d_runs: "Käyttökertoja tänään", d_last: "Viimeisin käyttö", d_measured: "Laite mittaa itse", d_derived: "Näkyy omassa lämpötilassaan", d_named: "Sinun nimeämäsi", d_guess: "Arvaus: vahvista, jos se on oikein", d_close: "Sulje",
     flow_base: "Aina päällä", period_title: "Viimeiset 7 päivää ja tämä kuukausi", p_week: "7 päivää", p_month: "Kuukausi", p_none: "Kerätään tästä päivästä alkaen. Katso huomenna uudelleen.", per_total: "Yhteensä", fix_title: "Muuta tai poista laite", fix_help: "Valitse laite. Kirjoita uusi nimi nimetäksesi sen uudelleen; toisen laitteen nimi yhdistää ne. ?-merkityn arvauksen voi vahvistaa.", fix_new: "Uusi nimi", fix_rename: "Nimeä uudelleen", fix_confirm: "Se on oikein", fix_remove: "Poista", fix_wrong: "Väärä tai tuntematon", fix_wrong_q: "Onko arvaus väärä, tai etkö tiedä mikä tämä on? Tapahtumista kysytään uudelleen, eikä tätä arvausta enää tehdä tällaiselle kulutukselle.", fix_remove_q: "Poistetaanko tämä laite? Sen tapahtumista kysytään uudelleen.", misplaced: "Mittari ei koskaan reagoi {0} laitteeseen. Ovatko ne oikeissa huoneissa? (Määritä → Talo ja huoneet)",
     q_started: "käynnistyi jotain, joka otti", q_for: "", q_times: "Tämä on tapahtunut {0} kertaa viime aikoina. Nimeä kerran, niin kaikki saavat nimen.", q_tap: "Napauta, mikä se oli:", q_other: "Jokin muu? Kirjoita nimi", q_save: "Tallenna nimi", q_later: "Kysy myöhemmin", q_never: "Älä kysy tästä enää", q_done: "Kaikkeen on vastattu. Uudet tapahtumat näkyvät tässä, kun jotain tuntematonta käynnistyy.", q_phase1: "yksi vaihe", q_phaseN: "{0} vaihetta",
-    today_flow: "Mihin sähkö meni tänään", flow_unknown: "Tunnistamaton", flow_known: "tunnistettu", flow_none: "Kulutusta ei ole vielä mitattu tänään", flow_total: "Tänään",
+    today_flow: "Mihin sähkö meni tänään", flow_title: "Mihin sähkö meni", flow_week: "7 päivää", flow_month: "Kuukausi", flow_unknown: "Tunnistamaton", flow_known: "tunnistettu", flow_none: "Kulutusta ei ole vielä mitattu tänään", flow_total: "Tänään",
     q_noclue: "Laitteistasi ei löytynyt vihjettä. Mikä se mielestäsi oli?", q_none: "Ei kysyttävää juuri nyt",
     q_waiting: "{0} odottaa vielä", q_skip: "Ei nyt", q_today: "Tänään", q_yesterday: "Eilen", q_ran: "kesti", q_min: "min", q_name: "Mikä sen nimi on?",
     running_w: "Päällä", off_w: "Pois", today_w: "tänään", report_btn: "Ilmoita viasta: Määritä → Ilmoita viasta", needs_attention: "Vaatii huomiota", all_ok: "Kaikki toimii",
@@ -591,26 +591,52 @@ const FLOW_COLORS = ["#ffb300", "#4fc3f7", "#ff7043", "#66bb6a", "#ab47bc", "#26
 // installed, glowing bars otherwise.
 function todayFlow(m, e, l, hass, lux, sankey) {
   if (!e.nilm_today) return [];
-  const head = heading(T(l, "today_flow"), "mdi:chart-sankey");
+  // The period is picked with three small buttons beside the heading (same row: the view gets no longer).
+  const sel = lux ? e.nilm_period : null;
+  const PER = [["today", T(l, "flow_total")], ["week", T(l, "flow_week")], ["month", T(l, "flow_month")]];
+  const pill = ([key, text]) => ({
+    type: "custom:button-card", name: text, show_icon: false, triggers_update: [sel],
+    tap_action: { action: "perform-action", perform_action: "select.select_option", target: { entity_id: sel }, data: { option: key } },
+    styles: {
+      card: [{ padding: "5px 2px" }, { "border-radius": "12px" },
+        { background: `[[[ return states['${sel}'] && states['${sel}'].state === '${key}' ? 'linear-gradient(135deg, rgba(255,213,79,0.38), rgba(255,213,79,0.10))' : 'rgba(255,255,255,0.04)'; ]]]` },
+        { border: `[[[ return states['${sel}'] && states['${sel}'].state === '${key}' ? '1px solid rgba(255,213,79,0.8)' : '1px solid rgba(255,255,255,0.10)'; ]]]` },
+        { "box-shadow": `[[[ return states['${sel}'] && states['${sel}'].state === '${key}' ? '0 0 12px rgba(255,213,79,0.45)' : 'none'; ]]]` }],
+      name: [{ "font-size": "12px" }, { "font-weight": "600" }, { "white-space": "nowrap" },
+        { color: `[[[ return states['${sel}'] && states['${sel}'].state === '${key}' ? '#ffd54f' : 'var(--secondary-text-color)'; ]]]` }],
+    } });
+  const head = sel
+    ? [{ ...heading(T(l, "flow_title"), "mdi:chart-sankey"), grid_options: { columns: 6, rows: "auto" } },
+      { type: "grid", columns: 3, square: false, cards: PER.map(pill), grid_options: { columns: 6, rows: "auto" } }]
+    : [heading(T(l, "today_flow"), "mdi:chart-sankey")];
+  const ATTR = { today: "energy_today_kwh", week: "energy_week_kwh", month: "energy_month_kwh" };
+  const chart = (key, text) => full({
+    type: "custom:sankey-chart", show_names: true, show_icons: false, height: 260, round: 1, wide: true,
+    unit_prefix: "k", energy_date_selection: false, min_state: 0.01,
+    sections: [
+      { entities: [{ entity_id: e.nilm_today, name: text, color: "#ffd54f",
+        ...(key === "today" ? {} : { attribute: `${key}_total_kwh`, unit_of_measurement: "kWh" }),
+        children: [...m.appliances, ...(e.nilm_base ? [e.nilm_base] : []), "cozify_han_unknown"] }] },
+      { entities: [
+        ...m.appliances.map((id, i) => ({ entity_id: id, attribute: ATTR[key], unit_of_measurement: "kWh",
+          name: shortName(hass, id) + guessMark(hass, id), color: FLOW_COLORS[i % FLOW_COLORS.length] })),
+        ...(e.nilm_base ? [{ entity_id: e.nilm_base, attribute: ATTR[key], unit_of_measurement: "kWh",
+          name: T(l, "flow_base"), color: "#5c6bc0" }] : []),
+        { entity_id: "cozify_han_unknown", type: "remaining_parent_state", name: T(l, "flow_unknown"), color: "#78909c" }] },
+    ] });
   if (sankey && m.appliances.length) {
-    return [head, full({
-      type: "custom:sankey-chart", show_names: true, show_icons: false, height: 260, round: 1, wide: true,
-      unit_prefix: "k", energy_date_selection: false, min_state: 0.01,
-      sections: [
-        { entities: [{ entity_id: e.nilm_today, name: T(l, "flow_total"), color: "#ffd54f",
-          children: [...m.appliances, ...(e.nilm_base ? [e.nilm_base] : []), "cozify_han_unknown"] }] },
-        { entities: [
-          ...m.appliances.map((id, i) => ({ entity_id: id, attribute: "energy_today_kwh", unit_of_measurement: "kWh",
-            name: shortName(hass, id) + guessMark(hass, id), color: FLOW_COLORS[i % FLOW_COLORS.length] })),
-          ...(e.nilm_base ? [{ entity_id: e.nilm_base, attribute: "energy_today_kwh", unit_of_measurement: "kWh",
-            name: T(l, "flow_base"), color: "#5c6bc0" }] : []),
-          { entity_id: "cozify_han_unknown", type: "remaining_parent_state", name: T(l, "flow_unknown"), color: "#78909c" }] },
-      ] })];
+    if (!sel) return [...head, chart("today", T(l, "flow_total"))];
+    return [...head, ...PER.map(([key, text]) => ({ type: "conditional", grid_options: { columns: "full", rows: "auto" },
+      conditions: [{ condition: "state", entity: sel, state: key }], card: chart(key, text) }))];
   }
-  if (!lux) return [head, full({ type: "entities", entities: [{ entity: e.nilm_today, name: T(l, "flow_total") }] })];
+  if (!lux) return [...head, full({ type: "entities", entities: [{ entity: e.nilm_today, name: T(l, "flow_total") }] })];
   const comma = l === "en" ? "." : ",";
-  return [head, luxPanel({ entity: e.nilm_today, update: [e.nilm_today], rgbJs: "AMBER", htmlJs: `
-    const a = entity.attributes, rows = a.appliances || [], total = Number(entity.state) || 0;
+  return [...head, luxPanel({ entity: e.nilm_today, update: [e.nilm_today, ...(sel ? [sel] : [])], rgbJs: "AMBER", htmlJs: `
+    const per = ${sel ? `(states['${sel}'] || {}).state` : "'today'"};
+    const P = per === 'week' || per === 'month' ? (entity.attributes[per] || {}) : null;
+    const a = P ? { ...entity.attributes, base_kwh: P.base_kwh, base_w: null, known_kwh: (P.appliances || []).reduce((x, r) => x + r.kwh, 0),
+      unknown_kwh: Math.max(0, (P.total_kwh || 0) - (P.base_kwh || 0) - (P.appliances || []).reduce((x, r) => x + r.kwh, 0)) } : entity.attributes;
+    const rows = P ? (P.appliances || []) : (a.appliances || []), total = P ? (P.total_kwh || 0) : (Number(entity.state) || 0);
     if (!total) return muted('${T(l, "flow_none")}');
     const C = ${JSON.stringify(FLOW_COLORS)}, UNK = '#78909c';
     const n = (v, d) => Number(v).toFixed(d).replace('.', '${comma}');

@@ -757,7 +757,9 @@ class NilmTodaySensor(_NilmBase):
         return {"known_kwh": today["known_kwh"], "unknown_kwh": today["unknown_kwh"],
                 "base_kwh": today["base_kwh"], "base_w": today["base_w"],
                 "appliances": today["appliances"],
-                "week": (self._rt.history or {}).get("week"), "month": (self._rt.history or {}).get("month"), "currency": self._rt.currency() if self._rt.currency else None}
+                "week": (self._rt.history or {}).get("week"), "month": (self._rt.history or {}).get("month"),
+                "week_total_kwh": ((self._rt.history or {}).get("week") or {}).get("total_kwh"),
+                "month_total_kwh": ((self._rt.history or {}).get("month") or {}).get("total_kwh"), "currency": self._rt.currency() if self._rt.currency else None}
 
 
 class NilmBaseSensor(_NilmBase):
@@ -777,7 +779,10 @@ class NilmBaseSensor(_NilmBase):
 
     @property
     def extra_state_attributes(self):
-        return {"energy_today_kwh": self._rt.today()["base_kwh"]}
+        hist = self._rt.history or {}
+        return {"energy_today_kwh": self._rt.today()["base_kwh"],
+                "energy_week_kwh": (hist.get("week") or {}).get("base_kwh"),
+                "energy_month_kwh": (hist.get("month") or {}).get("base_kwh")}
 
 
 class NilmStatusSensor(_NilmBase):
