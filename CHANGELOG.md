@@ -8,6 +8,14 @@ Everything in 1.1.1-rc3, with new brand images: the Cozify power mark with a met
 
 **Do I need to do anything?** No.
 
+<details>
+<summary>Technical details</summary>
+
+- `brand/`: `icon`, `dark_icon`, `logo` and `dark_logo`, each with an `@2x`, built from Cozify's own vector icons.
+- Tests: the refused-unload test stops the coordinator, so older Home Assistant releases find no lingering timer.
+
+</details>
+
 ## 1.1.1-rc3 – 2026-12-07
 
 Everything in 1.1.1-rc2, plus the Silver level of the Home Assistant integration quality scale: quieter and clearer when the HAN cannot be reached, clear errors from actions, and every setting described in the README.
