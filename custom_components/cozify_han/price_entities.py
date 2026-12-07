@@ -362,7 +362,11 @@ class RollingSensor(_PriceEntity, RestoreEntity, SensorEntity):
     @property
     def extra_state_attributes(self):
         roll = self._price.rolling
-        attrs = {"partial": roll.window(dt_util.now(), self._hours)[2]}
+        now = dt_util.now()
+        partial = roll.window(now, self._hours)[2]
+        if self._cost and not roll.cost_known(now, self._hours):
+            partial = True          # hours filled from history without a recorded price
+        attrs = {"partial": partial}
         if self._keeps:
             attrs.update({"hours": roll.dump(), "meter_kwh": roll.last_kwh, "began": roll.began})
         return attrs
