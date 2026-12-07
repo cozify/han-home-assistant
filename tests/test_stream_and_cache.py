@@ -260,7 +260,7 @@ async def test_pushed_state_wins_and_a_stalled_refresh_does_not_hold_the_stream(
     hs2 = stream_mod.HanStream(None, HOST, coord, stalled)
     with patch.object(stream_mod, "EXTRAS_TIMEOUT_S", 0.01):
         assert await hs2._handle("HAN_METER_MESSAGE", _meter_message(5, 1735682400000).split("data: ")[1].strip())
-    assert coord.data["realtime"]["pi"][0] == 5
+    assert coord.data["realtime"]["pi"][1] == 5
 
 
 def test_an_event_that_never_ends_is_bounded():
