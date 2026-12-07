@@ -75,7 +75,7 @@ class PriceRuntime:
     def slots(self) -> list[list]:
         """All known price slots as total prices; recalculated only when the HAN's list changes."""
         raw = self._han.get("prices") or []
-        src = (len(raw), tuple(raw[0]) if raw else None, tuple(raw[-1]) if raw else None, self.spot)
+        src = (tuple(tuple(item) if isinstance(item, (list, tuple)) else item for item in raw), self.spot)
         if src != self._slots_src:
             self._slots = self.pricing.total_slots(raw, dt_util.get_default_time_zone(), self.spot)
             self._slots_src = src

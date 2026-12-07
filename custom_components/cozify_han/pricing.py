@@ -160,12 +160,13 @@ def price_at(slots: list[list], ms: float) -> float | None:
     found = None
     for start, price in slots:
         if start <= ms:
-            found = price
+            found = (start, price)
         else:
             break
-    if found is None or not slots:
+    if found is None:
         return None
-    return found if ms < slots[-1][0] + slot_minutes(slots) * 60000 else None
+    # only inside that slot: a slot missing from the list (no price) is not covered by the one before
+    return found[1] if ms < found[0] + slot_minutes(slots) * 60000 else None
 
 
 def cheap_now(slots: list[list], now: datetime, hours: int) -> bool | None:
