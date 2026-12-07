@@ -28,7 +28,8 @@ def decode(text: str) -> dict:
         start, end = lines.index(BEGIN), lines.index(END)
     except ValueError:
         raise SystemExit("No report block found. If the mail says the data did not fit, use the attached file.")
-    return json.loads(zlib.decompress(base64.b64decode("".join(lines[start + 1:end]))).decode("utf-8"))
+    packed = "".join(lines[start + 1:end]).replace("-", "+").replace("_", "/")      # either base64 alphabet
+    return json.loads(zlib.decompress(base64.b64decode(packed)).decode("utf-8"))
 
 
 def main() -> None:

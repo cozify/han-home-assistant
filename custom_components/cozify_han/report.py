@@ -46,7 +46,7 @@ WHENS = {"hour": 3600, "today": None, "day": 86400, "week": 7 * 86400}
 WHEN_EN = {"hour": "within the last hour", "today": "today", "day": "within the last 24 hours",
            "week": "within the last week"}
 EVENTS_FILE = 2000                       # events in the file ...
-EVENTS_MAIL = (60, 30, 12, 0)            # ... and in the mail: as many as fit
+EVENTS_MAIL = (60, 30, 20, 12, 6, 0)            # ... and in the mail: as many as fit
 LOG_LINES = 40
 
 # Sensors and options that say who or where the user is are never read.
@@ -310,24 +310,28 @@ def summary(report: dict) -> str:
             today.get("known_kwh") is not None and f"{today.get('known_kwh')} kWh identified",
             today.get("base_w") is not None and f"always on {today.get('base_w')} W")
         apps = learning.get("appliances") or []
-        add(f"Appliances ({len(apps)})", *(f"{a.get('name')} [{a.get('source')}]" for a in apps[:25]))
+        add(f"Appliances ({len(apps)})", *(f"{a.get('name')} [{a.get('source')}]" for a in apps[:12]),
+            len(apps) > 12 and f"and {len(apps) - 12} more")
         house = learning.get("household") or {}
         add("Household", house.get("heating") and f"heating {house['heating']}", *(house.get("appliances") or []))
         add("Models", *(f"{k}: {v}" for k, v in (house.get("models") or {}).items()))
+        by = learning.get("cycles_by_source") or {}
+        count = lambda word: sum(v for k, v in by.items() if k.endswith("|" + word))  # noqa: E731
         add("Events", f"{len(learning.get('events') or [])} of {learning.get('events_total')} in the block",
-            *(f"{k} {v}" for k, v in (learning.get("cycles_by_source") or {}).items()))
+            f"{count('labelled')} named by the user", f"{count('auto')} recognised", f"{count('new')} unknown")
     else:
         add("Appliance learning", "off")
     add("Open issues", *(d.get("issues") or []))
     log = d.get("log") or []
     if log:
         lines.append(f"Warnings and errors since start ({len(log)}), the latest:")
-        lines.extend("  " + line[:160] for line in log[-3:])
+        lines.extend("  " + line[:120] for line in log[-2:])
     return "\n".join(lines) + "\n"
 
 
 def encode(report: dict) -> str:
-    raw = base64.b64encode(zlib.compress(json.dumps(report, ensure_ascii=False, separators=(",", ":"),
+    # the URL-safe alphabet: "+" and "/" would each take three characters in a mail link
+    raw = base64.urlsafe_b64encode(zlib.compress(json.dumps(report, ensure_ascii=False, separators=(",", ":"),
                                                     default=str).encode("utf-8"), 9)).decode("ascii")
     return "\n".join([BEGIN, *(raw[i:i + 76] for i in range(0, len(raw), 76)), END])
 
@@ -336,7 +340,8 @@ def decode(text: str) -> dict:
     """The report in a saved mail or file, also when the mail app quoted it ("> ") or used CRLF."""
     lines = [re.sub(r"^[>\s]+", "", ln).strip() for ln in text.replace("\r", "").split("\n")]
     start, end = lines.index(BEGIN), lines.index(END)
-    return json.loads(zlib.decompress(base64.b64decode("".join(lines[start + 1:end]))).decode("utf-8"))
+    packed = "".join(lines[start + 1:end]).replace("-", "+").replace("_", "/")      # either alphabet
+    return json.loads(zlib.decompress(base64.b64decode(packed)).decode("utf-8"))
 
 
 def mailto(subject: str, body: str) -> str:

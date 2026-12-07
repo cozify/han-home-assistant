@@ -1,6 +1,6 @@
 # Problem reports from the Cozify Home Assistant integrations: the shared standard (version 2)
 
-Cozify HAN and Cozify HUB let a user report a problem the same way, so that support finds the reports the same way in Freshdesk and one tool decodes both. This file is the standard. Cozify HAN 1.22.3 follows it (`custom_components/cozify_han/report.py`, `tools/decode_report.py`).
+Cozify HAN and Cozify HUB let a user report a problem the same way, so that support finds the reports the same way in Freshdesk and one tool decodes both. This file is the standard. Cozify HAN 1.22.4 follows it (`custom_components/cozify_han/report.py`, `tools/decode_report.py`).
 
 Changes in version 2 (2026-12-07): a readable summary in the mail, the readable JSON in the file, the function is on in every build, rooms and other devices are never named, and address keys are matched whatever their case.
 
@@ -46,15 +46,15 @@ Summary of the data:
 The block below is the same data, complete and packed so that it fits in a mail. Please leave it as it is.
 
 -----BEGIN COZIFY HOMEASSISTANT REPORT-----
-<base64 of zlib-compressed UTF-8 JSON, lines of 76 characters>
+<URL-safe base64 of zlib-compressed UTF-8 JSON, lines of 76 characters>
 -----END COZIFY HOMEASSISTANT REPORT-----
 ```
 
-**The summary** is the main things in the report as text anyone can read, so that the user sees what is sent and support can read the ticket in Freshdesk without a tool. One line per subject, `Label: value, value`, built from the same JSON as the block (so the same names are hidden when the user turns names off). For HAN: meter (firmware, channel, fuse, cloud), readings (source, stream status, reconnects, last error), now (power, price, cost today), today's split, the appliances with where each name comes from, the household answers, how many events are in the block, open issues, and the latest three warnings or errors. Keep it under about 1500 characters.
+**The summary** is the main things in the report as text anyone can read, so that the user sees what is sent and support can read the ticket in Freshdesk without a tool. One line per subject, `Label: value, value`, built from the same JSON as the block (so the same names are hidden when the user turns names off). For HAN: meter (firmware, channel, fuse, cloud), readings (source, stream status, reconnects, last error), now (power, price, cost today), today's split, the appliances with where each name comes from, the household answers, how many events are in the block, open issues, and the latest three warnings or errors. Keep it under about 1100 characters: every character of the summary takes room from the block in the mail link. The block uses the URL-safe base64 alphabet (`-` and `_`), because `+` and `/` each take three characters in a link; the decode tool reads both alphabets.
 
 The labels are in English whatever the user's language, so support reads every report the same way. The user's own text is never translated, shortened or scrubbed above the block: it is theirs.
 
-If the whole `mailto:` link would be longer than 6000 characters, send fewer events (HAN tries 60, 30, 12, 0). If it still does not fit, leave the block out and say instead: "The data did not fit in this mail. Please attach the report file you downloaded from the same page". The file always has the full report and starts with `Subject:` and `To:` lines. After the block the file has the same JSON once more, indented and readable, under the line "The same data, readable (everything the block above contains):", so that anyone can check every value that is sent. The send page says that the block is the same data packed and that the file shows it readable.
+If the whole `mailto:` link would be longer than 6000 characters, send fewer events (HAN tries 60, 30, 20, 12, 6, 0). If it still does not fit, leave the block out and say instead: "The data did not fit in this mail. Please attach the report file you downloaded from the same page". The file always has the full report and starts with `Subject:` and `To:` lines. After the block the file has the same JSON once more, indented and readable, under the line "The same data, readable (everything the block above contains):", so that anyone can check every value that is sent. The send page says that the block is the same data packed and that the file shows it readable.
 
 ## The JSON
 
