@@ -16,7 +16,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .pricing import FLAT, TARIFF_STATES, CostMeter, Pricing, cheap_now, cheapest_period, price_at
+from .pricing import FLAT, TARIFF_STATES, CostMeter, Pricing, RollingMeter, cheap_now, cheapest_period, price_at
 from .sensor import MINOR_UNITS, CozifyBaseEntity
 
 
@@ -28,6 +28,8 @@ class PriceRuntime:
         self.pricing = pricing
         self.day = CostMeter("day")
         self.month = CostMeter("month")
+        self.year = CostMeter("year")
+        self.rolling = RollingMeter()
         self._slots_src = None
         self._slots: list[list] = []
 
@@ -91,6 +93,8 @@ class PriceRuntime:
         now, price = dt_util.now(), self.total()
         self.day.update(now, meter, price)
         self.month.update(now, meter, price)
+        self.year.update(now, meter, price)
+        self.rolling.update(now, meter, price)
 
 
 def runtime_for(hass, entry, coordinator) -> PriceRuntime:
@@ -107,6 +111,14 @@ def price_sensors(coordinator, entry, price: PriceRuntime, info) -> list:
         PricePerKwhSensor(coordinator, entry, price, info),
         CostSensor(coordinator, entry, price, info, price.day, "cost_today", "Electricity Cost Today"),
         CostSensor(coordinator, entry, price, info, price.month, "cost_month", "Electricity Cost This Month"),
+        CostSensor(coordinator, entry, price, info, price.year, "cost_year", "Electricity Cost This Year"),
+        RollingSensor(coordinator, entry, price, info, 24, True, "cost_24h", "Electricity Cost 24h"),
+        RollingSensor(coordinator, entry, price, info, 168, True, "cost_7d", "Electricity Cost 7d"),
+        EnergySensor(coordinator, entry, price, info, price.day, "kwh_today", "Electricity Used Today"),
+        RollingSensor(coordinator, entry, price, info, 24, False, "kwh_24h", "Consumption 24h"),
+        RollingSensor(coordinator, entry, price, info, 168, False, "kwh_7d", "Consumption 7d"),
+        EnergySensor(coordinator, entry, price, info, price.month, "kwh_month", "Consumption This Month"),
+        EnergySensor(coordinator, entry, price, info, price.year, "kwh_year", "Consumption This Year"),
         CheapestPeriodSensor(coordinator, entry, price, info),
     ]
     if price.pricing.transfer_type != FLAT:
@@ -208,12 +220,20 @@ class CostSensor(_PriceEntity, RestoreEntity, SensorEntity):
         last = await self.async_get_last_state()
         if last is not None:     # once per start: the sum so far, and the meter reading it was made at
             a = last.attributes
-            self._meter.restore(a.get("period"), a.get("energy_cost"), a.get("energy_kwh"), a.get("meter_kwh"))
+            self._meter.restore(a.get("period"), a.get("energy_cost"), a.get("energy_kwh"), a.get("meter_kwh"),
+                                a.get("since"))
             self._price.update()
 
     @property
     def _fees(self) -> float:
-        return self._price.pricing.fees_so_far(dt_util.now()) if self._meter.period == "month" else 0.0
+        now, pricing = dt_util.now(), self._price.pricing
+        if self._meter.period == "month":
+            return pricing.fees_so_far(now)
+        if self._meter.period == "year":
+            # whole months since the adding up began this year, and this month so far
+            first = int((self._meter.since or now.date().isoformat())[5:7]) if (self._meter.since or "")[:4] == str(now.year) else now.month
+            return round(pricing.fees_month * max(0, now.month - first) + pricing.fees_so_far(now), 4)
+        return 0.0
 
     @property
     def native_unit_of_measurement(self) -> str:
@@ -232,9 +252,81 @@ class CostSensor(_PriceEntity, RestoreEntity, SensorEntity):
     @property
     def extra_state_attributes(self):
         attrs = {"period": self._meter.key, "energy_kwh": round(self._meter.energy, 3),
-                 "energy_cost": round(self._meter.cost, 4), "meter_kwh": self._meter.last_kwh}
-        if self._meter.period == "month":
+                 "energy_cost": round(self._meter.cost, 4), "meter_kwh": self._meter.last_kwh,
+                 "since": self._meter.since}
+        if self._meter.period in ("month", "year"):
             attrs["fixed_fees"] = self._fees
+        if self._meter.period == "year":
+            attrs["partial"] = bool(self._meter.since and self._meter.since[5:] != "01-01")
+        return attrs
+
+
+class EnergySensor(_PriceEntity, SensorEntity):
+    """Electricity used since the start of the day, the month or the year (the same sum the cost is made from)."""
+
+    _attr_device_class = SensorDeviceClass.ENERGY
+    _attr_state_class = SensorStateClass.TOTAL
+    _attr_native_unit_of_measurement = "kWh"
+    _attr_suggested_display_precision = 1
+
+    def __init__(self, coordinator, entry, price, info, meter: CostMeter, key: str, name: str) -> None:
+        super().__init__(coordinator, entry, price, info, key, name, "mdi:lightning-bolt")
+        self._meter = meter
+
+    @property
+    def native_value(self):
+        return None if self._meter.key is None else round(self._meter.energy, 3)
+
+    @property
+    def last_reset(self):
+        return self._meter.start(dt_util.now())
+
+    @property
+    def extra_state_attributes(self):
+        attrs = {"since": self._meter.since}
+        if self._meter.period == "year":
+            attrs["partial"] = bool(self._meter.since and self._meter.since[5:] != "01-01")
+        return attrs
+
+
+class RollingSensor(_PriceEntity, RestoreEntity, SensorEntity):
+    """Cost or energy over the last 24 hours or 7 days. `partial` is true until there is history for all of it."""
+
+    _attr_state_class = SensorStateClass.TOTAL
+    _unrecorded_attributes = frozenset({"hours", "meter_kwh", "began"})
+
+    def __init__(self, coordinator, entry, price, info, hours: int, cost: bool, key: str, name: str) -> None:
+        super().__init__(coordinator, entry, price, info, key, name, "mdi:cash-clock" if cost else "mdi:lightning-bolt")
+        self._hours, self._cost = hours, cost
+        self._attr_device_class = SensorDeviceClass.MONETARY if cost else SensorDeviceClass.ENERGY
+        self._attr_suggested_display_precision = 2 if cost else 1
+        self._keeps = key == "cost_7d"            # one sensor keeps the hours over a restart
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if not self._keeps:
+            return
+        last = await self.async_get_last_state()
+        if last is not None and not self._price.rolling.hours:
+            a = last.attributes
+            self._price.rolling.restore(a.get("hours"), a.get("meter_kwh"), a.get("began"))
+            self._price.update()
+
+    @property
+    def native_unit_of_measurement(self) -> str:
+        return self._price.currency if self._cost else "kWh"
+
+    @property
+    def native_value(self):
+        kwh, cost, _ = self._price.rolling.window(dt_util.now(), self._hours)
+        return round(cost, 4) if self._cost else round(kwh, 3)
+
+    @property
+    def extra_state_attributes(self):
+        roll = self._price.rolling
+        attrs = {"partial": roll.window(dt_util.now(), self._hours)[2]}
+        if self._keeps:
+            attrs.update({"hours": roll.dump(), "meter_kwh": roll.last_kwh, "began": roll.began})
         return attrs
 
 

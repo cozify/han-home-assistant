@@ -2,11 +2,20 @@
 from __future__ import annotations
 
 from homeassistant.components.select import SelectEntity
+from homeassistant.helpers.restore_state import RestoreEntity
 
+from .const import DOMAIN
 from .naming import CATEGORIES, NONE, NamingEntity, event_option, shared
+from .sensor import CozifyBaseEntity
+
+# The dashboards compare against these exact words, in every language (the Kostnad standard).
+COST_PERIODS = ["Idag", "24 h", "7 d", "Månad", "År"]
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
+    pair = hass.data.get(DOMAIN, {}).get(f"coordinator_{entry.entry_id}")
+    if pair is not None:
+        async_add_entities([CostPeriodSelect(pair[0], entry, pair[1])])
     got = shared(hass, entry)
     if got is None:
         return
@@ -123,3 +132,32 @@ class PeriodSelect(NamingEntity, SelectEntity):
     async def async_select_option(self, option: str) -> None:
         self._rt.flow_period = option if option in PERIODS else "today"
         self.async_write_ha_state()
+
+
+class CostPeriodSelect(CozifyBaseEntity, RestoreEntity, SelectEntity):
+    """The period the cost tab of the dashboard shows. Kept over a restart."""
+
+    _attr_should_poll = False
+    _attr_options = COST_PERIODS
+    _attr_icon = "mdi:calendar-clock"
+    _attr_translation_key = "cost_period"
+
+    def __init__(self, coordinator, entry, device_info_data) -> None:
+        super().__init__(coordinator, entry, device_info_data)
+        self._attr_name = "Cozify HAN Cost Period"
+        self._attr_unique_id = f"{entry.entry_id}_cost_period"
+        self._attr_current_option = COST_PERIODS[0]
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_state()
+        if last is not None and last.state in COST_PERIODS:
+            self._attr_current_option = last.state
+
+    async def async_select_option(self, option: str) -> None:
+        if option in COST_PERIODS:
+            self._attr_current_option = option
+            self.async_write_ha_state()
+
+    def _handle_coordinator_update(self) -> None:
+        """Nothing here changes with the meter readings."""

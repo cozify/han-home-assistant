@@ -217,11 +217,7 @@
       },
       "report_fits": {
         "title": "Skicka rapporten",
-        "description": "**1.** [Öppna mejlet till {address}]({mailto})\n\nDet är ifyllt. Läs det, lägg till vad du vill ovanför datablocket och skicka.\n\n**2.** Öppnades ingen mejlapp? [Ladda ner rapportfilen]({file}) och bifoga den i ett mejl till **{address}** med ämnet **{subject}**. Länken gäller i 30 minuter.\n\nMejlet har en sammanfattning som går att läsa, och sist ett block med samma data, komplett och packad. Filen visar allt i läsbar form.\n\nTryck Skicka när du är klar."
-      },
-      "report_file": {
-        "title": "Skicka rapporten",
-        "description": "Det finns mer data än som ryms i en mejllänk, så den går som fil.\n\n**1.** [Ladda ner rapportfilen]({file}) (länken gäller i 30 minuter)\n\n**2.** [Öppna mejlet till {address}]({mailto}) och bifoga filen innan du skickar.\n\nÖppnades ingen mejlapp? Skriv till **{address}** med ämnet **{subject}** och bifoga filen.\n\nMejlet har en sammanfattning som går att läsa, och sist ett block med samma data, komplett och packad. Filen visar allt i läsbar form.\n\nTryck Skicka när du är klar."
+        "description": "**1.** [Öppna mejlet till {address}]({mailto})\n\nDet är ifyllt, och allt i det är vanlig text som du kan läsa: dina egna ord, sedan vad integrationen vet om mätaren, apparaterna och de senaste händelserna. Läs det, ändra vad du vill och skicka.\n\n**2.** Det finns mer än som ryms i ett mejl. Om du kan, [ladda också ner rapportfilen]({file}) och bifoga den. Den är också vanlig text. Länken gäller i 30 minuter.\n\nÖppnades ingen mejlapp? Skriv till **{address}** med ämnet **{subject}** och bifoga filen.\n\nTryck Skicka när du är klar."
       }
     },
     "error": {
@@ -258,6 +254,9 @@
           "week": "7 dagar",
           "month": "Månad"
         }
+      },
+      "cost_period": {
+        "name": "Kostnadsperiod"
       }
     },
     "text": {

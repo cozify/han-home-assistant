@@ -59,7 +59,9 @@ async def test_the_report_has_what_is_needed_and_nothing_private(hass, hass_clie
     assert made["mailto"].startswith("mailto:support@cozify.fi?") and q["subject"] == [made["subject"]]
     body = q["body"][0]
     assert "What happened:\nDiskmaskinen kallas tvättmaskin" in body        # the user's words, in clear text on top
-    got = report.decode(body)
+    assert report.BEGIN not in body and "eNr" not in body              # 1.23.1: nothing packed, all of it readable
+    assert "Latest events (" in body and "Diskmaskin (user, labelled)" in body
+    got = made["report"]
     assert got["schema"] == 1 and got["product"] == "han" and got["kind"] == "problem"
     assert got["integration"]["domain"] == DOMAIN and got["report"]["area"] == "appliances"
     learning = got["data"]["learning"]
@@ -83,16 +85,19 @@ async def test_names_can_be_left_out(hass, mock_han, tmp_path):
 
 
 @on
-async def test_too_much_for_a_link_goes_as_a_file(hass, hass_client, mock_han, tmp_path):
-    entry, rt = await _learning_home(hass, mock_han, tmp_path)
-    made = await report.async_build(hass, entry, "other", "day", "lång text " * 900, True)
-    assert not made["fits"] and report.BEGIN not in made["body"] and "attach the report file" in made["body"]
-    assert len(made["mailto"]) > report.MAILTO_MAX          # the user's own words are never cut
+async def test_what_does_not_fit_in_the_mail_is_in_the_file(hass, hass_client, mock_han, tmp_path):
+    entry, rt = await _learning_home(hass, mock_han, tmp_path, n=120)
+    made = await report.async_build(hass, entry, "other", "day", "kort text", True)
+    assert len(made["mailto"]) <= report.MAILTO_MAX and "More is in the report file" in made["body"]
+    assert made["body"].count("Diskmaskin (") < 120          # the latest events only; the file has them all
+    long = await report.async_build(hass, entry, "other", "day", "lång text " * 900, True)
+    assert "lång text lång text" in long["body"] and len(long["mailto"]) > report.MAILTO_MAX   # the user's words are never cut
     client = await hass_client()
     resp = await client.get(made["file_url"])
     assert resp.status == 200 and "attachment" in resp.headers["Content-Disposition"]
     text = await resp.text()
     assert text.startswith("Subject: Cozify HAN HomeAssistant: other (") and report.decode(text)["report"]["area"] == "other"
+    assert text.count("Diskmaskin (user, labelled)") >= 100 and '"schema": 1' in text and "eNr" not in text
     assert (await client.get(f"/api/{DOMAIN}/report/nope")).status == 404
 
 
@@ -116,7 +121,11 @@ async def test_the_guide_in_the_options_reloads_nothing(hass, mock_han, tmp_path
     assert hass.data[DOMAIN][f"nilm_{entry.entry_id}"] is rt          # the same runtime: nothing was reloaded
 
 
-def test_the_tool_decodes_a_quoted_mail_with_crlf(tmp_path):
+def test_the_tool_reads_the_json_also_quoted_with_crlf_and_the_packed_block_of_1_22(tmp_path):
+    import base64, zlib
+    old = {"schema": 1, "product": "han", "report": {"area": "price"}, "data": {"x": [1, 2, 3]}}
+    packed = base64.urlsafe_b64encode(zlib.compress(json.dumps(old).encode())).decode()
+    assert report.decode(f"{report.BEGIN}\n{packed}\n{report.END}") == old      # a report made by 1.22.x
     block = report.encode({"schema": 1, "product": "han", "report": {"area": "price", "text": "hemligt"},
                            "integration": {"version": "1.22.0"}, "data": {"x": list(range(300))}})
     mail = "Hej,\r\n\r\n> What happened:\r\n> fel pris\r\n" + "".join(f"> {ln}\r\n" for ln in block.split("\n")) + "\r\nMvh\r\n"
@@ -136,7 +145,8 @@ def test_texts_have_no_apostrophes_and_every_language_has_the_steps():
     for name in ("strings.json", "translations/en.json", "translations/sv.json", "translations/fi.json"):
         d = json.loads((base / name).read_text(encoding="utf-8"))
         steps = d["options"]["step"]
-        for key in ("report", "report_fits", "report_file"):
+        assert "report_file" not in steps                       # 1.23.1: one send page; the mail always fits
+        for key in ("report", "report_fits"):
             assert "'" not in json.dumps(steps[key], ensure_ascii=False), (name, key)
         assert "report" in steps["init"]["menu_options"]        # the text stays; the menu item follows the switch
         assert set(d["selector"]["report_area"]["options"]) == set(report.AREAS)
@@ -171,12 +181,12 @@ async def test_no_address_of_any_spelling_among_the_meter_values(hass, mock_han,
 
 
 @on
-async def test_the_mail_says_in_plain_text_what_is_in_the_block(hass, mock_han, tmp_path):
+async def test_the_mail_is_plain_text_from_top_to_bottom(hass, mock_han, tmp_path):
     """1.22.3: the user sees what is sent, and support can read the ticket without a tool."""
     entry, rt = await _learning_home(hass, mock_han, tmp_path)
     made = await report.async_build(hass, entry, "appliances", "day", "Diskmaskinen kallas tvättmaskin", True)
     body = parse_qs(urlparse(made["mailto"]).query)["body"][0]
-    top = body.split(report.BEGIN)[0]
+    top = body
     assert "Summary of the data:" in top and "Diskmaskin [named]" in top and "Events: " in top and "named by the user" in top
     assert top.index("What happened:") < top.index("Summary of the data:")
     assert made["fits"] and len(made["mailto"]) <= report.MAILTO_MAX
@@ -185,5 +195,5 @@ async def test_the_mail_says_in_plain_text_what_is_in_the_block(hass, mock_han, 
     hidden = await report.async_build(hass, entry, "appliances", "day", "x", False)
     assert "Diskmaskin" not in hidden["body"] and "appliance 1 [named]" in hidden["body"]
     file_text = hass.data[DOMAIN]["reports"][list(hass.data[DOMAIN]["reports"])[-1]][1]
-    assert "The same data, readable" in file_text and '"schema": 1' in file_text
-    assert report.decode(file_text)["product"] == "han"          # the tool still finds the block in the file
+    assert "as JSON for the developer" in file_text and '"schema": 1' in file_text
+    assert report.decode(file_text)["product"] == "han"          # the tool finds the JSON in the file

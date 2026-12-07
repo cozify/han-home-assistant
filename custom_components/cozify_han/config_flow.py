@@ -243,12 +243,11 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
         if user_input is not None:      # nothing changed: closing must not reload the integration
             return self.async_create_entry(title="", data=dict(self.config_entry.options))
         made = self._report
-        return self.async_show_form(step_id="report_fits" if made["fits"] else "report_file", data_schema=vol.Schema({}),
+        return self.async_show_form(step_id="report_fits", data_schema=vol.Schema({}),
                                     description_placeholders={"mailto": made["mailto"], "file": made["file_url"],
                                                               "address": report.SUPPORT, "subject": made["subject"]})
 
     async_step_report_fits = async_step_report_send
-    async_step_report_file = async_step_report_send
 
     async def async_step_house(self, user_input=None):
         """What this place is called, and which rooms its meter measures."""

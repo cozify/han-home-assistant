@@ -28,11 +28,8 @@ The names of your appliances are included, because a fault such as "the dishwash
 
 ## For support and developers
 
-The mail has a summary in plain text (meter, readings, today, the appliances, the household answers, the latest warnings) that both the user and support can read. The complete data is a block at the end of the mail, between `-----BEGIN COZIFY HOMEASSISTANT REPORT-----` and `-----END COZIFY HOMEASSISTANT REPORT-----`. To read it:
+Everything in the mail is plain text: your own words, a summary (meter, readings, today, the appliances, the household answers, the latest warnings), the lists behind it and the latest events, one per line. Nothing is packed or encoded. A mail link holds about 6000 characters, so the mail has the latest events only; the report file from the same page has everything, also as plain text, and ends with the whole report as JSON for the developer.
 
-```
-python tools/decode_report.py saved-mail.eml
-python tools/decode_report.py saved-mail.eml --fixture tests/fixtures/report_x.json
-```
+To get the JSON out of a saved report file: `python tools/decode_report.py cozify-han-report-....txt`.
 
 The format is shared with the Cozify HUB integration: see [PROBLEM_REPORT_STANDARD.md](PROBLEM_REPORT_STANDARD.md).

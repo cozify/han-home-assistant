@@ -15,6 +15,8 @@
  * The entities are looked up with the websocket command cozify_han/dashboard,
  * so renaming them does not break the dashboard.
  */
+import { costView, PERIODS as COST_PERIODS, SPANS as COST_SPANS } from "./kostnad_standard.js";
+
 const TYPE = "cozify-han";
 const DOMAIN = "cozify_han";
 
@@ -68,7 +70,7 @@ const STR = {
     setup_hint: "Get started: three questions about your home", d_title: "Details", d_tap: "Tap an appliance for its consumption and cost.", d_now: "Now", d_today: "Today", d_week: "7 days", d_month: "This month", d_runs: "Runs today", d_last: "Last run", d_measured: "Measured by the device itself", d_derived: "Seen in its own temperature", d_named: "Named by you", d_guess: "A guess: confirm it if it is right", d_close: "Close",
     flow_base: "Always on", period_title: "Last 7 days and this month", p_week: "7 days", p_month: "Month", p_none: "Collected from today on. Come back tomorrow.", per_total: "Total", fix_title: "Change or remove an appliance", fix_help: "Pick an appliance. Write a new name to rename it; the name of another appliance merges the two. A guess marked with ? can be confirmed.", fix_new: "New name", fix_rename: "Rename", fix_confirm: "It is right", fix_remove: "Remove", fix_wrong: "Wrong or unknown", fix_wrong_q: "Is the guess wrong, or do you not know what this is? These events are asked about again, and this guess is not made for this kind of consumption any more.", fix_remove_q: "Remove this appliance? Its events are asked about again.", misplaced: "The meter never reacts to {0} devices. Are they in the right rooms? (Configure → House and rooms)",
     q_started: "something started that drew", q_for: "for", q_times: "This has happened {0} times lately. Name it once and all of them are named.", q_tap: "Tap what it was:", q_other: "Something else? Write its name", q_save: "Save name", q_later: "Ask me later", q_never: "Never ask about this", q_done: "All caught up. New events show up here when something unknown starts.", q_phase1: "one phase", q_phaseN: "{0} phases",
-    today_flow: "Where the electricity went today", flow_title: "Where it went", flow_week: "7 days", flow_month: "Month", flow_unknown: "Not identified", flow_known: "identified", flow_none: "No consumption measured yet today", flow_total: "Today",
+    cost_tab: "Cost", cost_total: "TOTAL COST", cost_period: "Period", cost_charts: "Consumption and price", cost_history: "History", cost_collecting: "collecting history", cost_per_day: "Cost per day", cost_per_week: "Cost per week", cost_per_month: "Cost per month", price_power_t: "Power and price", power_per_phase: "Power per phase", cp_today: "Today", cp_24h: "24 h", cp_7d: "7 d", cp_month: "Month", cp_year: "Year", cpt_today: "TODAY", cpt_24h: "LAST 24 H", cpt_7d: "LAST 7 DAYS", cpt_month: "THIS MONTH", cpt_year: "THIS YEAR", today_flow: "Where the electricity went today", flow_title: "Where it went", flow_week: "7 days", flow_month: "Month", flow_unknown: "Not identified", flow_known: "identified", flow_none: "No consumption measured yet today", flow_total: "Today",
     q_noclue: "No clue from your devices. What do you think it was?", q_none: "Nothing to ask about right now",
     q_waiting: "{0} more waiting", q_skip: "Not now", q_today: "Today", q_yesterday: "Yesterday", q_ran: "ran for", q_min: "min", q_name: "What was it called?",
     running_w: "Running", off_w: "Off", today_w: "today", report_btn: "Report a problem: Configure → Report a problem", needs_attention: "Needs attention", all_ok: "Everything works",
@@ -132,7 +134,7 @@ const STR = {
     setup_hint: "Kom igång: tre frågor om ditt hem", d_title: "Detaljer", d_tap: "Tryck på en apparat för att se förbrukning och kostnad.", d_now: "Nu", d_today: "I dag", d_week: "7 dagar", d_month: "Den här månaden", d_runs: "Körningar i dag", d_last: "Senaste körning", d_measured: "Mäts av enheten själv", d_derived: "Syns i sin egen temperatur", d_named: "Namngiven av dig", d_guess: "En gissning: bekräfta om den stämmer", d_close: "Stäng",
     flow_base: "Alltid på", period_title: "Senaste 7 dagarna och den här månaden", p_week: "7 dagar", p_month: "Månad", p_none: "Samlas in från och med i dag. Titta igen i morgon.", per_total: "Totalt", fix_title: "Ändra eller ta bort en apparat", fix_help: "Välj en apparat. Skriv ett nytt namn för att byta namn; en annan apparats namn slår ihop de två. En gissning märkt med ? kan bekräftas.", fix_new: "Nytt namn", fix_rename: "Byt namn", fix_confirm: "Den stämmer", fix_remove: "Ta bort", fix_wrong: "Fel eller okänd", fix_wrong_q: "Är gissningen fel, eller vet du inte vad det här är? Händelserna frågas om igen, och den här gissningen görs inte längre för den här sortens förbrukning.", fix_remove_q: "Ta bort den här apparaten? Dess händelser frågas om igen.", misplaced: "Mätaren reagerar aldrig på {0} enheter. Ligger de i rätt rum? (Konfigurera → Hus och rum)",
     q_started: "startade något som drog", q_for: "i", q_times: "Det här har hänt {0} gånger på sistone. Döp det en gång, så får alla namnet.", q_tap: "Tryck på vad det var:", q_other: "Något annat? Skriv namnet", q_save: "Spara namn", q_later: "Fråga senare", q_never: "Fråga aldrig om detta", q_done: "Allt är besvarat. Nya händelser visas här när något okänt startar.", q_phase1: "en fas", q_phaseN: "{0} faser",
-    today_flow: "Vart elen gick i dag", flow_title: "Vart elen gick", flow_week: "7 dagar", flow_month: "Månad", flow_unknown: "Inte identifierat", flow_known: "identifierat", flow_none: "Ingen förbrukning uppmätt ännu i dag", flow_total: "I dag",
+    cost_tab: "Kostnad", cost_total: "TOTAL KOSTNAD", cost_period: "Period", cost_charts: "Förbrukning och pris", cost_history: "Historik", cost_collecting: "samlar historik", cost_per_day: "Kostnad per dygn", cost_per_week: "Kostnad per vecka", cost_per_month: "Kostnad per månad", price_power_t: "Effekt och elpris", power_per_phase: "Effekt per fas", cp_today: "Idag", cp_24h: "24 h", cp_7d: "7 d", cp_month: "Månad", cp_year: "År", cpt_today: "IDAG", cpt_24h: "SENASTE 24 H", cpt_7d: "SENASTE 7 DYGN", cpt_month: "DENNA MÅNAD", cpt_year: "DETTA ÅR", today_flow: "Vart elen gick i dag", flow_title: "Vart elen gick", flow_week: "7 dagar", flow_month: "Månad", flow_unknown: "Inte identifierat", flow_known: "identifierat", flow_none: "Ingen förbrukning uppmätt ännu i dag", flow_total: "I dag",
     q_noclue: "Inga ledtrådar från dina enheter. Vad tror du det var?", q_none: "Inget att fråga om just nu",
     q_waiting: "{0} till väntar", q_skip: "Inte nu", q_today: "Idag", q_yesterday: "Igår", q_ran: "pågick i", q_min: "min", q_name: "Vad heter den?",
     running_w: "Igång", off_w: "Av", today_w: "i dag", report_btn: "Rapportera ett fel: Konfigurera → Rapportera ett fel", needs_attention: "Behöver åtgärd", all_ok: "Allt fungerar",
@@ -196,7 +198,7 @@ const STR = {
     setup_hint: "Aloita: kolme kysymystä kodistasi", d_title: "Tiedot", d_tap: "Napauta laitetta nähdäksesi kulutuksen ja kustannuksen.", d_now: "Nyt", d_today: "Tänään", d_week: "7 päivää", d_month: "Tämä kuukausi", d_runs: "Käyttökertoja tänään", d_last: "Viimeisin käyttö", d_measured: "Laite mittaa itse", d_derived: "Näkyy omassa lämpötilassaan", d_named: "Sinun nimeämäsi", d_guess: "Arvaus: vahvista, jos se on oikein", d_close: "Sulje",
     flow_base: "Aina päällä", period_title: "Viimeiset 7 päivää ja tämä kuukausi", p_week: "7 päivää", p_month: "Kuukausi", p_none: "Kerätään tästä päivästä alkaen. Katso huomenna uudelleen.", per_total: "Yhteensä", fix_title: "Muuta tai poista laite", fix_help: "Valitse laite. Kirjoita uusi nimi nimetäksesi sen uudelleen; toisen laitteen nimi yhdistää ne. ?-merkityn arvauksen voi vahvistaa.", fix_new: "Uusi nimi", fix_rename: "Nimeä uudelleen", fix_confirm: "Se on oikein", fix_remove: "Poista", fix_wrong: "Väärä tai tuntematon", fix_wrong_q: "Onko arvaus väärä, tai etkö tiedä mikä tämä on? Tapahtumista kysytään uudelleen, eikä tätä arvausta enää tehdä tällaiselle kulutukselle.", fix_remove_q: "Poistetaanko tämä laite? Sen tapahtumista kysytään uudelleen.", misplaced: "Mittari ei koskaan reagoi {0} laitteeseen. Ovatko ne oikeissa huoneissa? (Määritä → Talo ja huoneet)",
     q_started: "käynnistyi jotain, joka otti", q_for: "", q_times: "Tämä on tapahtunut {0} kertaa viime aikoina. Nimeä kerran, niin kaikki saavat nimen.", q_tap: "Napauta, mikä se oli:", q_other: "Jokin muu? Kirjoita nimi", q_save: "Tallenna nimi", q_later: "Kysy myöhemmin", q_never: "Älä kysy tästä enää", q_done: "Kaikkeen on vastattu. Uudet tapahtumat näkyvät tässä, kun jotain tuntematonta käynnistyy.", q_phase1: "yksi vaihe", q_phaseN: "{0} vaihetta",
-    today_flow: "Mihin sähkö meni tänään", flow_title: "Mihin sähkö meni", flow_week: "7 päivää", flow_month: "Kuukausi", flow_unknown: "Tunnistamaton", flow_known: "tunnistettu", flow_none: "Kulutusta ei ole vielä mitattu tänään", flow_total: "Tänään",
+    cost_tab: "Kustannus", cost_total: "KOKONAISKUSTANNUS", cost_period: "Jakso", cost_charts: "Kulutus ja hinta", cost_history: "Historia", cost_collecting: "kerätään historiaa", cost_per_day: "Kustannus päivässä", cost_per_week: "Kustannus viikossa", cost_per_month: "Kustannus kuukaudessa", price_power_t: "Teho ja sähkön hinta", power_per_phase: "Teho vaiheittain", cp_today: "Tänään", cp_24h: "24 h", cp_7d: "7 pv", cp_month: "Kuukausi", cp_year: "Vuosi", cpt_today: "TÄNÄÄN", cpt_24h: "VIIMEISET 24 H", cpt_7d: "VIIMEISET 7 PÄIVÄÄ", cpt_month: "TÄMÄ KUUKAUSI", cpt_year: "TÄMÄ VUOSI", today_flow: "Mihin sähkö meni tänään", flow_title: "Mihin sähkö meni", flow_week: "7 päivää", flow_month: "Kuukausi", flow_unknown: "Tunnistamaton", flow_known: "tunnistettu", flow_none: "Kulutusta ei ole vielä mitattu tänään", flow_total: "Tänään",
     q_noclue: "Laitteistasi ei löytynyt vihjettä. Mikä se mielestäsi oli?", q_none: "Ei kysyttävää juuri nyt",
     q_waiting: "{0} odottaa vielä", q_skip: "Ei nyt", q_today: "Tänään", q_yesterday: "Eilen", q_ran: "kesti", q_min: "min", q_name: "Mikä sen nimi on?",
     running_w: "Päällä", off_w: "Pois", today_w: "tänään", report_btn: "Ilmoita viasta: Määritä → Ilmoita viasta", needs_attention: "Vaatii huomiota", all_ok: "Kaikki toimii",
@@ -476,6 +478,94 @@ function statusChips(m, e, l, hass, advanced) {
 
 const CURRENCY = { EUR: "€", SEK: "kr", NOK: "kr", DKK: "kr", USD: "$", GBP: "£" };
 
+// Power now and price now as glowing tiles: on the overview and on the cost tab.
+function nowStats(m, e, l) {
+  const pr = e.price_total || e.price_current;
+  const P = m.pricing || { low: 10, high: 20 };
+  const lo = Number(P.low) || 10, hi = Number(P.high) > lo ? Number(P.high) : lo * 2;
+  const comma = comma_of(l);
+  const money = `((v, u) => v.toFixed(2).replace('.', '${comma}') + ' ' + (${JSON.stringify(CURRENCY)}[u] || u || ''))`;
+  const out = [];
+  if (e.pi_0) out.push(luxStat({
+    entity: e.pi_0, name: T(l, "power_now"), icon: "mdi:flash",
+    valueJs: "parseFloat(entity.state) || 0",
+    textJs: `((parseFloat(entity.state) || 0) / 1000).toFixed(2).replace('.', '${comma}') + ' kW'`,
+    update: [e.pi_0, e.cost_today].filter(Boolean),
+    subJs: e.cost_today ? `(() => { const s = states['${e.cost_today}']; const v = s ? parseFloat(s.state) : NaN; ` +
+      `return Number.isNaN(v) ? '' : ${money}(v, s.attributes.unit_of_measurement) + ' ${T(l, "today_w")}'; })()` : null,
+    zones: [[1500, "102,187,106"], [5000, "255,179,0"], [1e12, "239,83,80"]] }));
+  if (pr) out.push(luxStat({
+    entity: pr, name: T(l, "price_now"), icon: "mdi:cash",
+    valueJs: "parseFloat(entity.state) || 0",
+    textJs: `(parseFloat(entity.state) || 0).toFixed(1).replace('.', '${comma}') + ' c'`,
+    subJs: P.tariffs ? `(${JSON.stringify(tariffNames(l))}[entity.attributes.tariff] || '') + ' · ' + (entity.attributes.unit_of_measurement || '')`
+      : "entity.attributes.unit_of_measurement || ''",
+    zones: [[lo, "102,187,106"], [hi, "255,179,0"], [1e12, "239,83,80"]] }));
+  return out;
+}
+
+// The cost tab, built to the shared Kostnad standard (kostnad_standard.js): heading, period
+// picker, the total for the period, now, charts that follow the picker, history last.
+// The options of the period entity are the same words in every language; what is shown is translated.
+function costTab(m, e, l, lux, apex, hass) {
+  if (!e.cost_period || !e.cost_today) return null;
+  const sel = e.cost_period;
+  const KEYS = { "Idag": "today", "24 h": "24h", "7 d": "7d", "Månad": "month", "År": "year" };
+  const by = (prefix) => Object.fromEntries(COST_PERIODS.map((p) => [p, e[`${prefix}_${KEYS[p]}`]]).filter(([, id]) => id));
+  const values = by("cost"), subs = by("kwh");
+  const unit = ((hass.states[e.cost_today] || {}).attributes || {}).unit_of_measurement;
+  const texts = {
+    options: Object.fromEntries(COST_PERIODS.map((p) => [p, T(l, `cp_${KEYS[p]}`)])),
+    titles: Object.fromEntries(COST_PERIODS.map((p) => [p, T(l, `cpt_${KEYS[p]}`)])),
+    suffix: Object.fromEntries(COST_PERIODS.map((p) => [p, T(l, `cp_${KEYS[p]}`).toLowerCase()])),
+    collecting: T(l, "cost_collecting"), history: T(l, "cost_history"), comma: comma_of(l),
+  };
+  const pr = e.price_total || e.price_current;
+  const bars = (period, days, text) => e.cost_today ? [{ type: "statistics-graph", title: text, hide_legend: true,
+    entities: [{ entity: e.cost_today, name: T(l, "cost_tab") }], stat_types: ["change"], period, days_to_show: days,
+    chart_type: "bar", grid_options: { columns: "full", rows: "auto" } }] : [];
+  const history = [...bars("day", 14, T(l, "cost_per_day")), ...bars("week", 84, T(l, "cost_per_week")),
+    ...bars("month", 365, T(l, "cost_per_month"))];
+  const title = T(l, "cost_tab");
+  if (!(lux && apex)) {
+    // Built-in cards in the same order: heading, picker, the total, now, a graph that follows the picker, history.
+    const when = (p, card) => ({ type: "conditional", conditions: [{ condition: "state", entity: sel, state: p }], card });
+    const days = { "Idag": 1, "24 h": 1, "7 d": 7, "Månad": 31, "År": 365 };
+    return { title, path: "kostnad", icon: "mdi:cash-multiple", type: "sections", max_columns: 2, sections: [
+      { type: "grid", cards: [
+        { type: "heading", heading: title, heading_style: "title", icon: "mdi:cash-multiple" },
+        full({ type: "tile", entity: sel, name: T(l, "cost_period"), features: [{ type: "select-options" }], features_position: "bottom" }),
+        ...COST_PERIODS.filter((p) => values[p]).map((p) => when(p, full({ type: "tile", entity: values[p], name: `${title} · ${texts.options[p]}` }))),
+        ...COST_PERIODS.filter((p) => subs[p]).map((p) => when(p, full({ type: "tile", entity: subs[p], name: texts.options[p] }))),
+        ...(e.pi_0 ? [{ type: "tile", entity: e.pi_0, name: T(l, "power_now") }] : []),
+        ...(pr ? [{ type: "tile", entity: pr, name: T(l, "price_now") }] : [])] },
+      ...(e.pi_0 ? [{ type: "grid", cards: [
+        { type: "heading", heading: T(l, "cost_charts"), heading_style: "title", icon: "mdi:chart-line" },
+        ...COST_PERIODS.map((p) => when(p, full({ type: "statistics-graph", entities: [e.pi_0, ...(pr ? [pr] : [])], stat_types: ["mean"],
+          period: days[p] > 7 ? "day" : "hour", days_to_show: days[p], hide_legend: false })))] }] : []),
+      ...(history.length ? [{ type: "grid", cards: [{ type: "heading", heading: texts.history, heading_style: "title", icon: "mdi:history" }, ...history] }] : [])] };
+  }
+  const phases = [e.pi_1, e.pi_2, e.pi_3].filter(Boolean);
+  const PH = ["#42a5f5", "#ffa726", "#66bb6a"];
+  const charts = [];
+  if (e.pi_0) charts.push({ kind: "live", title: pr ? T(l, "price_power_t") : T(l, "power_now"), chart: {
+    apex_config: { chart: { height: 240 }, legend: { show: true } },
+    series: [
+      { entity: e.pi_0, name: T(l, "power_now"), type: "area", color: "#ffa726", opacity: 0.25, stroke_width: 2, yaxis_id: "w", show: { legend_value: false } },
+      ...(pr ? [{ entity: pr, name: T(l, "price_now"), type: "line", curve: "stepline", color: "#42a5f5", stroke_width: 2, yaxis_id: "c", show: { legend_value: false } }] : [])],
+    yaxis: [{ id: "w", min: 0, decimals: 0, apex_config: { tickAmount: 4, title: { text: "W" } } },
+      ...(pr ? [{ id: "c", min: 0, decimals: 1, opposite: true, apex_config: { tickAmount: 4, title: { text: T(l, "price_axis") } } }] : [])] } });
+  if (phases.length === 3) charts.push({ kind: "live", title: T(l, "power_per_phase"), chart: {
+    stacked: true, apex_config: { chart: { height: 220 }, legend: { show: true } },
+    series: phases.map((id, i) => ({ entity: id, name: `L${i + 1}`, type: "area", color: PH[i], opacity: 0.35, stroke_width: 1.5, show: { legend_value: false } })),
+    yaxis: [{ min: 0, decimals: 0, apex_config: { tickAmount: 4, title: { text: "W" } } }] } });
+  const now = nowStats(m, e, l);
+  return costView({ title, path: "kostnad", periodEntity: sel, texts, chartsHeading: T(l, "cost_charts"),
+    hero: { title: T(l, "cost_total"), values, subs, unit: CURRENCY[unit] || unit || "€" },
+    now: now.length ? [full({ type: "grid", columns: now.length, square: false, cards: now })] : [],
+    charts, history });
+}
+
 function overview(m, e, l, lux, apex, fuse, hass, advanced) {
   const pr = e.price_total || e.price_current;     // the total price from 1.11.0
   const P = m.pricing || { low: 10, high: 20 };
@@ -487,21 +577,7 @@ function overview(m, e, l, lux, apex, fuse, hass, advanced) {
   const cards = [];
   if (lux) {
     const hero = [];
-    if (e.pi_0) hero.push(luxStat({
-      entity: e.pi_0, name: T(l, "power_now"), icon: "mdi:flash",
-      valueJs: "parseFloat(entity.state) || 0",
-      textJs: `((parseFloat(entity.state) || 0) / 1000).toFixed(2).replace('.', '${comma}') + ' kW'`,
-      update: [e.pi_0, e.cost_today].filter(Boolean),
-      subJs: e.cost_today ? `(() => { const s = states['${e.cost_today}']; const v = s ? parseFloat(s.state) : NaN; ` +
-        `return Number.isNaN(v) ? '' : ${money}(v, s.attributes.unit_of_measurement) + ' ${T(l, "today_w")}'; })()` : null,
-      zones: [[1500, "102,187,106"], [5000, "255,179,0"], [1e12, "239,83,80"]] }));
-    if (pr) hero.push(luxStat({
-      entity: pr, name: T(l, "price_now"), icon: "mdi:cash",
-      valueJs: "parseFloat(entity.state) || 0",
-      textJs: `(parseFloat(entity.state) || 0).toFixed(1).replace('.', '${comma}') + ' c'`,
-      subJs: P.tariffs ? `(${JSON.stringify(tariffNames(l))}[entity.attributes.tariff] || '') + ' · ' + (entity.attributes.unit_of_measurement || '')`
-        : "entity.attributes.unit_of_measurement || ''",
-      zones: [[lo, "102,187,106"], [hi, "255,179,0"], [1e12, "239,83,80"]] }));
+    hero.push(...nowStats(m, e, l));
     if (phases.length) {
       const max = `Math.max(...${JSON.stringify(phases)}.map(id => parseFloat((states[id] || {}).state) || 0))`;
       hero.push(luxStat({
@@ -1148,7 +1224,9 @@ class CozifyHanDashboardStrategy extends HTMLElement {
     const build = (m) => {
       const e = m.entities || {};
       const fuse = parseFloat((hass.states[e.conf_fuse] || {}).state) || 25;
-      const views = [overview(m, e, l, lux, apex, fuse, hass, !!config.advanced), appliancesView(m, e, l, lux, hass, lux && hasSankey)];
+      const cost = costTab(m, e, l, lux, apex, hass);
+      const views = [overview(m, e, l, lux, apex, fuse, hass, !!config.advanced), ...(cost ? [cost] : []),
+        appliancesView(m, e, l, lux, hass, lux && hasSankey)];
       if (config.advanced) views.push(techView(m, e, l, lux), diagnosticsView(m, e, l, hass, lux, fuse));
       if (!m.setup && views[0].sections) {
         // The setup guide has not been run: one button at the very top, gone once it has.

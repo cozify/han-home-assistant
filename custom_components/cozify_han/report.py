@@ -46,7 +46,7 @@ WHENS = {"hour": 3600, "today": None, "day": 86400, "week": 7 * 86400}
 WHEN_EN = {"hour": "within the last hour", "today": "today", "day": "within the last 24 hours",
            "week": "within the last week"}
 EVENTS_FILE = 2000                       # events in the file ...
-EVENTS_MAIL = (60, 30, 20, 12, 6, 0)            # ... and in the mail: as many as fit
+EVENTS_MAIL = ((40, True), (25, True), (15, True), (8, True), (8, False), (0, False))   # (latest events, the other lists)            # ... and in the mail: as many as fit
 LOG_LINES = 40
 
 # Sensors and options that say who or where the user is are never read.
@@ -256,23 +256,20 @@ async def async_build(hass: HomeAssistant, entry, area: str, when: str, text: st
     subject = f"{PRODUCT_NAME} {SUBJECT_WORD}: {area_en} ({version})"
     head = (f"{integration.name} {version} · Home Assistant {base['ha']['version']} · {hass.config.language}\n"
             f"Problem: {area_en}\nWhen: {WHEN_EN.get(when, when)}\n\nWhat happened:\n{text.strip() or '-'}\n")
-    keep = ("\nThe block below is the same data, complete and packed so that it fits in a mail. "
-            "Please leave it as it is.\n\n")
-    plain = ("\nThe same data, readable (everything the block above contains):\n\n")
-    attach = ("\nThe data did not fit in this mail. Please attach the report file you downloaded "
-              "from the same page (cozify-han-report-....txt).\n")
-
+    # Everything in the mail is plain text the user can read. What does not fit in a mail link is left
+    # out of the mail and is in the file, which is plain text too.
     full = await data(EVENTS_FILE)
     told = "\n" + summary(full)
-    file_text = (head + told + keep + encode(full) + "\n" + plain
-                 + json.dumps(full, ensure_ascii=False, indent=1, default=str) + "\n")
-    body, fits = head + told + attach, False
-    for limit in EVENTS_MAIL:
-        part = await data(limit)
-        candidate = head + "\n" + summary(part) + keep + encode(part) + "\n"
+    more = "\nMore is in the report file from the same page; attach it if you can.\n"
+    file_text = (head + told + details(full, EVENTS_FILE, True)
+                 + "\nAll the data once more, as JSON for the developer:\n\n" + encode(full) + "\n")
+    body = head + told + more
+    for events, extra in EVENTS_MAIL:
+        candidate = head + told + details(full, events, extra) + more
         if len(mailto(subject, candidate)) <= MAILTO_MAX:
-            body, fits = candidate, True
+            body = candidate
             break
+    fits = True                         # the mail is always complete in itself; the file only adds detail
     token = secrets.token_urlsafe(16)
     reports = hass.data.setdefault(DOMAIN, {}).setdefault("reports", {})
     while len(reports) >= 5:
@@ -329,18 +326,72 @@ def summary(report: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def details(report: dict, events: int, extra: bool) -> str:
+    """More of the report as plain text: the lists behind the summary and the latest events, one per line."""
+    d = report.get("data") or {}
+    learning = d.get("learning") or {}
+    out: list[str] = []
+    if extra:
+        opts = d.get("options") or {}
+        if opts:
+            out.append("Settings: " + ", ".join(f"{k}={v}" for k, v in sorted(opts.items())))
+        measured = learning.get("measured") or []
+        if measured:
+            out.append("Measured devices: " + "; ".join(
+                f"{m.get('name')} {m.get('role') or 'plug'} {m.get('watts')} W"
+                + (f" x{m.get('scale')}" if m.get("scale") not in (None, 1, 1.0) else "")
+                + (" same load as another" if m.get("twins") else "") for m in measured[:20]))
+        hints = learning.get("hints") or []
+        if hints:
+            out.append("Hints: " + "; ".join(
+                f"{h.get('name')} with {h.get('phases')}-phase {h.get('power_w')} W {h.get('count')} times" for h in hints[:10]))
+        described = learning.get("described")
+        if described:
+            out.append("Described by the user: " + json.dumps(described, ensure_ascii=False)[:400])
+    rows, cols = learning.get("events") or [], learning.get("event_columns") or []
+    if events and rows and cols:
+        try:
+            from zoneinfo import ZoneInfo
+            zone = ZoneInfo((report.get("ha") or {}).get("time_zone") or "UTC")
+        except Exception:  # noqa: BLE001
+            zone = None
+        at = {name: cols.index(name) for name in cols}
+        shown = rows[-events:]
+        out.append(f"Latest events ({len(shown)} of {learning.get('events_total')}; start, length, phases, power, name, how it got the name):")
+        for r in shown:
+            try:
+                from datetime import datetime, timezone
+                start = datetime.fromtimestamp(float(r[at["start"]]), zone or timezone.utc)
+                end = r[at["end"]]
+                mins = f"{(float(end) - float(r[at['start']])) / 60:.1f} min" if end else "still on"
+                p = [float(r[at[k]] or 0) for k in ("dp1", "dp2", "dp3")]
+                top = max(abs(x) for x in p) or 1.0
+                phases = "+".join(f"L{i + 1}" for i, x in enumerate(p) if abs(x) >= 0.25 * top)
+                out.append(f"  {start:%m-%d %H:%M} {mins} {phases} {round(sum(p))} W "
+                           f"{r[at['label']] or 'unknown'} ({r[at['label_src']] or '-'}, {r[at['status']]})")
+            except (KeyError, TypeError, ValueError, IndexError):
+                continue
+    return ("\n" + "\n".join(out) + "\n") if out else ""
+
+
 def encode(report: dict) -> str:
-    # the URL-safe alphabet: "+" and "/" would each take three characters in a mail link
-    raw = base64.urlsafe_b64encode(zlib.compress(json.dumps(report, ensure_ascii=False, separators=(",", ":"),
-                                                    default=str).encode("utf-8"), 9)).decode("ascii")
-    return "\n".join([BEGIN, *(raw[i:i + 76] for i in range(0, len(raw), 76)), END])
+    """The whole report as JSON between two marker lines: readable, and a tool can find it."""
+    return "\n".join([BEGIN, json.dumps(report, ensure_ascii=False, indent=1, default=str), END])
 
 
 def decode(text: str) -> dict:
-    """The report in a saved mail or file, also when the mail app quoted it ("> ") or used CRLF."""
-    lines = [re.sub(r"^[>\s]+", "", ln).strip() for ln in text.replace("\r", "").split("\n")]
-    start, end = lines.index(BEGIN), lines.index(END)
-    packed = "".join(lines[start + 1:end]).replace("-", "+").replace("_", "/")      # either alphabet
+    """The report in a saved file or mail, also when the mail app quoted it ("> ") or used CRLF.
+
+    From 1.23.1 the data between the markers is plain JSON. Reports from 1.22.x had it packed
+    (base64 of zlib); those are still read.
+    """
+    lines = [re.sub(r"^(?:>\s?)+", "", ln) for ln in text.replace("\r", "").split("\n")]
+    marks = [ln.strip() for ln in lines]
+    start, end = marks.index(BEGIN), marks.index(END)
+    inner = lines[start + 1:end]
+    if "".join(inner).lstrip().startswith("{"):
+        return json.loads("\n".join(inner))
+    packed = "".join(ln.strip() for ln in inner).replace("-", "+").replace("_", "/")
     return json.loads(zlib.decompress(base64.b64decode(packed)).decode("utf-8"))
 
 
