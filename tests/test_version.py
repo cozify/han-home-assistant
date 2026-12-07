@@ -26,3 +26,19 @@ def test_every_changelog_heading_is_plain_semver():
     assert headings
     for line in headings:
         assert release_notes.HEADING.match(line), line
+
+
+def test_the_manifest_version_is_newer_than_every_earlier_release():
+    """The Marketplace offers an update only to a newer version, compared with AwesomeVersion
+    (an rc comes before its final release: 1.0.14 < 1.1.0-rc1 < 1.1.0)."""
+    from awesomeversion import AwesomeVersion
+
+    text = release_notes.CHANGELOG.read_text(encoding="utf-8")
+    versions = [m.group(1) for m in map(release_notes.HEADING.match, text.splitlines()) if m]
+    current = AwesomeVersion(release_notes.manifest_version())
+    assert current.valid
+    for earlier in versions[1:]:
+        if earlier.split("-")[0] == str(current).split("-")[0]:   # the rcs of this same release
+            continue
+        assert current > AwesomeVersion(earlier), earlier
+    assert AwesomeVersion("1.0.14") < AwesomeVersion("1.1.0-rc1") < AwesomeVersion("1.1.0")
