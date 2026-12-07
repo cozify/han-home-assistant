@@ -10,7 +10,6 @@ label are used, never the automatic guesses, so the model cannot learn its own m
 """
 import argparse
 import csv
-import importlib.util
 import json
 import sys
 from pathlib import Path

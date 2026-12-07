@@ -1,6 +1,5 @@
 """Training/export round trip and model use in the engine (no Home Assistant needed)."""
 import csv
-import json
 import subprocess
 import sys
 from pathlib import Path

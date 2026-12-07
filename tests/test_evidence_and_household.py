@@ -125,7 +125,7 @@ def test_upgrade_decides_big_automatic_names_again(tmp_path):
         eng.label(store.add_cycle(_sauna(1000.0 + i * 100)), "Bastun", "sauna")
     wrong = store.add_cycle(_sauna(5000.0), "water_heater_3ph", 0.6, "Varmvattenberedare (3-fas)", "auto:seed", "auto")
     small = store.add_cycle(Cycle(6000.0, 6100.0, [1800.0, 0.0, 0.0]), "kettle", 0.7, "Vattenkokare", "auto:seed", "auto")
-    meter = store.add_cycle(Cycle(7000.0, 7030.0, [1439.0, 0.0, 0.0]), None, 1.0, "Cozify HAN (SN-A01-0638)", "metered", "auto")
+    meter = store.add_cycle(Cycle(7000.0, 7030.0, [1439.0, 0.0, 0.0]), None, 1.0, "Cozify HAN (SN-A01-0000)", "metered", "auto")
     store.db.execute("PRAGMA user_version = 4")
     store.close()
     store = Store(path)

@@ -36,7 +36,6 @@ DEFAULTS: dict = {
     "price_low": 10.0,              # c/kWh: green below
     "price_high": 20.0,             # c/kWh: red from here
 }
-PRICING_KEYS = tuple(DEFAULTS)
 
 
 def parse_day_month(text: str) -> tuple[int, int]:

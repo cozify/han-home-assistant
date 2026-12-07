@@ -13,7 +13,7 @@ from custom_components.cozify_han.const import DOMAIN
 from .conftest import HAN_INFO, HOST
 
 
-def _zeroconf(host=HOST, name="Cozify-HAN-A01-0638"):
+def _zeroconf(host=HOST, name="Cozify-HAN-A01-0000"):
     return ZeroconfServiceInfo(
         ip_address=ip_address(host), ip_addresses=[ip_address(host)], port=80,
         hostname=f"{name}.local.", type="_http._tcp.local.",
@@ -47,7 +47,7 @@ async def test_zeroconf_discovery_asks_then_adds(hass, mock_han):
         DOMAIN, context={"source": config_entries.SOURCE_ZEROCONF}, data=_zeroconf())
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "discovery_confirm"
-    assert result["description_placeholders"] == {"name": "Cozify-HAN-A01-0638", "host": HOST}
+    assert result["description_placeholders"] == {"name": "Cozify-HAN-A01-0000", "host": HOST}
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "home"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {
@@ -79,7 +79,7 @@ async def test_dhcp_discovery(hass, mock_han):
     mock_han()
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_DHCP},
-        data=DhcpServiceInfo(ip=HOST, hostname="cozify-han-a01-0638", macaddress="aabbccddeeff"))
+        data=DhcpServiceInfo(ip=HOST, hostname="cozify-han-a01-0000", macaddress="aabbccddeeff"))
     assert result["step_id"] == "discovery_confirm"
 
 
