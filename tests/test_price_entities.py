@@ -203,3 +203,58 @@ async def test_dashboard_gets_the_price_settings(hass, mock_han, hass_ws_client)
     assert meter["pricing"] == {"configured": True, "tariffs": False, "low": 12.0, "high": 25.0, "cheap_hours": 6}
     for key in ("price_total", "price_total_main", "cost_today", "cost_month", "cheap_now", "cheapest_period_start"):
         assert key in meter["entities"], key
+
+
+# --- 1.23.0: the cost tab: a period picker and cost and energy for five periods ------------------
+
+def test_rolling_sums_follow_the_clock_and_say_when_they_are_not_whole():
+    from datetime import datetime, timedelta, timezone
+    from custom_components.cozify_han.pricing import RollingMeter
+    roll = RollingMeter()
+    t0 = datetime(2026, 12, 1, 0, 0, tzinfo=timezone.utc)
+    kwh = 1000.0
+    for hour in range(0, 30):                               # 1 kWh every hour at 10 c/kWh
+        roll.update(t0 + timedelta(hours=hour), kwh, 10.0)
+        kwh += 1.0
+    now = t0 + timedelta(hours=29, minutes=30)
+    day_kwh, day_cost, partial = roll.window(now, 24)
+    assert 23.0 <= day_kwh <= 24.5 and abs(day_cost - day_kwh * 0.10) < 1e-6 and partial is False
+    week_kwh, _, week_partial = roll.window(now, 168)
+    assert abs(week_kwh - 29.0) < 1e-6 and week_partial is True          # only 30 hours of history so far
+    again = RollingMeter()
+    again.restore(roll.dump(), roll.last_kwh, roll.began)                # kept over a restart
+    assert again.window(now, 24)[0] == day_kwh
+    for hour in range(30, 30 + 200):
+        roll.update(t0 + timedelta(hours=hour), kwh, 10.0)
+        kwh += 1.0
+    assert len(roll.hours) <= RollingMeter.KEEP_H + 1                    # old hours are dropped
+
+
+def test_a_year_that_began_in_december_is_not_a_whole_year():
+    from datetime import datetime, timezone
+    from custom_components.cozify_han.pricing import CostMeter
+    year = CostMeter("year")
+    year.update(datetime(2026, 12, 7, 6, 0, tzinfo=timezone.utc), 100.0, 10.0)
+    year.update(datetime(2026, 12, 7, 7, 0, tzinfo=timezone.utc), 102.0, 10.0)
+    assert year.key == "2026" and year.since == "2026-12-07" and abs(year.cost - 0.20) < 1e-9
+    year.update(datetime(2027, 1, 1, 0, 5, tzinfo=timezone.utc), 110.0, 10.0)
+    assert year.key == "2027" and year.since == "2027-01-01" and year.energy == 8.0   # the new year starts from zero
+
+
+async def test_cost_period_and_the_five_periods_exist_without_appliance_learning(hass, mock_han):
+    from homeassistant.helpers import entity_registry as er
+    from .test_appliance_learning import _setup
+    mock_han()
+    entry = await _setup(hass, {})
+    reg = er.async_get(hass)
+    sel = reg.async_get_entity_id("select", DOMAIN, f"{entry.entry_id}_cost_period")
+    assert hass.states.get(sel).state == "Idag"
+    assert hass.states.get(sel).attributes["options"] == ["Idag", "24 h", "7 d", "Månad", "År"]   # the same in every language
+    await hass.services.async_call("select", "select_option", {"entity_id": sel, "option": "7 d"}, blocking=True)
+    assert hass.states.get(sel).state == "7 d"
+    for key in ("cost_today", "cost_24h", "cost_7d", "cost_month", "cost_year",
+                "kwh_today", "kwh_24h", "kwh_7d", "kwh_month", "kwh_year"):
+        assert reg.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_{key}"), key
+    week = hass.states.get(reg.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_cost_7d"))
+    assert week.attributes["partial"] is True and "hours" in week.attributes
+    assert reg.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_cost_24h").endswith("electricity_cost_24h")

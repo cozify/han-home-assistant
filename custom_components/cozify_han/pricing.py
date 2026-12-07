@@ -214,7 +214,9 @@ def cheapest_period(slots: list[list], now: datetime, hours: int) -> tuple[datet
 class CostMeter:
     """Adds up cost from the meter's import counter: each new kWh at the price of that moment.
 
-    period is "day" or "month"; the sum starts over when the local day or month changes.
+    period is "day", "month" or "year"; the sum starts over when the local day, month or year changes.
+    since is the day the adding up began in this period ("2026-12-07"): a year that began in December
+    is not a whole year.
     """
 
     MAX_STEP_KWH = 100.0    # a larger jump is a meter change or a long outage, not consumption
@@ -225,18 +227,21 @@ class CostMeter:
         self.cost = 0.0
         self.energy = 0.0
         self.last_kwh: float | None = None
+        self.since: str | None = None
 
     def _key(self, now: datetime) -> str:
-        return now.strftime("%Y-%m-%d" if self.period == "day" else "%Y-%m")
+        return now.strftime({"day": "%Y-%m-%d", "month": "%Y-%m"}.get(self.period, "%Y"))
 
     def start(self, now: datetime) -> datetime:
         day = now.replace(hour=0, minute=0, second=0, microsecond=0)
-        return day if self.period == "day" else day.replace(day=1)
+        return day if self.period == "day" else day.replace(day=1) if self.period == "month" else day.replace(month=1, day=1)
 
     def update(self, now: datetime, meter_kwh: float | None, price: float | None) -> None:
         """price in minor units per kWh (c/kWh); the cost is kept in the main unit (EUR)."""
         key = self._key(now)
         if key != self.key:
+            # a period that starts while we are counting is whole; one we came into is not
+            self.since = self.start(now).date().isoformat() if self.key is not None else now.date().isoformat()
             self.key, self.cost, self.energy = key, 0.0, 0.0
         if meter_kwh is None:
             return
@@ -249,9 +254,69 @@ class CostMeter:
         if self.last_kwh is None or meter_kwh >= self.last_kwh or self.last_kwh - meter_kwh > self.MAX_STEP_KWH:
             self.last_kwh = meter_kwh
 
-    def restore(self, key: str | None, cost, energy, last_kwh) -> None:
+    def restore(self, key: str | None, cost, energy, last_kwh, since: str | None = None) -> None:
         try:
+            self.since = since or self.since
             self.key, self.cost, self.energy = key, float(cost or 0), float(energy or 0)
             self.last_kwh = float(last_kwh) if last_kwh is not None else None
         except (TypeError, ValueError):
             self.key, self.cost, self.energy, self.last_kwh = None, 0.0, 0.0, None
+
+
+class RollingMeter:
+    """Cost and energy over the last hours, whatever the clock says: the last 24 hours, the last 7 days.
+
+    Kept as one sum per hour. A window ends now and begins in the middle of an hour, so that first
+    hour counts by the part of it that is inside the window.
+    """
+
+    KEEP_H = 7 * 24 + 1
+    MAX_STEP_KWH = CostMeter.MAX_STEP_KWH
+
+    def __init__(self) -> None:
+        self.hours: dict[int, list[float]] = {}     # start of the hour (s) -> [kWh, cost]
+        self.last_kwh: float | None = None
+        self.began: float | None = None             # when the adding up began
+
+    def update(self, now: datetime, meter_kwh: float | None, price: float | None) -> None:
+        ts = now.timestamp()
+        if self.began is None:
+            self.began = ts
+        if meter_kwh is None:
+            return
+        if self.last_kwh is not None and price is not None:
+            step = meter_kwh - self.last_kwh
+            if 0 < step <= self.MAX_STEP_KWH:
+                hour = int(ts // 3600) * 3600
+                got = self.hours.setdefault(hour, [0.0, 0.0])
+                got[0] += step
+                got[1] += step * price / 100.0
+                for old in [h for h in self.hours if h < hour - self.KEEP_H * 3600]:
+                    del self.hours[old]
+        if self.last_kwh is None or meter_kwh >= self.last_kwh or self.last_kwh - meter_kwh > self.MAX_STEP_KWH:
+            self.last_kwh = meter_kwh
+
+    def window(self, now: datetime, hours: int) -> tuple[float, float, bool]:
+        """(kWh, cost, partial) for the last `hours` hours; partial while there is less history than that."""
+        ts = now.timestamp()
+        start = ts - hours * 3600
+        kwh = cost = 0.0
+        for hour, (k, c) in self.hours.items():
+            inside = min(hour + 3600, ts) - max(hour, start)
+            if inside <= 0:
+                continue
+            part = min(1.0, inside / max(1.0, min(hour + 3600, ts) - hour)) if hour < start else 1.0
+            kwh += k * part
+            cost += c * part
+        return kwh, cost, self.began is None or self.began > start
+
+    def dump(self) -> list[list]:
+        return [[h, round(k, 4), round(c, 5)] for h, (k, c) in sorted(self.hours.items())]
+
+    def restore(self, rows, last_kwh, began) -> None:
+        try:
+            self.hours = {int(h): [float(k), float(c)] for h, k, c in (rows or [])}
+            self.last_kwh = float(last_kwh) if last_kwh is not None else None
+            self.began = float(began) if began is not None else None
+        except (TypeError, ValueError):
+            self.hours, self.last_kwh, self.began = {}, None, None

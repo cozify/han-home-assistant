@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Decode a Cozify HomeAssistant problem report from a saved mail or report file.
+"""Read the JSON of a Cozify HomeAssistant problem report from a saved report file.
 
     python tools/decode_report.py mail.eml                 # print the report as JSON
     python tools/decode_report.py mail.txt -o report.json  # save it
@@ -23,12 +23,16 @@ END = "-----END COZIFY HOMEASSISTANT REPORT-----"
 
 
 def decode(text: str) -> dict:
-    lines = [re.sub(r"^[>\s]+", "", ln).strip() for ln in text.replace("\r", "").split("\n")]
+    lines = [re.sub(r"^(?:>\s?)+", "", ln) for ln in text.replace("\r", "").split("\n")]
+    marks = [ln.strip() for ln in lines]
     try:
-        start, end = lines.index(BEGIN), lines.index(END)
+        start, end = marks.index(BEGIN), marks.index(END)
     except ValueError:
-        raise SystemExit("No report block found. If the mail says the data did not fit, use the attached file.")
-    packed = "".join(lines[start + 1:end]).replace("-", "+").replace("_", "/")      # either base64 alphabet
+        raise SystemExit("No JSON found. The mail itself is plain text; the JSON is in the report file.")
+    inner = lines[start + 1:end]
+    if "".join(inner).lstrip().startswith("{"):          # plain JSON (from 1.23.1)
+        return json.loads("\n".join(inner))
+    packed = "".join(ln.strip() for ln in inner).replace("-", "+").replace("_", "/")   # packed (1.22.x)
     return json.loads(zlib.decompress(base64.b64decode(packed)).decode("utf-8"))
 
 

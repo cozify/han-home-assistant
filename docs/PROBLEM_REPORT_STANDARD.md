@@ -1,8 +1,8 @@
-# Problem reports from the Cozify Home Assistant integrations: the shared standard (version 2)
+# Problem reports from the Cozify Home Assistant integrations: the shared standard (version 3)
 
-Cozify HAN and Cozify HUB let a user report a problem the same way, so that support finds the reports the same way in Freshdesk and one tool decodes both. This file is the standard. Cozify HAN 1.22.4 follows it (`custom_components/cozify_han/report.py`, `tools/decode_report.py`).
+Cozify HAN and Cozify HUB let a user report a problem the same way, so that support finds the reports the same way in Freshdesk and one tool decodes both. This file is the standard. Cozify HAN 1.23.1 follows it (`custom_components/cozify_han/report.py`, `tools/decode_report.py`).
 
-Changes in version 2 (2026-12-07): a readable summary in the mail, the readable JSON in the file, the function is on in every build, rooms and other devices are never named, and address keys are matched whatever their case.
+Changes in version 3 (2026-12-07): the mail and the file are plain text from top to bottom. The packed block of versions 1 and 2 is gone; the JSON is only in the file, readable. Changes in version 2: a summary in the mail, the function is on in every build, rooms and other devices are never named, and address keys are matched whatever their case.
 
 ## Principle
 
@@ -15,7 +15,7 @@ Home Assistant cannot send mail. The integration prepares a finished mail that t
 Two pages:
 
 1. **What is wrong**: what it is about (a list), when it happened (a list), what happened (free text), and a switch for sending the user's own names.
-2. **Send**: a `mailto:` link with recipient, subject and text filled in, and a link to the same report as a file (a signed link to an authenticated view, valid 30 minutes). The address and subject are also shown as text. Closing the page changes no options and reloads nothing.
+2. **Send**: a `mailto:` link with recipient, subject and text filled in, and a link to the report file with all the details (a signed link to an authenticated view, valid 30 minutes). The address and subject are also shown as text. Closing the page changes no options and reloads nothing.
 
 ## The mail
 
@@ -28,7 +28,7 @@ Two pages:
 - The word `HomeAssistant` (one word, this spelling) is in every subject. Support searches for it.
 - Example: `Cozify HAN HomeAssistant: appliance recognition (1.22.0)`.
 
-Body, in this order:
+Body, in this order. **Everything is plain text the user can read. Nothing is packed, encoded or compressed**: nobody wants to send information they cannot read.
 
 ```
 <integration name> <version> · Home Assistant <version> · <language>
@@ -43,18 +43,22 @@ Summary of the data:
 <Label>: <value>
 ...
 
-The block below is the same data, complete and packed so that it fits in a mail. Please leave it as it is.
+<Label of a list>: <item>; <item>; ...
+Latest events (<n> of <total>; <what the columns are>):
+  <one event per line, in words and numbers>
 
------BEGIN COZIFY HOMEASSISTANT REPORT-----
-<URL-safe base64 of zlib-compressed UTF-8 JSON, lines of 76 characters>
------END COZIFY HOMEASSISTANT REPORT-----
+More is in the report file from the same page; attach it if you can.
 ```
 
-**The summary** is the main things in the report as text anyone can read, so that the user sees what is sent and support can read the ticket in Freshdesk without a tool. One line per subject, `Label: value, value`, built from the same JSON as the block (so the same names are hidden when the user turns names off). For HAN: meter (firmware, channel, fuse, cloud), readings (source, stream status, reconnects, last error), now (power, price, cost today), today's split, the appliances with where each name comes from, the household answers, how many events are in the block, open issues, and the latest three warnings or errors. Keep it under about 1100 characters: every character of the summary takes room from the block in the mail link. The block uses the URL-safe base64 alphabet (`-` and `_`), because `+` and `/` each take three characters in a link; the decode tool reads both alphabets.
+**The summary** is the main things in the report, one line per subject (`Label: value, value`). For HAN: meter (firmware, channel, fuse, cloud), readings (source, stream status, reconnects, last error), now (power, price, cost today), today's split, the appliances with where each name comes from, the household answers, the count of events, open issues, and the latest two warnings or errors. Keep it under about 1100 characters.
 
-The labels are in English whatever the user's language, so support reads every report the same way. The user's own text is never translated, shortened or scrubbed above the block: it is theirs.
+**The details** follow as far as they fit: the settings, the lists behind the summary, and the latest events, one per line with the time in the user's time zone. HAN writes an event as `12-07 05:48 0.1 min L2 620 W unknown (-, new)`.
 
-If the whole `mailto:` link would be longer than 6000 characters, send fewer events (HAN tries 60, 30, 20, 12, 6, 0). If it still does not fit, leave the block out and say instead: "The data did not fit in this mail. Please attach the report file you downloaded from the same page". The file always has the full report and starts with `Subject:` and `To:` lines. After the block the file has the same JSON once more, indented and readable, under the line "The same data, readable (everything the block above contains):", so that anyone can check every value that is sent. The send page says that the block is the same data packed and that the file shows it readable.
+**The length is limited and we live with that.** A `mailto:` link holds about 6000 characters. Try with fewer events and then without the other lists until it fits (HAN tries 40, 25, 15 and 8 events with the lists, then 8 and 0 without). The summary always fits. The user's own words are never cut.
+
+The labels are in English whatever the user's language, so support reads every report the same way. Names are shown or hidden in the text exactly as in the JSON, because the text is built from it.
+
+**The file** has the same head and summary, then all the details with every event, and last the whole report as indented JSON between the lines `-----BEGIN COZIFY HOMEASSISTANT REPORT-----` and `-----END COZIFY HOMEASSISTANT REPORT-----`. It is plain text too, and starts with `Subject:` and `To:` lines. The mail never contains the JSON or the marker lines. Attaching the file is optional: the mail is complete in itself.
 
 ## The JSON
 
@@ -75,7 +79,7 @@ If the whole `mailto:` link would be longer than 6000 characters, send fewer eve
 - `data` is the product's own. Keep it flat and named by what things are, never by entity id.
 - `data.log`: the integration's own warnings and errors since start (at most 40 lines), and `data.issues`: the kinds of open repair issues. Both products have these.
 
-## Never in the block
+## Never in the report
 
 Serial numbers, MAC and IP addresses (check keys case-insensitively: HAN's own key for its wired address is `conf_ethIp`), Wi-Fi names, host names, tokens and keys, mail addresses, entity ids, config entry ids, and the names of rooms and of devices that are not the subject of the report (a device that only changed at the same time as the consumption is written `device 1`, `device 2`). Options that hold such things are reported as "set" or as a count.
 
@@ -91,6 +95,6 @@ A constant (`PROBLEM_REPORT` in HAN) turns the whole feature off: the menu item,
 
 Swedish, Finnish and English. No apostrophes in the texts of the pages (they break Home Assistant's text formatting).
 
-## Decoding
+## Reading a report
 
-`python tools/decode_report.py saved-mail.eml` prints the JSON. It accepts a mail that was quoted (`> `) or has CRLF line ends, and the downloaded file. `--fixture path.json` saves it as a test fixture with the user's text removed. The tool needs only Python and is the same for both products.
+The mail is read as it is, by support and by the developer, and can be pasted into a chat as it is. `python tools/decode_report.py report-file.txt` prints the JSON from the file. It also accepts a file that was quoted (`> `) or has CRLF line ends, and reports made by HAN 1.22.x, which had the data packed. `--fixture path.json` saves it as a test fixture with the user's text removed. The tool needs only Python and is the same for both products.
