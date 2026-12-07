@@ -78,12 +78,14 @@
           "appliance_mask_entities": "Known loads to mask (e.g. EV charger status)",
           "appliance_context_entities": "Devices that give hints (switches, plugs, sensors)",
           "appliance_auto_hints": "Use devices around the house automatically (switches, plugs, chargers, heat pumps, temperatures)",
-          "appliance_exclude_entities": "Devices to leave out"
+          "appliance_exclude_entities": "Devices to leave out",
+          "entity_names": "Entity names"
         },
         "data_description": {
           "prefer_sse": "Uses the HAN's server-sent events (GET /sse) for the readings. If the firmware has no /sse or the stream stops, the integration polls as before.",
           "appliance_auto_hints": "Power sensors are subtracted from the HAN readings once it is clear which phases they use, and name cycles directly. Switches, heat pumps and temperature trends become hints, and name cycles automatically once they have matched the same kind of cycle often enough. Everything stays local.",
-          "appliance_exclude_entities": "For example a second whole-house meter, which would hide everything."
+          "appliance_exclude_entities": "For example a second whole-house meter, which would hide everything.",
+          "entity_names": "Names of the sensors and other entities. Entity ids stay the same either way."
         }
       },
       "pricing": {
@@ -385,6 +387,12 @@
         "today": "Today",
         "day": "Within the last 24 hours",
         "week": "Within the last week"
+      }
+    },
+    "entity_names": {
+      "options": {
+        "english": "English",
+        "language": "Home Assistant's language"
       }
     }
   }

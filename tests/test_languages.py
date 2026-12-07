@@ -50,7 +50,7 @@ def test_the_note_about_support_is_shown_where_people_look():
 
 async def test_entity_names_follow_the_language_and_the_ids_do_not(hass, mock_han, tmp_path):
     mock_han()
-    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    entry = await _setup(hass, {"appliance_learning": True, "entity_names": "language"}, tmp_path)
     reg = er.async_get(hass)
     english = {e.unique_id: (e.entity_id, e.original_name) for e in reg.entities.values() if e.platform == DOMAIN}
     for unique, (entity_id, name) in english.items():

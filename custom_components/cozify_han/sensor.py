@@ -27,6 +27,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import DEFAULT_PREFER_SSE, DOMAIN
 from .names import local as local_name
+from .const import ENTITY_NAMES, NAMES_ENGLISH, NAMES_LANGUAGE
 from .stream import HanStream
 from .config_flow import unique_id_from_info
 
@@ -377,9 +378,11 @@ class CozifyBaseEntity(CoordinatorEntity):
 
     @property
     def name(self):
-        """The name in the language of Home Assistant (English, Swedish or Finnish)."""
+        """English, or the name in the language of Home Assistant (Swedish or Finnish), per the entity_names option."""
         english = getattr(self, "_attr_name", None)
-        return local_name(english, self.hass.config.language) if self.hass is not None else english
+        if self.hass is None or self._entry.options.get(ENTITY_NAMES, NAMES_LANGUAGE) == NAMES_ENGLISH:
+            return english
+        return local_name(english, self.hass.config.language)
 
     @property
     def suggested_object_id(self):

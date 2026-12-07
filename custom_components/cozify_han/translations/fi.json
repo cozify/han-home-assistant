@@ -78,12 +78,14 @@
           "appliance_mask_entities": "Peitettävät tunnetut kuormat (esim. latauslaitteen tila)",
           "appliance_context_entities": "Vihjeitä antavat laitteet (kytkimet, pistorasiat, anturit)",
           "appliance_auto_hints": "Käytä talon laitteita automaattisesti (kytkimet, pistorasiat, latauslaitteet, lämpöpumput, lämpötilat)",
-          "appliance_exclude_entities": "Pois jätettävät laitteet"
+          "appliance_exclude_entities": "Pois jätettävät laitteet",
+          "entity_names": "Entiteettien nimet"
         },
         "data_description": {
           "prefer_sse": "Lukee mittaukset laitteen Server-Sent Events -virrasta (GET /sse). Jos laiteohjelmistossa ei ole /sse-päätettä tai virta katkeaa, integraatio jatkaa kyselyllä kuten ennenkin.",
           "appliance_auto_hints": "Tehoanturit vähennetään HAN-lukemista, kun niiden vaiheet ovat selvillä, ja ne nimeävät tapahtumat suoraan. Kytkimet, lämpöpumput ja lämpötilan muutokset toimivat vihjeinä ja nimeävät tapahtumat itse, kun ne ovat osuneet samanlaiseen tapahtumaan tarpeeksi usein. Kaikki pysyy paikallisena.",
-          "appliance_exclude_entities": "Esimerkiksi toinen koko talon mittari, joka peittäisi kaiken."
+          "appliance_exclude_entities": "Esimerkiksi toinen koko talon mittari, joka peittäisi kaiken.",
+          "entity_names": "Antureiden ja muiden entiteettien nimet. Entiteettien tunnisteet pysyvät samoina kummallakin valinnalla."
         }
       },
       "pricing": {
@@ -385,6 +387,12 @@
         "today": "Tänään",
         "day": "Viimeisen 24 tunnin aikana",
         "week": "Viimeisen viikon aikana"
+      }
+    },
+    "entity_names": {
+      "options": {
+        "english": "Englanti",
+        "language": "Home Assistantin kieli"
       }
     }
   }

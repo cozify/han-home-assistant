@@ -78,12 +78,14 @@
           "appliance_mask_entities": "Kända laster att maska (t.ex. laddarens status)",
           "appliance_context_entities": "Enheter som ger ledtrådar (brytare, uttag, sensorer)",
           "appliance_auto_hints": "Använd husets enheter automatiskt (brytare, uttag, laddare, värmepumpar, temperaturer)",
-          "appliance_exclude_entities": "Enheter att utesluta"
+          "appliance_exclude_entities": "Enheter att utesluta",
+          "entity_names": "Entitetsnamn"
         },
         "data_description": {
           "prefer_sse": "Läser mätvärdena från mätarens Server-Sent Events (GET /sse). Om firmwaren saknar /sse eller strömmen stannar pollar integrationen som förut.",
           "appliance_auto_hints": "Effektsensorer dras av från HAN-värdena när det är klart vilka faser de använder, och namnger cykler direkt. Brytare, värmepumpar och temperaturtrender blir ledtrådar och namnger cykler själva när de har sammanfallit med samma slags cykel tillräckligt ofta. Allt stannar lokalt.",
-          "appliance_exclude_entities": "Till exempel en andra mätare för hela huset, som annars skulle dölja allt."
+          "appliance_exclude_entities": "Till exempel en andra mätare för hela huset, som annars skulle dölja allt.",
+          "entity_names": "Namnen på sensorerna och de andra entiteterna. Entitets-id:n förblir desamma oavsett val."
         }
       },
       "pricing": {
@@ -385,6 +387,12 @@
         "today": "I dag",
         "day": "Inom de senaste 24 timmarna",
         "week": "Inom den senaste veckan"
+      }
+    },
+    "entity_names": {
+      "options": {
+        "english": "Engelska",
+        "language": "Home Assistants språk"
       }
     }
   }

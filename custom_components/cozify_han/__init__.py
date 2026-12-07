@@ -1,6 +1,6 @@
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from .const import DOMAIN
+from .const import DOMAIN, ENTITY_NAMES, NAMES_ENGLISH
 from .dashboard import async_setup_dashboard
 from .nilm_runtime import async_setup_nilm, release_nilm
 
@@ -8,6 +8,17 @@ from .nilm_runtime import async_setup_nilm, release_nilm
 LATER_PLATFORMS = ["binary_sensor", "select", "text", "button"]
 # Imported here so that sensor.py is loaded at once
 from . import sensor 
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """1.1 -> 1.2: an entry made before 1.1.1 keeps English entity names, as it had in 1.0.14."""
+    if entry.version > 1:
+        return False
+    if entry.minor_version < 2:
+        options = dict(entry.options)
+        options.setdefault(ENTITY_NAMES, NAMES_ENGLISH)
+        hass.config_entries.async_update_entry(entry, options=options, minor_version=2)
+    return True
+
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up the integration."""

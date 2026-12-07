@@ -2,6 +2,17 @@
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.1.1-rc1 – 2026-12-07
+
+Entity names are in English again, as they were before 1.1.0. In 1.1.0 they followed the language of Home Assistant, so a Finnish or Swedish Home Assistant showed them in Finnish or Swedish, although the release notes said that names stay as they are.
+
+**Do I need to do anything?** No. Update and restart Home Assistant: if you added the HAN before this version, the names are English again. To have them in Home Assistant's language instead, open **Configure → General** and choose *Entity names: Home Assistant's language*. A HAN added from this version on follows Home Assistant's language. Entity ids, history, automations and the dashboard stay as they are either way, and names you have given entities yourself are kept.
+
+### Technical details
+
+- New option `entity_names` (`english` or `language`) under *Configure → General*.
+- The config entry moves to minor version 2; an entry made before it gets `entity_names: english` (an option already set is kept).
+
 ## 1.1.0 – 2026-12-07
 
 The biggest update since the first release. Readings now arrive as a live stream the moment the Cozify HAN sends them, Home Assistant finds the HAN on the network by itself, and a new sensor shows the electricity price the HAN is using. The integration asks much less of the device. New, experimental and off by default: the integration can learn to recognise your appliances from the meter readings alone, entirely locally. A ready-made dashboard shows all of this in a few clicks. And a new guided setting, *Price and tariffs*, turns the HAN's energy price into the price you really pay (margin, transfer tariff, tax, monthly fees) and the cost of today and this month.
