@@ -391,7 +391,7 @@ def encode(report: dict) -> str:
 def decode(text: str) -> dict:
     """The report in a saved file or mail, also when the mail app quoted it ("> ") or used CRLF.
 
-    From 1.23.1 the data between the markers is plain JSON. Reports from 1.22.x had it packed
+    From 1.1.0 the data between the markers is plain JSON. Reports from earlier development builds had it packed
     (base64 of zlib); those are still read.
     """
     lines = [re.sub(r"^(?:>\s?)+", "", ln) for ln in text.replace("\r", "").split("\n")]

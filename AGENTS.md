@@ -41,14 +41,22 @@ raises the minimum instead of being fixed. `hacs.json` `homeassistant` is the ol
 `pytest-homeassistant-custom-component` covers, and `tests/load_check.py` (every module imports) on
 newer ones. `.github/workflows/ha-release-watch.yml` opens an issue when a new Home Assistant release
 moves the window or the test package catches up. Moving the window means: the matrix in `tests.yml`,
-`hacs.json`, the pin in `requirements_test.txt`, the supported versions in `README.md`, and a release.
+`hacs.json`, the pin in `requirements_test.txt`, the supported versions in `README.md`, the required
+checks on `main` (below), and a release. GitHub disables scheduled workflows in a public repository
+after 60 days without activity; if the watch has stopped, enable it again under Actions.
 
 ## Checks
 
-- `validate.yml`: `hacs/action` and `hassfest` (required on `main`).
+- `validate.yml`: `hacs/action` and `hassfest`.
 - `tests.yml`: pytest per Home Assistant release, the load check, and **Dashboard templates**
   (`node tests/js/run-templates.mjs`): it generates the dashboard in every language and runs every
   button-card `[[[ … ]]]` template. A template that throws renders nothing, and no Python test sees it.
+
+**Required on `main`** (ruleset "Protect default branch"): `Hassfest`, `HACS`, `Dashboard templates`
+and the checks of the two supported Home Assistant releases (now `Load check (HA 2026.11.*)` and
+`Load check (HA 2026.12.*)`). When a release moves from the load check to pytest, or the window
+moves, change these names in the ruleset once the new checks have passed on that pull request and
+before merging it: the pull request no longer runs the old check, so it would wait for it for ever.
 
 ## Marketplace requirements
 
@@ -73,7 +81,8 @@ moves the window or the test package catches up. Moving the window means: the ma
    on the repository's Pre-release switch in the Marketplace; nobody else is offered it. Test on a
    real Cozify HAN, upgrading from the previous release: entities, history, the Energy dashboard,
    the live stream.
-4. **Final:** version `X.Y.Z` in `manifest.json` and the changelog, squash-merge the pull request,
+4. **Final, only after the release candidate has been tested on a real Cozify HAN and a maintainer
+   has said to release:** version `X.Y.Z` in `manifest.json` and the changelog, squash-merge the pull request,
    then publish a regular GitHub release with tag `X.Y.Z` on `main` and the body from
    `python3 tools/release_notes.py X.Y.Z`. Tags have no `v` prefix.
 5. Version tags cannot be changed or deleted except by organisation admins. Do not reuse a version.

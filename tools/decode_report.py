@@ -30,9 +30,9 @@ def decode(text: str) -> dict:
     except ValueError:
         raise SystemExit("No JSON found. The mail itself is plain text; the JSON is in the report file.")
     inner = lines[start + 1:end]
-    if "".join(inner).lstrip().startswith("{"):          # plain JSON (from 1.23.1)
+    if "".join(inner).lstrip().startswith("{"):          # plain JSON (1.1.0)
         return json.loads("\n".join(inner))
-    packed = "".join(ln.strip() for ln in inner).replace("-", "+").replace("_", "/")   # packed (1.22.x)
+    packed = "".join(ln.strip() for ln in inner).replace("-", "+").replace("_", "/")   # packed (development builds before 1.1.0)
     return json.loads(zlib.decompress(base64.b64decode(packed)).decode("utf-8"))
 
 
