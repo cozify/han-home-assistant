@@ -59,6 +59,28 @@ MINOR_UNITS = {
 DEFAULT_PRICE_UNIT = "c/kWh"
 
 
+def listen_once_safe(hass, event_type, callback):
+    """Like bus.async_listen_once, but the returned remover is safe after the event has fired.
+
+    Home Assistant removes a one-time listener itself when it fires; removing it again when the
+    entry is unloaded logged "Unable to remove unknown job listener".
+    """
+    state = {"unsub": None}
+
+    async def _run(event):
+        state["unsub"] = None
+        await callback(event)
+
+    state["unsub"] = hass.bus.async_listen_once(event_type, _run)
+
+    def _remove():
+        unsub, state["unsub"] = state["unsub"], None
+        if unsub is not None:
+            unsub()
+
+    return _remove
+
+
 async def async_setup_entry(hass, entry, async_add_entities):
     # Set all the sensors
     host = entry.data[CONF_HOST]
@@ -319,7 +341,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         if hass.is_running:
             entry.async_create_background_task(hass, _backfill(), "cozify_han_backfill_today")
         else:       # at start-up the recorder and the other integrations are not ready yet
-            entry.async_on_unload(hass.bus.async_listen_once("homeassistant_started", _backfill))
+            entry.async_on_unload(listen_once_safe(hass, "homeassistant_started", _backfill))
         await hass.async_add_executor_job(rt.refresh_energy)
         nilm_sensors = [
             NilmUnknownSensor(coordinator, entry, rt, device_info_init),
