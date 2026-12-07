@@ -158,8 +158,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
         have_cache = bool(slow_cache["data"])
         try:
             r_conf = await session.get(f"http://{host}/configuration", ssl=False)
+            r_conf.raise_for_status()           # an error page must not replace the last good values
             config = await r_conf.json()
             r_han = await session.get(f"http://{host}/han", ssl=False)
+            r_han.raise_for_status()
             status = await r_han.json()
         except Exception as err:
             if have_cache and not force_ok_required:

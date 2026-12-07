@@ -5,6 +5,8 @@ import asyncio
 import logging
 from typing import Any
 
+import math
+
 import aiohttp
 import voluptuous as vol
 from homeassistant import config_entries
@@ -29,11 +31,13 @@ DECIMAL_KEYS = ("price_margin", "fee_energy_month", "transfer_price", "transfer_
 def parse_decimal(value):
     """Read a number typed with either a decimal comma or a decimal point."""
     if isinstance(value, (int, float)) and not isinstance(value, bool):
-        return float(value)
-    try:
-        return float(str(value).strip().replace(" ", "").replace(",", "."))
-    except ValueError:
-        return None
+        number = float(value)
+    else:
+        try:
+            number = float(str(value).strip().replace(" ", "").replace(",", "."))
+        except ValueError:
+            return None
+    return number if math.isfinite(number) else None     # "nan", "inf" and "1e999" are not amounts
 
 
 def format_decimal(value) -> str:
