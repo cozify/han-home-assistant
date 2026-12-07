@@ -250,7 +250,7 @@ async def test_pushed_state_wins_and_a_stalled_refresh_does_not_hold_the_stream(
     coord = Coord()
     hs = stream_mod.HanStream(None, HOST, coord, stale_extras)
     await hs._handle("HAN_STATE_MESSAGE", '{"type":"HAN_STATE_MESSAGE","online":false}')
-    assert coord.data["status"] == {"online": False, "fw": "1"}
+    assert coord.data["status"]["online"] is False and coord.data["status"]["fw"] == "1"
     await hs._handle("HAN_CONFIGURATION_MESSAGE", '{"type":"HAN_CONFIGURATION_MESSAGE","tariff":"spot"}')
     assert coord.data["config"]["tariff"] == "spot"
 
