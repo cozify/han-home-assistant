@@ -278,6 +278,10 @@ def test_an_event_that_never_ends_is_bounded():
     for _ in range(stream_mod.MAX_EVENT_LINES * 3):
         assert p.feed("data: x") is None
     assert len(p._data) <= stream_mod.MAX_EVENT_LINES
+    # its tail is not published as an event of its own; the next event is read normally
+    assert p.feed('data: {"type":"HAN_STATE_MESSAGE","online":false}') is None
+    assert p.feed("") is None
+    assert p.feed("data: next") is None and p.feed("") == ("message", "next")
 
 
 def test_firmware_without_sse_is_rechecked_every_15_minutes():
