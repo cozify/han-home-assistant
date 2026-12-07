@@ -278,7 +278,7 @@ class RollingMeter:
     MAX_STEP_KWH = CostMeter.MAX_STEP_KWH
 
     def __init__(self) -> None:
-        self.hours: dict[int, list[float]] = {}     # start of the hour (s) -> [kWh, cost]
+        self.hours: dict[int, list] = {}            # start of the hour (s) -> [kWh, cost or None if unknown]
         self.last_kwh: float | None = None
         self.began: float | None = None             # when the adding up began
 
@@ -312,8 +312,13 @@ class RollingMeter:
                 continue
             part = min(1.0, inside / max(1.0, min(hour + 3600, ts) - hour)) if hour < start else 1.0
             kwh += k * part
-            cost += c * part
+            cost += (c or 0.0) * part
         return kwh, cost, self.began is None or self.began > start
+
+    def cost_known(self, now: datetime, hours: int) -> bool:
+        """False while the window holds recorded hours whose price was not recorded."""
+        start = now.timestamp() - hours * 3600
+        return all(c is not None for hour, (_k, c) in self.hours.items() if hour + 3600 > start)
 
     def seed(self, rows: list[tuple[float, float, float]]) -> int:
         """Hours from before the adding up began: (start of the hour in s, kWh, price in minor units per kWh or None).
@@ -329,7 +334,7 @@ class RollingMeter:
             if self.began is not None and hour + 3600 > self.began:
                 continue                # we were counting ourselves by then
             # the energy counts even without a price for that hour (as when counting live)
-            self.hours[hour] = [float(kwh), float(kwh) * float(price) / 100.0 if price is not None else 0.0]
+            self.hours[hour] = [float(kwh), float(kwh) * float(price) / 100.0 if price is not None else None]
             added += 1
         if added:
             first = min(self.hours)
@@ -337,11 +342,11 @@ class RollingMeter:
         return added
 
     def dump(self) -> list[list]:
-        return [[h, round(k, 4), round(c, 5)] for h, (k, c) in sorted(self.hours.items())]
+        return [[h, round(k, 4), None if c is None else round(c, 5)] for h, (k, c) in sorted(self.hours.items())]
 
     def restore(self, rows, last_kwh, began) -> None:
         try:
-            self.hours = {int(h): [float(k), float(c)] for h, k, c in (rows or [])}
+            self.hours = {int(h): [float(k), None if c is None else float(c)] for h, k, c in (rows or [])}
             self.last_kwh = float(last_kwh) if last_kwh is not None else None
             self.began = float(began) if began is not None else None
         except (TypeError, ValueError):
