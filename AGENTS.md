@@ -17,6 +17,20 @@ Contributors' guidelines are in `.github/CONTRIBUTING.md`.
 - Every change comes through a pull request to `main` (squash merge, one approval, checks green).
   Branches: `feature/*`, `release/*`, `hotfix/**`. Feature branches cannot be force-pushed.
 
+## Development flow
+
+- **This repository is the source.** Contributors fork it, work on a branch of their fork and open a
+  pull request against `main`. A copy developed elsewhere is never exported over this repository:
+  that would overwrite fixes made here.
+- **`main` is where development happens** and what releases are made from. Maintainers' own branches
+  in this repository are `feature/*` (a change), `release/X.Y.Z` (a release), `hotfix/**` (a fix to
+  a released version).
+- **Contributors do not change the version** in `manifest.json` or the `CHANGELOG.md` heading; the
+  release sets them. A development copy must never carry a version above the next release (a fork
+  that reported 1.23.x outranked 1.1.0, and the Marketplace did not offer the update).
+- **Versions:** semantic versioning, `X.Y.Z` (Z fixes, Y features, X needs action from users),
+  release candidates `X.Y.Z-rcN`, tags without `v`.
+
 ## Supported Home Assistant versions
 
 The two latest monthly Home Assistant releases are **supported**: their checks block the merge, and a
@@ -51,7 +65,8 @@ moves the window or the test package catches up. Moving the window means: the ma
 
 ## Making a release
 
-1. Work in `release/X.Y.Z` and open a pull request to `main`.
+1. Make `release/X.Y.Z` from `main` and open a pull request from it to `main`. Fixes found while
+   testing the release candidate go into this branch.
 2. Set the version in `manifest.json` and the `CHANGELOG.md` heading.
 3. **Release candidate:** version `X.Y.Z-rcN`. Publish a GitHub **pre-release** with tag `X.Y.Z-rcN`
    from the release branch and the body from `python3 tools/release_notes.py X.Y.Z-rcN`. Testers turn

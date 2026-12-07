@@ -140,5 +140,30 @@ Cozify HAN is a Nordic, Finnish key-flag product that brings real-time data from
 
 This is a community-driven integration. If you find any bugs or want to improve it further, please create an "Issue" on GitHub.
 
+## Development, versions and releases
+
+**Contributing.** This repository is the source. Fork `cozify/han-home-assistant`, make your change on
+a branch of your fork and open a pull request against `main`. Keep the pull request to one topic,
+include tests, and leave the version number alone: it is set when a release is made. Code is always
+English; text that users see goes in the translation files (`translations/en.json`, `fi.json`,
+`sv.json` and `strings.json`). Never include anything from your own home (serial numbers, addresses,
+Wi-Fi names, names of people, places or appliances, screenshots). Pull requests are merged after
+review and green checks. More in [CONTRIBUTING](.github/CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
+
+**Development happens on `main`.** Changes land there through pull requests; `main` is what the next
+release is made from.
+
+**Versions** follow semantic versioning: `X.Y.Z`, where Z is a fix, Y adds features, and X means users
+must do something when they update. Release candidates are `X.Y.Z-rcN`. Tags have no `v` prefix.
+
+**Releases.** For a release, a `release/X.Y.Z` branch is made from `main` and a release candidate is
+published from it as a GitHub pre-release; only users who turn on the Pre-release switch in the
+Marketplace are offered it. Fixes found in testing go into that branch. When the candidate has been
+tested on a real Cozify HAN, the branch is merged into `main` and `X.Y.Z` is published as a regular
+GitHub release. The Marketplace offers it to everyone within about 10 hours.
+
+**Supported Home Assistant versions:** the two latest releases are supported, and the integration
+works back to the version in `hacs.json`.
+
 ---
 *Note: This integration is officially supported by Cozify Oy.*
