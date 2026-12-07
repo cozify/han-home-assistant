@@ -401,19 +401,30 @@ function chipCard({ update, htmlJs, tap, visibility }) {
 }
 
 // A glass panel whose border and glow follow a colour; the body is HTML built in a template.
-function luxPanel({ entity, update, htmlJs, rgbJs }) {
+function luxPanel({ entity, update, htmlJs, rgbJs, inside }) {
+  // inside: cards shown in the same frame under the text (field name -> card); they take the frame's glass
+  const fields = { body: `[[[ ${PANEL_JS} ${htmlJs} ]]]` };
+  const areas = ["body"];
+  const fieldStyles = { body: [{ "justify-self": "stretch" }, { "text-align": "left" }, { "font-size": "14px" }, { "line-height": "1.45" },
+    { "white-space": "normal" }, { "overflow-wrap": "break-word" }, { "min-width": "0" }] };
+  for (const [key, card] of Object.entries(inside || {})) {
+    fields[key] = { card };
+    areas.push(key);
+    fieldStyles[key] = [{ "justify-self": "stretch" }, { "min-width": "0" }, { "margin-top": "10px" },
+      { "--ha-card-background": "transparent" }, { "--ha-card-box-shadow": "none" }, { "--ha-card-border-width": "0px" },
+      { "--ha-card-border-radius": "0px" }];
+  }
   return {
     type: "custom:button-card", entity, triggers_update: update, show_name: false, show_icon: false, show_state: false,
     tap_action: { action: "none" }, hold_action: { action: "none" },
-    custom_fields: { body: `[[[ ${PANEL_JS} ${htmlJs} ]]]` },
+    custom_fields: fields,
     styles: {
       card: [{ padding: "14px 16px" }, { "border-radius": "20px" },
         { background: `[[[ ${PANEL_JS} const c = ${rgbJs}; return 'linear-gradient(135deg, rgba(' + c + ',0.16) 0%, rgba(' + c + ',0.03) 100%)'; ]]]` },
         { border: `[[[ ${PANEL_JS} return '1px solid rgba(' + (${rgbJs}) + ',0.55)'; ]]]` },
         { "box-shadow": `[[[ ${PANEL_JS} return '0 0 18px rgba(' + (${rgbJs}) + ',0.25)'; ]]]` }],
-      grid: [{ "grid-template-areas": "\"body\"" }],
-      custom_fields: { body: [{ "justify-self": "stretch" }, { "text-align": "left" }, { "font-size": "14px" }, { "line-height": "1.45" },
-        { "white-space": "normal" }, { "overflow-wrap": "break-word" }, { "min-width": "0" }] },
+      grid: [{ "grid-template-areas": areas.map((k) => `"${k}"`).join(" ") }, { "grid-template-columns": "minmax(0, 1fr)" }],
+      custom_fields: fieldStyles,
     },
     grid_options: { columns: "full", rows: "auto" },
   };
@@ -886,8 +897,9 @@ function luxAppliancesView(m, e, l, hass, sankey) {
   if (e.nilm_pick && e.nilm_unknown) {
     const s = e.nilm_status, pick = e.nilm_pick;
     naming.push(heading(T(l, "q_title"), "mdi:help-circle-outline"));
-    naming.push(luxPanel({ entity: pick, update: [e.nilm_unknown, pick, s].filter(Boolean),
-      rgbJs: `(entity.attributes.cycle_id != null ? AMBER : GREEN)`, htmlJs: `
+    // a calm blue frame while a question is open (the amber is kept for warnings), green when all is answered
+    const eventPanel = (inside) => luxPanel({ entity: pick, update: [e.nilm_unknown, pick, s].filter(Boolean), inside,
+      rgbJs: `(entity.attributes.cycle_id != null ? BLUE : GREEN)`, htmlJs: `
       const x = entity.attributes;
       const small = ${s ? `at('${s}', 'unknown_small') || 0` : "0"};
       if (x.cycle_id == null) return '<b>✓ ${T(l, "q_done")}</b>';
@@ -902,7 +914,7 @@ function luxAppliancesView(m, e, l, hass, sankey) {
         ' ${T(l, "q_started")} <b style="font-size:20px">' + kw + ' kW</b> ${T(l, "q_for")} <b>' + mins + ' ${T(l, "q_min")}</b> ' + muted('(' + ph + ')') + '</div>' +
         (x.similar > 1 ? '<div style="padding-top:6px">' + muted('${T(l, "q_times")}'.replace('{0}', x.similar)) + '</div>' : '') +
         ((x.choices || []).length ? '<div style="padding-top:10px;font-weight:600">${T(l, "q_tap")}</div>' : '') +
-        (x.waiting ? '<div style="padding-top:4px">' + muted('${T(l, "q_waiting")}'.replace('{0}', x.waiting)) + '</div>' : '');` }));
+        (x.waiting ? '<div style="padding-top:4px">' + muted('${T(l, "q_waiting")}'.replace('{0}', x.waiting)) + '</div>' : '');` });
     const press = (id) => ({ action: "perform-action", perform_action: "button.press", target: { entity_id: id } });
     const ask = { condition: "state", entity: pick, state_not: "–" };
     const choice = (i) => {
@@ -915,23 +927,24 @@ function luxAppliancesView(m, e, l, hass, sankey) {
       return card;
     };
     const choices = [0, 1, 2].filter((i) => e["nilm_choice_" + (i + 1)]).map(choice);
-    if (choices.length) naming.push({ type: "conditional", conditions: [ask],
-      card: { type: "grid", columns: 1, square: false, cards: choices } });
-    // the buttons come right after the choices, so the details of the event are still in view when you decide;
-    // the free form (name, make and model side by side, type) follows below them
-    naming.push({ type: "conditional", conditions: [ask], card: { type: "grid", columns: 2, square: false, cards: [
+    // one frame: the event, the answers, the two buttons and the free form belong together
+    const inside = {};
+    if (choices.length) inside.choices = { type: "grid", columns: 1, square: false, cards: choices };
+    inside.actions = { type: "grid", columns: 2, square: false, cards: [
       ...(e.nilm_skip ? [luxButton({ name: T(l, "q_later"), icon: "mdi:clock-outline", rgb: "255,179,0", tap_action: press(e.nilm_skip) })] : []),
-      luxButton({ name: T(l, "q_never"), icon: "mdi:eye-off", rgb: "144,164,174", tap_action: press(e.nilm_ignore) })] } });
-    const row = (entity, name) => ({ type: "entities", show_header_toggle: false, entities: [{ entity, name }] });
-    naming.push({ type: "conditional", conditions: [ask], card: { type: "vertical-stack", cards: [
-      row(e.nilm_name, T(l, "q_other")),
-      ...(e.nilm_make && e.nilm_model ? [{ type: "horizontal-stack", cards: [
-        row(e.nilm_make, T(l, "fix_make")), row(e.nilm_model, T(l, "fix_model"))] }] : []),
-      ...(e.nilm_category ? [row(e.nilm_category, T(l, "fix_type"))] : [])] } });
-    if (e.nilm_category && e.nilm_type_custom) naming.push({ type: "conditional", conditions: [ask, { condition: "state", entity: e.nilm_category, state: "other" }, { condition: "state", entity: e.nilm_name, state_not: "" }],
-      card: { type: "entities", show_header_toggle: false, entities: [{ entity: e.nilm_type_custom, name: T(l, "fix_type_custom") }] } });
-    naming.push({ type: "conditional", conditions: [ask, { condition: "state", entity: e.nilm_name, state_not: "" }],
-      card: luxButton({ name: T(l, "q_save"), icon: "mdi:content-save", rgb: "77,182,172", tap_action: press(e.nilm_label) }) });
+      luxButton({ name: T(l, "q_never"), icon: "mdi:eye-off", rgb: "144,164,174", tap_action: press(e.nilm_ignore) })] };
+    // one compact list: label on the left, the field on the right
+    inside.inputs = { type: "entities", show_header_toggle: false, state_color: false, entities: [
+      { entity: e.nilm_name, name: T(l, "q_other") },
+      ...(e.nilm_make ? [{ entity: e.nilm_make, name: T(l, "fix_make") }] : []),
+      ...(e.nilm_model ? [{ entity: e.nilm_model, name: T(l, "fix_model") }] : []),
+      ...(e.nilm_category ? [{ entity: e.nilm_category, name: T(l, "fix_type") }] : []),
+      ...(e.nilm_category && e.nilm_type_custom ? [{ type: "conditional", conditions: [{ entity: e.nilm_category, state: "other" }, { entity: e.nilm_name, state_not: "" }],
+        row: { entity: e.nilm_type_custom, name: T(l, "fix_type_custom") } }] : [])] };
+    inside.save = { type: "conditional", conditions: [{ condition: "state", entity: e.nilm_name, state_not: "" }],
+      card: luxButton({ name: T(l, "q_save"), icon: "mdi:content-save", rgb: "77,182,172", tap_action: press(e.nilm_label) }) };
+    naming.push({ type: "conditional", conditions: [ask], card: eventPanel(inside) });
+    naming.push({ type: "conditional", conditions: [{ condition: "state", entity: pick, state: "–" }], card: eventPanel() });
   }
   if (naming.length) sections.push({ type: "grid", cards: naming });
   const period = periodPanel(e, l);
