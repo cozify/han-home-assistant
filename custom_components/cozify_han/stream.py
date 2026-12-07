@@ -177,7 +177,7 @@ class HanStream:
         new.update(pushed)
         try:
             async with asyncio.timeout(EXTRAS_TIMEOUT_S):
-                new.update(await self._extras(new))
+                new.update(await self._extras(new, pushed if kind != METER else None))
         except TimeoutError:
             _LOGGER.debug("Prices/status refresh timed out; the stream message is used without it")
         new.update(pushed)      # what the HAN just pushed wins over the cached status/config
