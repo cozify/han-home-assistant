@@ -88,7 +88,9 @@ def meters(hass: HomeAssistant) -> list[dict]:
             "title": entry.title,
             "host": entry.data.get("host"),
             "loaded": entry.state is ConfigEntryState.LOADED,
-            "learning": bool(options.get("appliance_learning")),
+            # running, not just switched on: with several HANs only one learns, and the others'
+            # dashboards must not offer actions that would reach that one
+            "learning": f"nilm_{entry.entry_id}" in hass.data.get(DOMAIN, {}),
             "test": bool(options.get("test_device")),
             "report": PROBLEM_REPORT,
             "setup": bool(options.get("setup_done") or options.get("test_device") or household_answered(options)),     # a device on the bench: not shown as a house
