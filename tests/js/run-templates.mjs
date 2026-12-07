@@ -36,7 +36,7 @@ function walk(value, where) {
 for (const language of ["en", "fi", "sv"]) {
   for (const on of [true, false]) {
     // the shape of dashboard.meters()
-    const meter = { entry_id: "e1", title: "Koti", host: "10.0.0.2", loaded: true, learning: on, test: false, report: on,
+    const meter = { entry_id: "e1", title: "Koti", host: "10.0.0.2", loaded: true, learning: on, learning_on: on, test: false, report: on,
       setup: on, sse: on, pricing: { configured: on, tariffs: on, low: 10, high: 20, cheap_hours: 3 },
       entities, appliances: on ? ["sensor.han_fridge"] : [], seed_names: on ? [{ sv: "Kylskåp", fi: "Jääkaappi", en: "Fridge" }] : [] };
     const hass = { language, locale: { language }, states, user: { is_admin: true },
