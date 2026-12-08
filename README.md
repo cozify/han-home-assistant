@@ -21,23 +21,17 @@
 </p>
 <!-- ha-marketplace:exclude-end -->
 
-If you find this integration useful, we would be grateful if you could add a star ⭐. You can do it here: <https://github.com/cozify/han-home-assistant>
+# Cozify HAN for Home Assistant
 
-## New in version 1.1.0
+Custom integration for Home Assistant that reads real-time energy data from the Cozify HAN (HAN/P1 meter reader) on your local network. The full Cozify HAN API is documented at <https://cozify.github.io/han-firmware/han-1.0.html>; with it you can build other integrations and solutions, also without Home Assistant. The HAN also has its own local user interface at `http://<HAN address>/ui` (firmware 1.0.1.7 or later).
 
-> **Support.** Cozify supports this integration on a best-effort basis. It is a contribution to the ecosystem by Cozify and open to the community for further development. Problems can be reported from the integration itself (*Configure → Report a problem* prepares a mail to Cozify support) or as an issue on GitHub; pull requests are welcome.
+If you find this integration useful, we would be grateful if you could add a star ⭐ at <https://github.com/cozify/han-home-assistant>.
+
+> **Support.** Cozify supports this integration on a best-effort basis. It is a contribution to the ecosystem by Cozify and open to the community for further development. Problems can be reported from the integration itself (*Configure → Report a problem* prepares a mail to Cozify support) or as an issue on GitHub; pull requests are welcome. What changed in each version is in the [releases](https://github.com/cozify/han-home-assistant/releases).
 
 **Languages.** English is the default. With Home Assistant set to Swedish or Finnish, the setup and option pages, the repair notices, the entity names and the dashboard are in that language (the dashboard follows the language of the user who looks at it). Entity ids are the same in every language.
 
-Live readings over Server-Sent Events, automatic discovery, an electricity price sensor, a ready-made dashboard and experimental appliance learning. Existing sensors, names and history are unchanged. See the [releases](https://github.com/cozify/han-home-assistant/releases).
-
-## NOTE! - Change in version 1.0.14
-
-Sensor "Cozify HAN Power MAX" will be deprecated in future versions and replaced by "Cozify HAN Power Import MAX" and "Cozify HAN Power Export MAX". Also "Cozify HAN Power Total" and "Cozify HAN Power L1-L3" will be deprecated and removed in future versions and replaced similarily with "Cozify HAN Power Import" & "Cozify HAN Power Import L1-L3" and "Cozify HAN Power Export" and "Cozify HAN Power Export L1-L3"
-
-# Cozify HAN for Home Assistant
-
-Custom integration for Home Assistant to fetch real-time energy data from the Cozify HAN (HAN/P1 meter). The full Cozify HAN API is available at <https://cozify.github.io/han-firmware/han-1.0.html> Using it, you can create additional integrations or other solutions even without Home Assistant. Please note that starting from FW version 1.0.1.7, the Cozify HAN device also includes a local user interface at <http://HAN-IP/ui>
+**Deprecated sensors.** *Cozify HAN Power MAX*, *Cozify HAN Power Total* and *Cozify HAN Power L1–L3* are deprecated and will be removed. Use *Power Import MAX* / *Power Export MAX*, *Power Import* / *Power Export* and *Power Import L1–L3* / *Power Export L1–L3* instead.
 
 ## Features
 
@@ -46,7 +40,7 @@ Custom integration for Home Assistant to fetch real-time energy data from the Co
 - **Reactive Power:** Support for reactive power monitoring (VAr).
 - **Energy Statistics:** Total imported and exported energy for Home Assistant Energy Dashboard.
 - **Live readings:** Readings arrive as a live stream (Server-Sent Events) the moment the HAN sends them, with polling as an automatic fallback.
-- **Automatic discovery:** Home Assistant finds the Cozify HAN on your network and follows it if its IP address changes. The HAN is recognised by its own unique identifier (the `uuid` it reports at `http://<address>/han`), however it was found or added; installations from earlier versions move to it at the first start with the HAN reachable, keeping the same device, entities and history.
+- **Automatic discovery:** Home Assistant finds the Cozify HAN on your network and follows it if its IP address changes. The HAN is recognised by its own unique identifier (the `uuid` it reports at `http://<address>/han`), however it was found or added.
 - **Electricity Price:** The price currently in use by the HAN (the spot price when spot pricing is enabled on the device), including the known price slots.
 - **Price and cost:** The price you really pay (spot margin, transfer tariff, tax, monthly fees), the cost of today and this month, and a *Cheap Electricity Now* sensor. Set up under **Configure → Price and tariffs**.
 - **Ready-made dashboard:** Power, price, phases, consumption and recognised appliances in a few clicks.
@@ -106,7 +100,7 @@ the device. Appliance learning keeps its database in Home Assistant's configurat
 |---|---|---|
 | **Update interval (s)** | 5 | How often the meter is read when there is no live stream, 5 to 60 seconds. |
 | **Live stream (SSE) when the HAN supports it, polling as fallback (experimental)** | on | Readings pushed by the HAN over `GET /sse`. Without `/sse`, or when the stream stops, the integration polls. |
-| **Entity names** | Home Assistant's language | *English* or *Home Assistant's language* for the names of the sensors and other entities. Entity ids stay the same. HANs added before 1.1.1 keep English. |
+| **Entity names** | Home Assistant's language | *English* or *Home Assistant's language* for the names of the sensors and other entities. Entity ids stay the same. A HAN set up before this option existed keeps English until it is changed here. |
 | **Appliance learning (experimental)** | off | Recognises appliances from the meter readings, locally. |
 | **Known loads to mask (e.g. EV charger status)** | none | Entities that tell when a known load, such as an EV charger, is running (a charging state); power steps while it runs are left out of the learning. |
 | **Devices that give hints (switches, plugs, sensors)** | none | Entities whose changes help to name the events that happen at the same time. |
