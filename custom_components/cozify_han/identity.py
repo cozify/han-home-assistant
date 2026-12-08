@@ -22,6 +22,10 @@ _LOGGER = logging.getLogger(__name__)
 # Minor version 3: the entry's unique id and its device's identifier are the HAN's uuid.
 UUID_MINOR_VERSION = 3
 
+class AnotherHan(Exception):
+    """A different HAN answers at the entry's address than the one the entry is bound to."""
+
+
 _logged: set[tuple[str, str]] = set()     # (entry id, what): each of these is logged once per entry
 
 
@@ -62,16 +66,30 @@ def _legacy_unique_ids(info: dict[str, Any]) -> set[str]:
 def async_find_legacy_entry(hass: HomeAssistant, info: dict[str, Any], host: str,
                             include_ignore: bool = False) -> ConfigEntry | None:
     """An entry for this HAN made by an earlier version: by its serial or MAC as the unique id, or with no
-    unique id at all (before 1.4.0) by its address. A HAN the user ignored counts only when asked to."""
+    unique id at all (before 1.4.0) by its device's MAC identifier or its address. An entry in use comes
+    before an ignored one, which counts only when asked to."""
     legacy = _legacy_unique_ids(info)
-    for entry in hass.config_entries.async_entries(DOMAIN):
+    mac = str(info.get("mac") or "").lower()
+    entries = hass.config_entries.async_entries(DOMAIN)
+    for entry in entries:
         if entry.source == SOURCE_IGNORE:
-            if include_ignore and entry.unique_id in legacy:
-                return entry
             continue
-        if entry.unique_id in legacy or (entry.unique_id is None and entry.data.get(CONF_HOST) == host):
+        if entry.unique_id in legacy:
             return entry
+        if entry.unique_id is None and (entry.data.get(CONF_HOST) == host or (mac and _device_has_mac(hass, entry, mac))):
+            return entry
+    if include_ignore:
+        for entry in entries:
+            if entry.source == SOURCE_IGNORE and entry.unique_id in legacy:
+                return entry
     return None
+
+
+def _device_has_mac(hass: HomeAssistant, entry: ConfigEntry, mac: str) -> bool:
+    """Whether the entry's HAN device was identified by this MAC address (as versions before 1.1.1 did)."""
+    device = _han_device(hass, entry)
+    return device is not None and any(
+        domain == DOMAIN and str(value).lower() == mac for domain, value in device.identifiers)
 
 
 def _han_device(hass: HomeAssistant, entry: ConfigEntry) -> dr.DeviceEntry | None:
@@ -96,10 +114,13 @@ def async_reconcile(hass: HomeAssistant, entry: ConfigEntry,
     done (unique id and device on the uuid). When it is not, the device keeps what identified it before,
     so nothing creates a second device.
     """
+    uuid = uuid_from_info(info)
+    if uuid and entry.unique_id and entry.unique_id != uuid and entry.minor_version >= UUID_MINOR_VERSION:
+        # the entry is bound to its HAN's uuid: another device at the address (a reused IP) is never taken over
+        raise AnotherHan(f"A different Cozify HAN answers at {entry.data.get(CONF_HOST)}")
     device = _han_device(hass, entry)
     mac = info.get("mac")
     legacy_identifiers = set(device.identifiers) if device else {(DOMAIN, mac or entry.entry_id)}
-    uuid = uuid_from_info(info)
 
     if uuid is None:
         if info:

@@ -47,7 +47,8 @@
       }
     },
     "error": {
-      "cannot_connect": "Could not connect. Check the IP address and that the HAN is on the network."
+      "cannot_connect": "Could not connect. Check the IP address and that the HAN is on the network.",
+      "no_identity": "The device answered, but did not tell which Cozify HAN it is."
     },
     "abort": {
       "already_configured": "This HAN is already set up.",

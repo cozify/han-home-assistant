@@ -11,6 +11,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -19,7 +20,7 @@ try:    # Home Assistant 2026.12+: the coordinator logs an unreachable device on
 except ImportError:     # older releases log the first failure (once) themselves
     UpdateFailedUnreachable = UpdateFailed
 
-from .identity import async_reconcile, uuid_from_info
+from .identity import AnotherHan, async_reconcile, uuid_from_info
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -202,7 +203,11 @@ async def async_setup_han(hass: HomeAssistant, entry: ConfigEntry) -> HanData:
     await coordinator.async_config_entry_first_refresh()
     han = HanData(coordinator=coordinator, device_info=device_info_init, host=host, session=session,
                   extras=async_extras, options=dict(entry.options))
-    _async_setup_identity(hass, entry, han)
+    try:
+        _async_setup_identity(hass, entry, han)
+    except AnotherHan as err:
+        await coordinator.async_shutdown()
+        raise ConfigEntryNotReady(str(err)) from err      # tried again: the HAN may come back to its address
     return han
 
 

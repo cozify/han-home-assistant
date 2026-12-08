@@ -131,7 +131,8 @@ async def test_adding_by_address_a_han_that_an_older_version_added(hass, aioclie
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_HOST: HOST})
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "already_configured"
-    assert entry.unique_id == UUID and entry.data[CONF_HOST] == HOST
+    # the uuid comes with the device at the entry's next setup, so a refused move leaves the entry as it was
+    assert entry.unique_id == SERIAL and entry.data[CONF_HOST] == HOST
     assert ignored.unique_id == SERIAL
     assert len(hass.config_entries.async_entries(DOMAIN, include_ignore=False)) == 1
 
@@ -155,7 +156,7 @@ async def test_discovery_retries_an_older_entry_that_is_waiting_for_the_han(hass
         result = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": config_entries.SOURCE_ZEROCONF}, data=_cozify_zeroconf())
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "already_configured"
-    assert entry.unique_id == UUID
+    assert entry.unique_id == SERIAL        # moved to the uuid by the setup the reload starts
     reload.assert_called_once_with(entry.entry_id)
 
 
@@ -169,7 +170,7 @@ async def test_discovery_of_a_loaded_older_entry_reloads_it_on_the_new_address(h
         result = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": config_entries.SOURCE_ZEROCONF}, data=_cozify_zeroconf())
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "already_configured"
-    assert entry.unique_id == UUID and entry.data[CONF_HOST] == HOST
+    assert entry.unique_id == MAC and entry.data[CONF_HOST] == HOST
     reload.assert_called_once_with(entry.entry_id)
 
 
@@ -317,3 +318,51 @@ def test_the_identity_helpers():
 
 def test_the_problem_report_hides_the_uuid():
     assert UUID not in scrub(f"device {UUID} answered")
+
+
+async def test_a_different_han_at_a_bound_entrys_address_is_not_taken_over(hass, aioclient_mock):
+    """The entry is on its HAN's uuid; after a restart another HAN answers at the address (a reused IP)."""
+    _mock(aioclient_mock)
+    entry, device = _old_entry(hass, unique_id=UUID, minor_version=identity.UUID_MINOR_VERSION)
+    dr.async_get(hass).async_update_device(device.id, new_identifiers={(DOMAIN, UUID)})
+    other = {**HAN_INFO, "uuid": "00000000-0000-0000-0000-0000000000b2", "serial": "SN-OTHER",
+             "mac": "aa:bb:cc:dd:ee:00"}
+    _mock(aioclient_mock, han=other)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert entry.unique_id == UUID
+    assert dr.async_get(hass).async_get(device.id).identifiers == {(DOMAIN, UUID)}
+    assert not er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_adding_by_address_a_device_without_identity_is_refused(hass, aioclient_mock):
+    _mock(aioclient_mock, han={"name": "Cozify HAN"})
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_HOST: HOST})
+    assert result["type"] is FlowResultType.FORM and result["errors"] == {"base": "no_identity"}
+
+
+async def test_discovery_prefers_the_entry_in_use_to_an_ignored_one(hass, aioclient_mock):
+    _mock(aioclient_mock)
+    ignored = MockConfigEntry(domain=DOMAIN, data={}, source=config_entries.SOURCE_IGNORE, unique_id=SERIAL)
+    ignored.add_to_hass(hass)
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_HOST: OLD_HOST}, unique_id=MAC)
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_ZEROCONF}, data=_cozify_zeroconf())
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "already_configured"
+    assert entry.data[CONF_HOST] == HOST and ignored.unique_id == SERIAL
+
+
+async def test_an_entry_without_unique_id_is_found_by_its_device_mac_at_a_new_address(hass, aioclient_mock):
+    """Made before 1.4.0 and never set up since; the HAN has moved to another address."""
+    _mock(aioclient_mock)
+    entry, _ = _old_entry(hass, unique_id=None, host=OLD_HOST)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_ZEROCONF}, data=_cozify_zeroconf())
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "already_configured"
+    assert entry.data[CONF_HOST] == HOST
+    assert len(hass.config_entries.async_entries(DOMAIN)) == 1

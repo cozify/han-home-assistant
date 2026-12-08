@@ -116,14 +116,16 @@ class CozifyHanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             except CannotConnect:
                 errors["base"] = "cannot_connect"
             else:
-                if uid := unique_id_from_info(info):
+                if not (uid := unique_id_from_info(info)):
+                    errors["base"] = "no_identity"      # as in discovery: never an entry without an identity
+                else:
                     await self.async_set_unique_id(uid)
                     self._abort_if_unique_id_configured(updates={CONF_HOST: host})
-                if self._async_update_legacy_entry(info, host):
-                    return self.async_abort(reason="already_configured")
-                name = (user_input.get("name") or "").strip()
-                self._title, self._data = name or f"Cozify HAN ({host})", {CONF_HOST: host}
-                return await self.async_step_home()
+                    if self._async_update_legacy_entry(info, host):
+                        return self.async_abort(reason="already_configured")
+                    name = (user_input.get("name") or "").strip()
+                    self._title, self._data = name or f"Cozify HAN ({host})", {CONF_HOST: host}
+                    return await self.async_step_home()
 
         return self.async_show_form(
             step_id="user",
@@ -203,7 +205,9 @@ class CozifyHanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return False
         updates: dict[str, Any] = {}
         uid = unique_id_from_info(info)
-        if uid and entry.unique_id != uid:
+        # an entry in use gets the uuid with its device, at its next setup, so a refused move changes nothing;
+        # an ignored one is never set up, so it takes the uuid now
+        if uid and entry.unique_id != uid and entry.source == config_entries.SOURCE_IGNORE:
             updates["unique_id"] = uid
         if entry.source != config_entries.SOURCE_IGNORE and entry.data.get(CONF_HOST) != host:
             updates["data"] = {**entry.data, CONF_HOST: host}

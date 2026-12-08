@@ -101,8 +101,7 @@ async def test_entry_from_before_discovery_is_recognised(hass, mock_han):
     entry.add_to_hass(hass)
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_ZEROCONF}, data=_zeroconf())
-    assert result["type"] is FlowResultType.ABORT
-    assert entry.unique_id == HAN_INFO["uuid"]
+    assert result["type"] is FlowResultType.ABORT      # the uuid comes at the entry's setup, with its device
 
 
 async def test_setup_gives_old_entry_a_unique_id(hass, mock_han):
