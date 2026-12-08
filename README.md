@@ -29,7 +29,7 @@ The Cozify HAN is available at <https://www.cozify.fi/products/cozify-han>.
 
 If you find this integration useful, we would be grateful if you could add a star ⭐ at <https://github.com/cozify/han-home-assistant>.
 
-> **Support.** Cozify supports this integration on a best-effort basis. It is a contribution to the ecosystem by Cozify and open to the community for further development. Problems can be reported from the integration itself (*Configure → Report a problem* prepares a mail to Cozify support) or as an issue on GitHub; pull requests are welcome. What changed in each version is in the [releases](https://github.com/cozify/han-home-assistant/releases).
+> **Support.** Cozify supports this integration on a best-effort basis. It is a contribution to the ecosystem by Cozify and open to the community for further development. Problems can be reported as an issue on GitHub; pull requests are welcome. What changed in each version is in the [releases](https://github.com/cozify/han-home-assistant/releases).
 
 **Languages.** English is the default. With Home Assistant set to Swedish or Finnish, the setup and option pages, the repair notices, the entity names and the dashboard are in that language (the dashboard follows the language of the user who looks at it). Entity ids are the same in every language.
 
