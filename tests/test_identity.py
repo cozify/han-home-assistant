@@ -419,3 +419,31 @@ def test_an_answer_without_identity_proves_nothing(hass):
     assert not identity.is_another_han(hass, entry, {})
     assert not identity.is_another_han(hass, entry, {"serial": SERIAL, "mac": MAC})   # no uuid to compare
     assert identity.is_another_han(hass, entry, OTHER_HAN)
+
+
+async def test_a_matching_uuid_decides_even_when_the_mac_changed(hass, aioclient_mock):
+    _mock(aioclient_mock, han={**HAN_INFO, "mac": "aa:bb:cc:dd:ee:01"})
+    entry, device = _old_entry(hass, unique_id=UUID, minor_version=identity.UUID_MINOR_VERSION)
+    dr.async_get(hass).async_update_device(device.id, new_identifiers={(DOMAIN, UUID)},
+                                           new_connections={MAC_CONNECTION})
+    assert await _setup(hass, entry)
+    assert entry.state is ConfigEntryState.LOADED
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_an_entry_with_a_host_name_unique_id_moves_by_its_device_mac(hass, aioclient_mock):
+    """Discovery once stored the host name as the unique id; the device is known by the HAN's MAC."""
+    _mock(aioclient_mock)
+    entry, device = _old_entry(hass, unique_id="cozify-han-a01-0000", host=OLD_HOST)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_ZEROCONF}, data=_cozify_zeroconf())
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "already_configured"
+    assert entry.data[CONF_HOST] == HOST and len(hass.config_entries.async_entries(DOMAIN)) == 1
+    await hass.async_block_till_done()
+    if entry.state is not ConfigEntryState.LOADED:
+        assert await _setup(hass, entry)
+    assert entry.unique_id == UUID
+    assert [(d.id, d.identifiers) for d in _devices(hass, entry)] == [(device.id, {(DOMAIN, UUID)})]
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()

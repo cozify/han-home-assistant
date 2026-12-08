@@ -77,20 +77,17 @@ def async_find_legacy_entry(hass: HomeAssistant, info: dict[str, Any], host: str
             continue
         if entry.unique_id in legacy:
             return entry
-        if entry.unique_id is None and (entry.data.get(CONF_HOST) == host or (mac and _device_has_mac(hass, entry, mac))):
+        if entry.unique_id is None and entry.data.get(CONF_HOST) == host:
+            return entry
+        # no unique id (before 1.4.0) or one from a host name: the MAC its device was known by
+        if (entry.unique_id is None or not _UUID_FORM.match(entry.unique_id)) and mac and \
+                dr.format_mac(mac) in _known_macs(hass, entry):
             return entry
     if include_ignore:
         for entry in entries:
             if entry.source == SOURCE_IGNORE and entry.unique_id in legacy:
                 return entry
     return None
-
-
-def _device_has_mac(hass: HomeAssistant, entry: ConfigEntry, mac: str) -> bool:
-    """Whether the entry's HAN device was identified by this MAC address (as versions before 1.1.1 did)."""
-    device = _han_device(hass, entry)
-    return device is not None and any(
-        domain == DOMAIN and str(value).lower() == mac for domain, value in device.identifiers)
 
 
 _UUID_FORM = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -100,26 +97,37 @@ _UUID_FORM = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 def is_another_han(hass: HomeAssistant, entry: ConfigEntry, info: dict[str, Any] | None) -> bool:
     """Whether a /han answer comes from a different HAN than the one the entry and its device belong to.
 
-    The entry's unique id (the uuid, or the serial or MAC of earlier versions) must be one the answer
-    reports, and a MAC address the device was known by must be the answer's. An answer that reports none
-    of these proves nothing either way.
+    A uuid the answer reports decides: the entry's own uuid is its HAN, another uuid is not. An entry of an
+    earlier version is its HAN when the answer reports its serial or MAC unique id, or the MAC its device was
+    known by (unique ids from a host name). The MAC is compared only when no uuid can decide. An answer that
+    reports no identity proves nothing either way.
     """
     info = info or {}
     uuid = uuid_from_info(info)
-    legacy = _legacy_unique_ids(info)
     uid = entry.unique_id
-    if uid and uid != uuid and uid not in legacy:
-        if uuid or (legacy and not _UUID_FORM.match(uid)):
-            return True     # firmware without a uuid cannot confirm a uuid, nor deny one
-    mac = info.get("mac")
-    device = _han_device(hass, entry)
-    if mac and device is not None:
-        known = {dr.format_mac(str(value)) for domain, value in device.identifiers
-                 if domain == DOMAIN and value != entry.entry_id and not _UUID_FORM.match(str(value).lower())}
-        known |= {dr.format_mac(value) for kind, value in device.connections if kind == dr.CONNECTION_NETWORK_MAC}
-        if known and dr.format_mac(str(mac)) not in known:
-            return True
+    if uuid and uid == uuid:
+        return False
+    if uid and uuid and _UUID_FORM.match(uid):
+        return True                                     # bound to another uuid
+    mac = dr.format_mac(str(info["mac"])) if info.get("mac") else None
+    known = _known_macs(hass, entry)
+    if mac and known:
+        return mac not in known                         # the MAC the device was known by
+    if uid and not _UUID_FORM.match(uid):
+        legacy = _legacy_unique_ids(info)
+        return bool(legacy) and uid not in legacy       # a serial or MAC the answer does not report
     return False
+
+
+def _known_macs(hass: HomeAssistant, entry: ConfigEntry) -> set[str]:
+    """The MAC addresses the entry's HAN device is known by: its MAC identifier (before the uuid) and connection."""
+    device = _han_device(hass, entry)
+    if device is None:
+        return set()
+    known = {dr.format_mac(str(value)) for domain, value in device.identifiers
+             if domain == DOMAIN and value != entry.entry_id and not _UUID_FORM.match(str(value).lower())}
+    known |= {dr.format_mac(value) for kind, value in device.connections if kind == dr.CONNECTION_NETWORK_MAC}
+    return known
 
 
 def _han_device(hass: HomeAssistant, entry: ConfigEntry) -> dr.DeviceEntry | None:
