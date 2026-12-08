@@ -29,7 +29,7 @@ The Cozify HAN is available at <https://www.cozify.fi/products/cozify-han>.
 
 If you find this integration useful, we would be grateful if you could add a star ⭐ at <https://github.com/cozify/han-home-assistant>.
 
-> **Support.** Cozify supports this integration on a best-effort basis. It is a contribution to the ecosystem by Cozify and open to the community for further development. Problems can be reported from the integration itself (*Configure → Report a problem* prepares a mail to Cozify support) or as an issue on GitHub; pull requests are welcome. What changed in each version is in the [releases](https://github.com/cozify/han-home-assistant/releases).
+> **Support.** Cozify supports this integration on a best-effort basis. It is a contribution to the ecosystem by Cozify and open to the community for further development. Problems can be reported as an issue on GitHub; pull requests are welcome. What changed in each version is in the [releases](https://github.com/cozify/han-home-assistant/releases).
 
 **Languages.** English is the default. With Home Assistant set to Swedish or Finnish, the setup and option pages, the repair notices, the entity names and the dashboard are in that language (the dashboard follows the language of the user who looks at it). Entity ids are the same in every language.
 
@@ -46,13 +46,16 @@ If you find this integration useful, we would be grateful if you could add a sta
 - **Ready-made dashboard:** Power, price, phases, consumption and recognised appliances in a few clicks.
 - **Appliance learning (experimental):** Recognises appliances such as the sauna, washing machine or EV charging from the meter readings, locally. Off by default.
 
+## Requirements
+
+- Home Assistant 2026.7 or later; the two latest releases are supported.
+- A Cozify HAN on the same network as Home Assistant. No Cozify account is needed: the integration talks to the HAN directly.
+
 ## Installation
 
 ### Step 1: Install from the Marketplace
 
 Cozify HAN is in the Home Assistant Marketplace (Home Assistant 2026.11 or later). On older versions, install it from HACS.
-
-Supported: the two latest Home Assistant releases. Works back to 2026.7.
 
 <!-- ha-marketplace:exclude-start -->
 [![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=cozify&repository=han-home-assistant&category=integration)
@@ -64,11 +67,11 @@ Supported: the two latest Home Assistant releases. Works back to 2026.7.
 
 To try a release candidate before it is released, enable the **Pre-release** switch of the repository under **Settings → Devices & services → Marketplace** (the entity is disabled by default).
 
-### Step 2: Enable integration
+### Step 2: Add the integration
 
-1. Go to Settings -> Devices and services.
+1. Go to **Settings → Devices & services**.
 2. Under *Discovered*, click **Add** on "Cozify HAN" and confirm.
-3. If it does not show up, click Add integration, search for "Cozify HAN", enter the IP address of your device (e.g. 192.168.1.10) and click Submit.
+3. If it does not show up, select **Add integration**, search for **Cozify HAN**, enter the IP address of the HAN (e.g. 192.0.2.10) and select **Submit**.
 
 What setup asks:
 
@@ -83,7 +86,7 @@ What setup asks:
 
 Everything except the address can be left empty and changed later under **Configure** (see [Options](#options)).
 
-### Removing
+## Removing
 
 Settings → Devices & services → **Cozify HAN** → ⋮ → **Delete**. Then remove it from the Marketplace
 (Settings → Marketplace → Cozify HAN → ⋮ → **Remove**) and restart Home Assistant. Nothing is changed on
@@ -191,7 +194,7 @@ You can use the `sensor.cozify_han_power_import_total` sensor created by the int
 - Blueprint base for automation that warns when any phase exceeds the specified current limit. <https://github.com/cozify/han-home-assistant/blob/main/blueprints/overcurrent_notification.yaml>
 - Blueprint base for automation that warns when any phase exceeds the specified power limit. <https://github.com/cozify/han-home-assistant/blob/main/blueprints/total_power_notification.yaml>
 
-## Cozify HAN
+## About the Cozify HAN
 
 Cozify HAN is a Nordic, Finnish key-flag product that brings real-time data from the electricity meter's HAN/P1 interface to the local network, cloud and smart systems. It is designed specifically for northern conditions, easy self-installation and extensive integration (RestAPI, MQTT and Modbus) for energy optimization, load management and automation.
 
@@ -225,9 +228,19 @@ Cozify HAN is a Nordic, Finnish key-flag product that brings real-time data from
 
 - If the meter is in a metal cabinet, an Ethernet connection or an external RP-SMA antenna is recommended to ensure a reliable connection.
 
-### Development and Support
+## Troubleshooting
 
-This is a community-driven integration. If you find any bugs or want to improve it further, please create an "Issue" on GitHub.
+- **The HAN is not discovered:** Home Assistant and the HAN must be on the same network, and mDNS must pass between them. Add it by its IP address instead (your router's list of connected devices shows it; its name starts with `cozify-han-`).
+- **Nothing answers at the address:** check that `http://<HAN address>/han` opens in a browser on the same network as Home Assistant.
+- **Readings stop or the sensors are unavailable:** the diagnostic sensor *Data Source* shows `sse` or `polling` and the last stream error. Give the HAN a fixed address (a DHCP reservation in the router); if its address changes, discovery or adding it again updates it.
+- **Report a problem:** *Configure → Report a problem* prepares a mail to Cozify support with what the integration knows. Read the mail and the report file before you send them; appliance names can be left out on the same page.
+- Debug logging in `configuration.yaml`:
+  ```yaml
+  logger:
+    default: warning
+    logs:
+      custom_components.cozify_han: debug
+  ```
 
 ## Development, versions and releases
 
