@@ -28,7 +28,7 @@ async def test_an_entry_from_before_1_1_1_keeps_english_names(hass, mock_han):
     hass.config.language = "fi"
     entry = MockConfigEntry(domain=DOMAIN, data={CONF_HOST: HOST}, entry_id="old", version=1, minor_version=1)
     await _start(hass, entry)
-    assert entry.minor_version == 2 and entry.options[ENTITY_NAMES] == NAMES_ENGLISH
+    assert entry.minor_version == 3 and entry.options[ENTITY_NAMES] == NAMES_ENGLISH     # 3: moved to the uuid
     entity_id, name = _power(hass, entry)
     assert name == "Cozify HAN Power Import Total" and entity_id.startswith("sensor.cozify_han_")
 
@@ -56,5 +56,5 @@ async def test_an_explicit_choice_survives_the_migration(hass, mock_han):
     entry = MockConfigEntry(domain=DOMAIN, data={CONF_HOST: HOST}, entry_id="chosen", version=1, minor_version=1,
                             options={ENTITY_NAMES: NAMES_LANGUAGE})
     await _start(hass, entry)
-    assert entry.options[ENTITY_NAMES] == NAMES_LANGUAGE and entry.minor_version == 2
+    assert entry.options[ENTITY_NAMES] == NAMES_LANGUAGE and entry.minor_version == 3
     assert not _power(hass, entry)[1].endswith("Total")

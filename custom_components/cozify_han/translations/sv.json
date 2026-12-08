@@ -47,11 +47,13 @@
       }
     },
     "error": {
-      "cannot_connect": "Kunde inte ansluta. Kontrollera IP-adressen och att mätaren är i nätverket."
+      "cannot_connect": "Kunde inte ansluta. Kontrollera IP-adressen och att mätaren är i nätverket.",
+      "no_identity": "Enheten svarade men berättade inte vilken Cozify HAN den är."
     },
     "abort": {
       "already_configured": "Den här mätaren är redan tillagd.",
-      "cannot_connect": "Hittade en Cozify HAN men kunde inte ansluta till den."
+      "cannot_connect": "Hittade en Cozify HAN men kunde inte ansluta till den.",
+      "no_identity": "Enheten svarade men berättade inte vilken Cozify HAN den är."
     }
   },
   "options": {

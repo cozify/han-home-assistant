@@ -78,8 +78,8 @@ async def test_status_pushed_by_the_han_replaces_the_cached_copy(hass, aioclient
     assert extras["status"]["online"] is False and "realtime" not in extras
 
 
-async def test_the_unique_id_is_set_when_the_han_tells_its_serial_later(hass, aioclient_mock):
-    """A HAN that answers /han without a serial at first gets its unique id from a later status."""
+async def test_the_unique_id_is_set_when_the_han_tells_its_identity_later(hass, aioclient_mock):
+    """A HAN that answers /han without its identity at first gets its unique id from a later status."""
     _mock(aioclient_mock, han={})
     entry = await _setup(hass)
     assert entry.unique_id is None
@@ -87,7 +87,7 @@ async def test_the_unique_id_is_set_when_the_han_tells_its_serial_later(hass, ai
     with patch.object(coordinator_mod, "monotonic", return_value=10**9):
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=10))
         await hass.async_block_till_done()
-    assert entry.unique_id == HAN_INFO["serial"]
+    assert entry.unique_id == HAN_INFO["uuid"]
 
 
 # --- entity -----------------------------------------------------------------------------------

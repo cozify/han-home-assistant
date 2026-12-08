@@ -47,11 +47,13 @@
       }
     },
     "error": {
-      "cannot_connect": "Yhteyden muodostaminen epäonnistui. Tarkista IP-osoite ja varmista, että laite on verkossa."
+      "cannot_connect": "Yhteyden muodostaminen epäonnistui. Tarkista IP-osoite ja varmista, että laite on verkossa.",
+      "no_identity": "Laite vastasi, mutta ei kertonut, mikä Cozify HAN se on."
     },
     "abort": {
       "already_configured": "Tämä laite on jo määritetty.",
-      "cannot_connect": "Cozify HAN löytyi, mutta siihen ei saatu yhteyttä."
+      "cannot_connect": "Cozify HAN löytyi, mutta siihen ei saatu yhteyttä.",
+      "no_identity": "Laite vastasi, mutta ei kertonut, mikä Cozify HAN se on."
     }
   },
   "options": {
