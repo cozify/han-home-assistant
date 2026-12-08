@@ -48,7 +48,9 @@ rules:
 
   # Gold
   devices: done
-  diagnostics: todo
+  diagnostics:
+    status: done
+    comment: The HAN's state, options and sensors; keys that name the user, the device or the network are redacted and values masked as in the problem report.
   discovery:
     status: done
     comment: mDNS _cozify._tcp matched by its vendor and model TXT records only (every firmware with mDNS, 0.0.1.35 on, announces them); the DHCP host name matches too. Every path reads the identity from /han.
