@@ -233,7 +233,7 @@ Cozify HAN is a Nordic, Finnish key-flag product that brings real-time data from
 - **The HAN is not discovered:** Home Assistant and the HAN must be on the same network, and mDNS must pass between them. Add it by its IP address instead (your router's list of connected devices shows it; its name starts with `cozify-han-`).
 - **Nothing answers at the address:** check that `http://<HAN address>/han` opens in a browser on the same network as Home Assistant.
 - **Readings stop or the sensors are unavailable:** the diagnostic sensor *Data Source* shows `sse` or `polling` and the last stream error. Give the HAN a fixed address (a DHCP reservation in the router); if its address changes, discovery or adding it again updates it.
-- **Report a problem:** *Configure → Report a problem* prepares a mail to Cozify support with what the integration knows, nothing that identifies you.
+- **Report a problem:** *Configure → Report a problem* prepares a mail to Cozify support with what the integration knows. Read the mail and the report file before you send them; appliance names can be left out on the same page.
 - Debug logging in `configuration.yaml`:
   ```yaml
   logger:
