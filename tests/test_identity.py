@@ -447,3 +447,37 @@ async def test_an_entry_with_a_host_name_unique_id_moves_by_its_device_mac(hass,
     assert [(d.id, d.identifiers) for d in _devices(hass, entry)] == [(device.id, {(DOMAIN, UUID)})]
     await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+async def test_identifiers_of_other_integrations_stay_on_the_moved_device(hass, aioclient_mock):
+    _mock(aioclient_mock)
+    entry, device = _old_entry(hass)
+    registry = dr.async_get(hass)
+    registry.async_update_device(device.id, new_identifiers={(DOMAIN, MAC), ("other", "x")})
+    assert await _setup(hass, entry)
+    assert registry.async_get(device.id).identifiers == {(DOMAIN, UUID), ("other", "x")}
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_a_mac_the_registry_refuses_does_not_stop_the_move(hass, aioclient_mock):
+    """The registry refuses the MAC connection (another device has it): the uuid moves without it, and the
+    entities name no connection the device does not have."""
+    _mock(aioclient_mock)
+    entry, device = _old_entry(hass)
+    registry = dr.async_get(hass)
+    update = registry.async_update_device
+
+    def refuse_connections(device_id, **changes):
+        if "new_connections" in changes:
+            raise dr.DeviceConnectionCollisionError(changes["new_connections"], device)
+        return update(device_id, **changes)
+
+    with patch.object(registry, "async_update_device", side_effect=refuse_connections):
+        assert await _setup(hass, entry)
+    moved = registry.async_get(device.id)
+    assert moved.identifiers == {(DOMAIN, UUID)} and MAC_CONNECTION not in moved.connections
+    assert entry.runtime_data.device_connections == set() and entry.unique_id == UUID
+    assert {e.device_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)} == {device.id}
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
