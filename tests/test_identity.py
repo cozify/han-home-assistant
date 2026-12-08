@@ -481,3 +481,16 @@ async def test_a_mac_the_registry_refuses_does_not_stop_the_move(hass, aioclient
     assert {e.device_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)} == {device.id}
     await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+async def test_a_missing_mac_connection_is_added_on_a_later_start(hass, aioclient_mock):
+    """The device is on its uuid already, but without the MAC connection (refused earlier): it is added now."""
+    _mock(aioclient_mock)
+    entry, device = _old_entry(hass, unique_id=UUID, minor_version=identity.UUID_MINOR_VERSION)
+    registry = dr.async_get(hass)
+    registry.async_update_device(device.id, new_identifiers={(DOMAIN, UUID)})
+    assert await _setup(hass, entry)
+    assert registry.async_get(device.id).connections == {MAC_CONNECTION}
+    assert entry.runtime_data.device_connections == {MAC_CONNECTION}
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()

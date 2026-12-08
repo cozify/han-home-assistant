@@ -180,23 +180,28 @@ def async_reconcile(hass: HomeAssistant, entry: ConfigEntry,
     identifiers = {(DOMAIN, uuid)}
     connections = {(dr.CONNECTION_NETWORK_MAC, dr.format_mac(str(mac)))} if mac else set()
     registry = dr.async_get(hass)
-    if device is not None and {i for i in device.identifiers if i[0] == DOMAIN} != identifiers:
-        # identifiers another integration gave the same device stay
-        target = identifiers | {i for i in device.identifiers if i[0] != DOMAIN}
-        changes: dict[str, Any] = {"new_identifiers": target}
+    if device is not None:
+        changes: dict[str, Any] = {}
+        if {i for i in device.identifiers if i[0] == DOMAIN} != identifiers:
+            # identifiers another integration gave the same device stay
+            changes["new_identifiers"] = identifiers | {i for i in device.identifiers if i[0] != DOMAIN}
         if connections - set(device.connections):     # the full set: merge_* is deprecated (2026.12)
             changes["new_connections"] = set(device.connections) | connections
         try:
             try:
-                registry.async_update_device(device.id, **changes)
+                if changes:
+                    registry.async_update_device(device.id, **changes)
             except dr.DeviceConnectionCollisionError:
-                # another device (another integration's) has the MAC: the uuid alone moves
-                registry.async_update_device(device.id, new_identifiers=target)
+                # another device (another integration's) has the MAC: the uuid alone moves; tried again next start
+                changes.pop("new_connections")
+                if changes:
+                    registry.async_update_device(device.id, **changes)
         except dr.DeviceCollisionError as err:
             _log_once(entry, "device_collision", logging.WARNING,
                       "Could not move the HAN device of %s to its uuid: %s", entry.title, err)
             return legacy_identifiers, set(), False
-        _LOGGER.info("The HAN device of %s is now identified by its uuid", entry.title)
+        if "new_identifiers" in changes:
+            _LOGGER.info("The HAN device of %s is now identified by its uuid", entry.title)
     if device is not None:
         # entities name only the connections the device really has, so adding one never collides
         device = registry.async_get(device.id)
