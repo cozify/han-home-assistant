@@ -8,7 +8,7 @@ import logging
 from time import monotonic
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
@@ -20,7 +20,7 @@ try:    # Home Assistant 2026.12+: the coordinator logs an unreachable device on
 except ImportError:     # older releases log the first failure (once) themselves
     UpdateFailedUnreachable = UpdateFailed
 
-from .identity import AnotherHan, async_reconcile, uuid_from_info
+from .identity import AnotherHan, async_reconcile, is_another_han, uuid_from_info
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -97,6 +97,17 @@ async def async_setup_han(hass: HomeAssistant, entry: ConfigEntry) -> HanData:
             price_cache["data"] = {}
         return price_cache["data"]
 
+    def _check_same_han(status: dict) -> None:
+        """Raise AnotherHan when another HAN answers at the address (a reused IP). A loaded entry is reloaded:
+        its setup then refuses the other HAN and retries, so no reading of the other HAN reaches the entities."""
+        if not is_another_han(hass, entry, status):
+            return
+        slow_cache["data"], slow_cache["fetched"] = {}, None
+        if entry.state is ConfigEntryState.LOADED:
+            _LOGGER.warning("A different Cozify HAN answers at %s; %s waits for its own HAN", host, entry.title)
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+        raise AnotherHan(f"A different Cozify HAN answers at {host}")
+
     # Rarely changing endpoints, refreshed at most every SLOW_REFRESH_SECONDS
     slow_cache = {"data": {}, "fetched": None}
 
@@ -117,6 +128,9 @@ async def async_setup_han(hass: HomeAssistant, entry: ConfigEntry) -> HanData:
             r_han = await session.get(f"http://{host}/han", ssl=False)
             r_han.raise_for_status()
             status = await r_han.json()
+            _check_same_han(status)
+        except AnotherHan:
+            raise
         except Exception as err:
             if have_cache and not force_ok_required:
                 _LOGGER.debug("Status/configuration refresh failed, keeping earlier values: %s", err)
@@ -140,12 +154,16 @@ async def async_setup_han(hass: HomeAssistant, entry: ConfigEntry) -> HanData:
         Status or configuration the HAN just pushed replaces the cached copy, so the next message
         does not bring the old values back before the cache is read again from the HAN.
         """
+        if pushed and isinstance(pushed.get("status"), dict):
+            _check_same_han(pushed["status"])
         if pushed and slow_cache["data"]:
             slow_cache["data"] = {**slow_cache["data"],
                                   **{k: v for k, v in pushed.items() if k in ("status", "config")}}
         out = {}
         try:
             out.update(await async_fetch_slow())
+        except AnotherHan:
+            raise
         except Exception as err:
             _LOGGER.debug("Status/configuration not available: %s", err)
         out["prices"] = await async_fetch_prices()

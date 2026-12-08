@@ -8,6 +8,7 @@ keeps the same device, so its id, area, name, entities and automations stay as t
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 
 from homeassistant.config_entries import SOURCE_IGNORE, ConfigEntry
@@ -92,6 +93,35 @@ def _device_has_mac(hass: HomeAssistant, entry: ConfigEntry, mac: str) -> bool:
         domain == DOMAIN and str(value).lower() == mac for domain, value in device.identifiers)
 
 
+_UUID_FORM = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+
+
+@callback
+def is_another_han(hass: HomeAssistant, entry: ConfigEntry, info: dict[str, Any] | None) -> bool:
+    """Whether a /han answer comes from a different HAN than the one the entry and its device belong to.
+
+    The entry's unique id (the uuid, or the serial or MAC of earlier versions) must be one the answer
+    reports, and a MAC address the device was known by must be the answer's. An answer that reports none
+    of these proves nothing either way.
+    """
+    info = info or {}
+    uuid = uuid_from_info(info)
+    legacy = _legacy_unique_ids(info)
+    uid = entry.unique_id
+    if uid and uid != uuid and uid not in legacy:
+        if uuid or (legacy and not _UUID_FORM.match(uid)):
+            return True     # firmware without a uuid cannot confirm a uuid, nor deny one
+    mac = info.get("mac")
+    device = _han_device(hass, entry)
+    if mac and device is not None:
+        known = {dr.format_mac(str(value)) for domain, value in device.identifiers
+                 if domain == DOMAIN and value != entry.entry_id and not _UUID_FORM.match(str(value).lower())}
+        known |= {dr.format_mac(value) for kind, value in device.connections if kind == dr.CONNECTION_NETWORK_MAC}
+        if known and dr.format_mac(str(mac)) not in known:
+            return True
+    return False
+
+
 def _han_device(hass: HomeAssistant, entry: ConfigEntry) -> dr.DeviceEntry | None:
     """The entry's own HAN device, whatever identified it (the uuid, the MAC, or the entry id)."""
     for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
@@ -115,8 +145,8 @@ def async_reconcile(hass: HomeAssistant, entry: ConfigEntry,
     so nothing creates a second device.
     """
     uuid = uuid_from_info(info)
-    if uuid and entry.unique_id and entry.unique_id != uuid and entry.minor_version >= UUID_MINOR_VERSION:
-        # the entry is bound to its HAN's uuid: another device at the address (a reused IP) is never taken over
+    if is_another_han(hass, entry, info):
+        # another device at the entry's address (a reused IP) is never taken over: nothing changes
         raise AnotherHan(f"A different Cozify HAN answers at {entry.data.get(CONF_HOST)}")
     device = _han_device(hass, entry)
     mac = info.get("mac")

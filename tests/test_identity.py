@@ -366,3 +366,56 @@ async def test_an_entry_without_unique_id_is_found_by_its_device_mac_at_a_new_ad
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "already_configured"
     assert entry.data[CONF_HOST] == HOST
     assert len(hass.config_entries.async_entries(DOMAIN)) == 1
+
+
+OTHER_HAN = {**HAN_INFO, "uuid": "00000000-0000-0000-0000-0000000000b2", "serial": "SN-OTHER",
+             "mac": "aa:bb:cc:dd:ee:00"}
+
+
+async def test_an_older_entry_is_not_moved_to_another_han_at_its_address(hass, aioclient_mock):
+    """Before the upgrade the entry's address went to another HAN: its serial and MAC are not the entry's."""
+    _mock(aioclient_mock, han=OTHER_HAN)
+    entry, device = _old_entry(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert entry.unique_id == SERIAL and entry.minor_version == 2
+    assert dr.async_get(hass).async_get(device.id).identifiers == {(DOMAIN, MAC)}
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_an_entry_made_without_a_uuid_moves_when_the_firmware_gets_one(hass, aioclient_mock):
+    """Added on firmware without a uuid (unique id = serial, minor version 3): the uuid is the same HAN's."""
+    _mock(aioclient_mock)
+    entry, device = _old_entry(hass, minor_version=identity.UUID_MINOR_VERSION)
+    assert await _setup(hass, entry)
+    assert entry.unique_id == UUID
+    assert [(d.id, d.identifiers) for d in _devices(hass, entry)] == [(device.id, {(DOMAIN, UUID)})]
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_another_han_at_the_address_while_running_stops_the_readings(hass, aioclient_mock, caplog):
+    """The IP is given to another HAN while Home Assistant runs: the entry reloads and waits for its own."""
+    _mock(aioclient_mock)
+    entry, device = _old_entry(hass)
+    assert await _setup(hass, entry)
+    assert entry.unique_id == UUID
+    _mock(aioclient_mock, han=OTHER_HAN)
+    with patch.object(coordinator_mod, "monotonic", return_value=10**9):
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=10))
+        await hass.async_block_till_done()
+    assert "A different Cozify HAN answers" in caplog.text
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert dr.async_get(hass).async_get(device.id).identifiers == {(DOMAIN, UUID)}
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+def test_an_answer_without_identity_proves_nothing(hass):
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_HOST: HOST}, unique_id=UUID)
+    entry.add_to_hass(hass)
+    assert not identity.is_another_han(hass, entry, {})
+    assert not identity.is_another_han(hass, entry, {"serial": SERIAL, "mac": MAC})   # no uuid to compare
+    assert identity.is_another_han(hass, entry, OTHER_HAN)
