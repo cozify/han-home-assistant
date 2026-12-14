@@ -502,7 +502,7 @@ class Meters:
     def claim(self, parts: list[tuple[Meter, float, float]]) -> None:
         """These changes explained a step: they do not explain another one."""
         self._claimed = {(eid, t) for eid, t in self._claimed
-                         if eid in self.meters and any(c == t for c, _ in self.meters[eid].changes)}
+                         if eid in self.meters and any(c == t for c, _ in list(self.meters[eid].changes))}
         self._claimed.update((m.entity_id, t) for m, t, _ in parts)
 
     @staticmethod
