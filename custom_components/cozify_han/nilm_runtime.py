@@ -28,7 +28,7 @@ from .nilm.engine import BIG_W
 from . import describe, household
 from .nilm.history import context_changes, context_state, on_spans, resample, to_float
 from .nilm import series as series_mod
-from .nilm.meters import LATE_WINDOW_S, Meters, TrendTracker, cycle_bucket
+from .nilm.meters import LATE_WINDOW_S, MATCH_WINDOW_S, Meters, TrendTracker, cycle_bucket
 from .nilm.signatures import name_fits
 from .nilm.store import signature_id
 
@@ -223,9 +223,22 @@ class NilmRuntime:
         # a subtracted device (e.g. an EV charger) changed power: its sensor may lag the HAN
         return self.meters.changing(ts) or False
 
-    def _namer(self, cyc) -> str | None:
+    @staticmethod
+    def _metered(meters: Meters, cyc) -> str | list[tuple[str, list[float]]] | None:
+        """The measured device that made this step, or the two that switched together, each with its part."""
+        parts = meters.explain(cyc.start, cyc.total_w, cyc.dp)
+        if not parts:
+            return None
+        meters.claim(parts)
+        if len(parts) == 1:
+            return parts[0][0].name
+        return [(m.name, dp) for (m, _, _), dp in zip(parts, Meters.split(parts, cyc.dp))]
+
+    def _namer(self, cyc) -> str | list[tuple[str, list[float]]] | None:
         """A device that measures the same step, else the temperature series this kind of run belongs to."""
-        name = self.meters.match(cyc.start, cyc.total_w)
+        name = self._metered(self.meters, cyc)
+        if isinstance(name, list):
+            return name
         if name:
             # A plug that switches together with an appliance you named is probably in front of it.
             mine = self.engine.library.same_load(cyc)
@@ -726,7 +739,7 @@ class NilmRuntime:
     def active_estimates(self) -> list:
         """Open on-steps, without those a measured device explains (a charger that just started)."""
         return [(ev, sig, sc) for ev, sig, sc in self.engine.active_estimates()
-                if self.meters.match(ev.ts, abs(ev.total), LATE_WINDOW_S) is None
+                if not self.meters.explain(ev.ts, abs(ev.total), ev.dp, LATE_WINDOW_S)
                 and not (abs(ev.total) >= 1000 and self.meters.charger_busy(ev.ts))]
 
     def _counter_kwh(self, eid: str) -> float | None:
@@ -1655,7 +1668,9 @@ class NilmRuntime:
             chunk_start = start
             while chunk_start < end:
                 chunk_end = min(chunk_start + timedelta(days=1), end)
-                states = await self._async_states(chunk_start, chunk_end, power + export + reactive)
+                # The measured devices' readings a matching window past the day, for steps at its end.
+                states = await self._async_states(chunk_start, chunk_end + timedelta(seconds=MATCH_WINDOW_S),
+                                                  power + export + reactive + self._history_meter_ids())
                 await self.hass.async_add_executor_job(
                     self._replay_chunk, engine, states, power, export, reactive,
                     chunk_start.timestamp(), chunk_end.timestamp(), step, summary)
@@ -1733,17 +1748,67 @@ class NilmRuntime:
                             mask_pred=lambda ts: any(a <= ts <= b for a, b in spans),
                             model=self.engine.model)
         engine.skip_existing = True
+        # The measured devices as they were then, from their own recorded power (see _replay_chunk).
+        meters = self.meters.copy_known()
+        engine.namer = lambda cyc: self._metered(meters, cyc)
+        engine.history_meters = meters
         return engine
+
+    def _history_meter_ids(self) -> list[str]:
+        """Measured devices whose recorded power names past steps (not the copies of the meter itself)."""
+        return [eid for eid, m in self.meters.meters.items() if not m.mirror]
+
+    def _meter_points(self, states, ids: list[str]) -> dict[str, list[tuple[float, float | None]]]:
+        """Recorded power of the measured devices in watts (the unit is the one the sensor has now)."""
+        out = {}
+        for eid in ids:
+            state = self.hass.states.get(eid)
+            unit = str((state.attributes.get("unit_of_measurement") if state else None) or "W").lower()
+            k = 1000.0 if unit == "kw" else 1.0
+            out[eid] = [(ts, None if (v := to_float(s)) is None else v * k) for ts, s in self._points(states.get(eid))]
+        return out
 
     def _replay_chunk(self, engine, states, power, export, reactive, start, end, step, summary):
         def series(eid):
             return [(ts, to_float(s)) for ts, s in self._points(states.get(eid))]
 
         found = 0
+        meters = getattr(engine, "history_meters", None)
+        points = self._meter_points(states, list(meters.meters)) if meters is not None else {}
+        pos = dict.fromkeys(points, 0)
+        primed = getattr(engine, "history_primed", None)
+        if primed is None:
+            primed = engine.history_primed = set()
+            engine.history_fed = {}
+        fed = engine.history_fed                        # entity -> last reading fed (days overlap by the window)
+
+        def meters_until(t: float) -> None:
+            # A step is named when it ends, from the devices' changes around its start: feed them
+            # up to the matching window ahead, as a live sensor would have reported them by then.
+            for eid, rows in points.items():
+                i = pos[eid]
+                while i < len(rows) and rows[i][0] <= t:
+                    at, watts = rows[i]
+                    i += 1
+                    if at <= fed.get(eid, float("-inf")):
+                        continue                    # fed already from the day before
+                    fed[eid] = at
+                    if watts is None:
+                        meters.mark(eid, at)
+                        primed.discard(eid)                   # unknown meanwhile: the next reading is a level
+                    elif eid not in primed:
+                        meters.meters[eid].watts = watts      # the level it had when the replay began
+                        primed.add(eid)
+                    else:
+                        meters.set_value(eid, at, watts)
+                pos[eid] = i
+
         for ts, p, q in resample([series(e) for e in power], start, end, step,
                                  [series(e) for e in export] or None,
                                  [series(e) for e in reactive] or None):
             summary["samples"] += 1
+            if points:
+                meters_until(ts + MATCH_WINDOW_S)
             for res in engine.feed(ts, p, q):
                 found += 1
                 summary[res.status] += 1
