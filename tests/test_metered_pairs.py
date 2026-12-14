@@ -109,6 +109,22 @@ def test_a_car_and_its_charger_are_not_a_pair():
     assert m.explain(T, 7400.0, [2466.0, 2467.0, 2467.0]) == []
 
 
+def test_a_car_and_its_charger_with_a_third_device_are_one_explanation():
+    m = _meters(("charger", 3700.0, 0), ("car", 3700.0, 5), ("heater", 2000.0, 3))
+    m.meters["charger"].role, m.meters["car"].role = "charger", "vehicle"
+    m.known_twins.add(frozenset(("charger", "car")))
+    assert _names(m.explain(T, 5700.0, [1900.0, 1900.0, 1900.0])) == ["Charger", "Heater"]
+
+
+def test_a_heat_pumps_corrected_power_is_its_part_of_the_split():
+    m = _meters(("heat_pump", 800.0, -3), ("heater", 800.0, 2))
+    m.add("heat_pump", "heat_pump", sxx=1.0, sxy=[1.3, 0.0, 0.0], n=20, role="climate")  # the meter sees 1.3 x
+    step = [1440.0, 0.0, 400.0]
+    parts = m.explain(T, 1840.0, step)
+    split = dict(zip((p[0].entity_id for p in parts), Meters.split(parts, step)))
+    assert split == {"heat_pump": [1040.0, 0.0, 0.0], "heater": [400.0, 0.0, 400.0]}
+
+
 def test_two_equal_heaters_taken_for_one_load_still_make_a_pair():
     m = _meters(("heater_a", 834.0, -3), ("heater_b", 841.0, 2))
     m.known_twins.add(frozenset(("heater_a", "heater_b")))     # alike enough for the twin rule

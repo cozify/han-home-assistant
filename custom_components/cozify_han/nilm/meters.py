@@ -456,7 +456,7 @@ class Meters:
         single = [singles[0][1:]] if singles else []
         if not pairs or (singles and singles[0][0] <= tol / 2):
             return single
-        found: dict[frozenset, tuple[float, list]] = {}
+        found: dict[frozenset, tuple[tuple, list]] = {}
         for i, (ma, ta, da) in enumerate(cands):
             for mb, tb, db in cands[i + 1:]:
                 if ma is mb or ({ma.role, mb.role} & {"charger", "vehicle"}
@@ -468,14 +468,22 @@ class Meters:
                 err = abs(da + db - step_w)
                 if err > tol or (dp is not None and not self._phases_fit([(ma, da), (mb, db)], dp, tol)):
                     continue
-                key = frozenset((ma.entity_id, mb.entity_id))
-                if key not in found or err < found[key][0]:
-                    found[key] = (err, [(ma, ta, da), (mb, tb, db)])
+                # a car and its charger are one load: with a third device they are one explanation,
+                # named after the charger
+                key = frozenset(self._load_of(x) for x in (ma, mb))
+                own = all(self._load_of(x) == x.entity_id for x in (ma, mb))
+                rank = (not own, err)
+                if key not in found or rank < found[key][0]:
+                    found[key] = (rank, [(ma, ta, da), (mb, tb, db)])
         if single:
             return [] if found else single      # a loose single and a pair both fit: cannot tell
         if len(found) != 1:
             return []                           # no pair, or two different pairs fit about as well
         return next(iter(found.values()))[1]
+
+    def _load_of(self, m: Meter) -> str:
+        """The device that stands for this one's load when it is a car or its charger, else itself."""
+        return self.group_of(m.entity_id) if m.role in ("charger", "vehicle") else m.entity_id
 
     @staticmethod
     def _phases_fit(parts: list[tuple[Meter, float]], dp: list[float], tol: float) -> bool:
@@ -505,7 +513,7 @@ class Meters:
         """
         if len(parts) == 1:
             return [list(dp)]
-        changes = [abs(d) for _, _, d in parts]
+        changes = [abs(d) * m.scale() for m, _, d in parts]     # a heat pump's estimate as the meter sees it
         total = sum(changes)
         shares = [m.shares() for m, _, _ in parts]
         if all(shares):
