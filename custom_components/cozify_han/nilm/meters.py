@@ -486,8 +486,8 @@ class Meters:
         expected = [sum(s[i] * d for s, d in known) for i in range(3)]
         if len(known) == len(parts):
             return all(abs(expected[i] - dp[i]) <= tol for i in range(3))
-        # only some are known: they cannot have moved a phase more than the step did
-        return all(abs(expected[i]) <= abs(dp[i]) + tol for i in range(3))
+        # only some are known: they moved each phase in its direction, and not more than the step did
+        return all(min(0.0, dp[i]) - tol <= expected[i] <= max(0.0, dp[i]) + tol for i in range(3))
 
     def claim(self, parts: list[tuple[Meter, float, float]]) -> None:
         """These changes explained a step: they do not explain another one."""
@@ -499,8 +499,9 @@ class Meters:
     def split(parts: list[tuple[Meter, float, float]], dp: list[float]) -> list[list[float]]:
         """The step's power per phase divided between the devices that made it.
 
-        By the devices' known phases; else, when each phase the step is on fits one device's change
-        (two one-phase heaters on different phases), phase by phase; else in proportion to their changes.
+        By the devices' known phases (one known device takes its part first, the other the rest); else,
+        when each phase the step is on fits one device's change (two one-phase heaters on different
+        phases), phase by phase; else in proportion to their changes.
         """
         if len(parts) == 1:
             return [list(dp)]
@@ -515,6 +516,12 @@ class Meters:
                 for k, e in enumerate(expect):
                     out[k][i] = dp[i] * (e[i] / tot if tot else changes[k] / total)
             return out
+        if len(parts) == 2 and any(shares):
+            k = 0 if shares[0] else 1
+            own = [max(min(0.0, dp[i]), min(max(0.0, dp[i]), changes[k] * shares[k][i] * (1 if dp[i] >= 0 else -1)))
+                   for i in range(3)]                   # its known part, never more than the phase moved
+            rest = [dp[i] - own[i] for i in range(3)]
+            return [own, rest] if k == 0 else [rest, own]
         top = max(abs(x) for x in dp)
         active = [i for i in range(3) if top and abs(dp[i]) >= 0.25 * top]
         best = None
@@ -523,10 +530,7 @@ class Meters:
                 groups = [[i for k, i in enumerate(active) if mask >> k & 1],
                           [i for k, i in enumerate(active) if not mask >> k & 1]]
                 errs = [abs(abs(sum(dp[i] for i in g)) - d) for g, d in zip(groups, changes)]
-                # a device whose phases are known gets exactly those of the step's phases
-                known = all(s is None or set(g) == {i for i in active if s[i] >= 0.25}
-                            for g, s in zip(groups, shares))
-                if known and all(e <= max(MIN_CHANGE_W, 0.2 * d) for e, d in zip(errs, changes)) \
+                if all(e <= max(MIN_CHANGE_W, 0.2 * d) for e, d in zip(errs, changes)) \
                         and (best is None or sum(errs) < best[0]):
                     best = (sum(errs), groups)
         if best is not None:

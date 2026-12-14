@@ -1,5 +1,6 @@
 """A step made by two measured devices switching together (issue #27)."""
 import time
+from collections import Counter
 from itertools import count
 from unittest.mock import patch
 
@@ -160,6 +161,21 @@ def test_a_single_device_on_another_phase_does_not_take_the_step():
     assert m.match(T, 1600.0) == "oven"                                      # without phases, as before
 
 
+def test_a_known_rise_does_not_fit_a_fall_on_its_phase():
+    m = _meters(("heater_a", 800.0, -3), ("boiler", 2000.0, 2))
+    m.add("heater_a", "heater_a", sxx=1.0, sxy=[1.0, 0.0, 0.0], n=10)      # known on L1, boiler not
+    assert m.explain(T, 2800.0, [-400.0, 1400.0, 1000.0]) == []          # L1 fell
+
+
+def test_a_known_device_takes_its_part_first_and_the_other_the_rest():
+    m = _meters(("heater_a", 800.0, -3), ("heater_b", 800.0, 2))
+    m.add("heater_a", "heater_a", sxx=1.0, sxy=[1.0, 0.0, 0.0], n=10)      # known on L1
+    step = [1200.0, 0.0, 400.0]
+    parts = m.explain(T, 1600.0, step)
+    split = dict(zip((p[0].entity_id for p in parts), Meters.split(parts, step)))
+    assert split == {"heater_a": [800.0, 0.0, 0.0], "heater_b": [400.0, 0.0, 400.0]}
+
+
 def test_split_in_proportion_when_the_phases_cannot_be_told():
     m = _meters(("heater_a", 800.0, -3), ("heater_b", 800.0, 2))
     step = [1600.0, 0.0, 0.0]                                  # both on L1
@@ -234,3 +250,39 @@ async def test_two_plugs_name_a_step_together_live(hass, mock_han, tmp_path):
         ("Heater A", "metered", "auto"), ("Heater B", "metered", "auto")]
     assert rows[0]["dp3"] == 0.0 and rows[1]["dp1"] == 0.0     # each on its own phase
     assert round(sum(abs(r[k]) for r in rows for k in ("dp1", "dp2", "dp3"))) == 1685
+
+
+async def test_replay_reads_the_devices_past_the_end_of_a_day_once(hass, mock_han, tmp_path):
+    """A short step at the end of one day is named from a reading just after it; the next day's
+    overlapping readings are not fed twice."""
+    mock_han()
+    hass.config.config_dir = str(tmp_path)
+    reg = er.async_get(hass)
+    a = _plug(reg, hass, "kettle", "Kettle")
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_HOST: HOST},
+                            options={"appliance_learning": True}, entry_id="replay_entry")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    rt = entry.runtime_data.nilm
+    rt.store.db.execute("DELETE FROM cycles")
+    engine = rt._history_engine([])
+    S = 1_000_000.0
+    phases = ["p1", "p2", "p3"]
+
+    def han(rows):
+        return {eid: [{"state": str(v[i]), "last_changed": S + t} for t, *v in rows] for i, eid in enumerate(phases)}
+
+    day1 = han([(0, 100, 100, 100), (560, 1100, 100, 100), (580, 100, 100, 100)])
+    day1[a] = [{"state": "0", "last_changed": S}, {"state": "1000", "last_changed": S + 603},
+               {"state": "0", "last_changed": S + 640}]
+    day2 = han([(600, 100, 100, 100)])
+    day2[a] = [{"state": "0", "last_changed": S + 600}, {"state": "1000", "last_changed": S + 603},
+               {"state": "0", "last_changed": S + 640}]
+    summary = Counter()
+    await hass.async_add_executor_job(rt._replay_chunk, engine, day1, phases, [], [], S, S + 600, 10.0, summary)
+    await hass.async_add_executor_job(rt._replay_chunk, engine, day2, phases, [], [], S + 600, S + 1200, 10.0,
+                                      summary)
+    rows = rt.store.db.execute("SELECT label, label_src FROM cycles").fetchall()
+    assert [tuple(r) for r in rows] == [("Kettle", "metered")]
+    assert [d for _, d in engine.history_meters.meters[a].changes] == [1000.0, -1000.0]

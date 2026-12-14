@@ -1668,7 +1668,8 @@ class NilmRuntime:
             chunk_start = start
             while chunk_start < end:
                 chunk_end = min(chunk_start + timedelta(days=1), end)
-                states = await self._async_states(chunk_start, chunk_end,
+                # The measured devices' readings a matching window past the day, for steps at its end.
+                states = await self._async_states(chunk_start, chunk_end + timedelta(seconds=MATCH_WINDOW_S),
                                                   power + export + reactive + self._history_meter_ids())
                 await self.hass.async_add_executor_job(
                     self._replay_chunk, engine, states, power, export, reactive,
@@ -1778,6 +1779,8 @@ class NilmRuntime:
         primed = getattr(engine, "history_primed", None)
         if primed is None:
             primed = engine.history_primed = set()
+            engine.history_fed = {}
+        fed = engine.history_fed                        # entity -> last reading fed (days overlap by the window)
 
         def meters_until(t: float) -> None:
             # A step is named when it ends, from the devices' changes around its start: feed them
@@ -1786,6 +1789,10 @@ class NilmRuntime:
                 i = pos[eid]
                 while i < len(rows) and rows[i][0] <= t:
                     at, watts = rows[i]
+                    i += 1
+                    if at <= fed.get(eid, float("-inf")):
+                        continue                    # fed already from the day before
+                    fed[eid] = at
                     if watts is None:
                         meters.mark(eid, at)
                         primed.discard(eid)                   # unknown meanwhile: the next reading is a level
@@ -1794,7 +1801,6 @@ class NilmRuntime:
                         primed.add(eid)
                     else:
                         meters.set_value(eid, at, watts)
-                    i += 1
                 pos[eid] = i
 
         for ts, p, q in resample([series(e) for e in power], start, end, step,
