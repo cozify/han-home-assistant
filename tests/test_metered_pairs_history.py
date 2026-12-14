@@ -46,10 +46,12 @@ async def test_learn_from_history_names_steps_after_plugs(recorder_mock, hass, m
         # whose plug reports in kW.
         base = dt_util.utcnow() - timedelta(hours=2)
         han = [(0, 100, 100, 100), (300, 930, 100, 955), (600, 100, 100, 100),
+               (800, 1000, 100, 100), (900, 100, 100, 100),             # something else on L1
                (1200, 100, 2100, 100), (1380, 100, 100, 100)]
         plugs = [(0, a, "1"), (0, b, "1"), (0, k, "0.001"),             # their level before
                  (297, a, "834"), (302, b, "841"), (601, a, "0"), (603, b, "0"),
-                 (700, a, "unavailable"), (800, a, "0"),                # a plug that dropped out
+                 (700, a, "unavailable"), (800, a, "900"),              # back on while it was out:
+                 (900, a, "0"),                                          # not a rise of its own
                  (1201, k, "2.0"), (1381, k, "0")]
         events = [(t, "han", v) for t, *v in han] + [(t, eid, v) for t, eid, v in plugs]
         for t, what, v in sorted(events, key=lambda e: e[0]):
@@ -68,8 +70,9 @@ async def test_learn_from_history_names_steps_after_plugs(recorder_mock, hass, m
             DOMAIN, "learn_from_history", {"days": 1}, blocking=True, return_response=True)
         await hass.async_block_till_done()
 
-    assert result["unknown"] == 0
+    assert result["unknown"] == 1                                      # the step at the plug's return
     rows = rt.store.db.execute("SELECT label, label_src FROM cycles ORDER BY start, label").fetchall()
-    assert [tuple(r) for r in rows] == [("Heater A", "metered"), ("Heater B", "metered"), ("Kettle", "metered")]
+    assert [tuple(r) for r in rows] == [("Heater A", "metered"), ("Heater B", "metered"), (None, None),
+                                        ("Kettle", "metered")]
     # the live devices' changes are not touched by the replay
     assert not rt.meters._claimed

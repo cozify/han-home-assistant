@@ -1788,6 +1788,7 @@ class NilmRuntime:
                     at, watts = rows[i]
                     if watts is None:
                         meters.mark(eid, at)
+                        primed.discard(eid)                   # unknown meanwhile: the next reading is a level
                     elif eid not in primed:
                         meters.meters[eid].watts = watts      # the level it had when the replay began
                         primed.add(eid)

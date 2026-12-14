@@ -443,15 +443,16 @@ class Meters:
         the step is the answer. Two devices switching together (two heaters on their thermostats) are
         tried only when no single device fits, and only when exactly one pair fits: the step is left
         unexplained ([]) rather than named after the wrong devices. A single device that fits only
-        loosely while a pair fits too is not trusted either. A change already used for another step
+        loosely while a pair fits too is not trusted either. With the step's phases given, a device
+        whose phases are known must have changed those phases. A change already used for another step
         is not used again.
         """
         tol = max(MIN_CHANGE_W, 0.2 * abs(step_w))
         cands = [(m, t, d) for m in self.meters.values() if not m.mirror
                  for t, d in list(m.changes)
                  if abs(t - ts) <= window and d * step_w > 0 and (m.entity_id, t) not in self._claimed]
-        singles = sorted(((abs(d - step_w), m, t, d) for m, t, d in cands if abs(d - step_w) <= tol),
-                         key=lambda s: s[0])
+        singles = sorted(((abs(d - step_w), m, t, d) for m, t, d in cands if abs(d - step_w) <= tol
+                          and (dp is None or self._phases_fit([(m, d)], dp, tol))), key=lambda s: s[0])
         single = [singles[0][1:]] if singles else []
         if not pairs or (singles and singles[0][0] <= tol / 2):
             return single
@@ -522,7 +523,10 @@ class Meters:
                 groups = [[i for k, i in enumerate(active) if mask >> k & 1],
                           [i for k, i in enumerate(active) if not mask >> k & 1]]
                 errs = [abs(abs(sum(dp[i] for i in g)) - d) for g, d in zip(groups, changes)]
-                if all(e <= max(MIN_CHANGE_W, 0.2 * d) for e, d in zip(errs, changes)) \
+                # a device whose phases are known gets exactly those of the step's phases
+                known = all(s is None or set(g) == {i for i in active if s[i] >= 0.25}
+                            for g, s in zip(groups, shares))
+                if known and all(e <= max(MIN_CHANGE_W, 0.2 * d) for e, d in zip(errs, changes)) \
                         and (best is None or sum(errs) < best[0]):
                     best = (sum(errs), groups)
         if best is not None:

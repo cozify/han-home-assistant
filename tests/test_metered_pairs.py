@@ -143,6 +143,23 @@ def test_one_device_takes_the_whole_step():
     assert Meters.split(m.explain(T, sum(STEP), STEP), STEP) == [STEP]
 
 
+def test_a_device_known_on_one_phase_gets_that_phase_in_the_split():
+    m = _meters(("heater_a", 800.0, -3), ("heater_b", 800.0, 2))
+    m.add("heater_a", "heater_a", sxx=1.0, sxy=[0.0, 0.0, 1.0], n=10)      # known to be on L3
+    step = [800.0, 0.0, 800.0]
+    parts = m.explain(T, 1600.0, step)
+    split = Meters.split(parts, step)
+    assert split[[p[0].entity_id for p in parts].index("heater_a")] == [0.0, 0.0, 800.0]
+
+
+def test_a_single_device_on_another_phase_does_not_take_the_step():
+    m = _meters(("heater_a", 800.0, -3), ("heater_b", 800.0, 2), ("oven", 1600.0, 0))
+    m.add("oven", "oven", sxx=1.0, sxy=[0.0, 1.0, 0.0], n=10)               # known to be on L2
+    step = [800.0, 0.0, 800.0]
+    assert _names(m.explain(T, 1600.0, step)) == ["Heater_A", "Heater_B"]
+    assert m.match(T, 1600.0) == "oven"                                      # without phases, as before
+
+
 def test_split_in_proportion_when_the_phases_cannot_be_told():
     m = _meters(("heater_a", 800.0, -3), ("heater_b", 800.0, 2))
     step = [1600.0, 0.0, 0.0]                                  # both on L1
