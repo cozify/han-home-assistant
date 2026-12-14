@@ -11,7 +11,7 @@
     "energy.meters_monitoring"
   ],
   "codeowners": [
-    "@cozify"
+    "@Cozify"
   ],
   "config_flow": true,
   "dependencies": [],

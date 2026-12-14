@@ -72,7 +72,7 @@ the actions. Here it is reached; conditions, triggers and dependencies are exemp
 - `test-coverage`: above 95 % in every module, not only in total (`pytest --cov=custom_components.cozify_han
   --cov-report=term-missing`, on both test packages). A change brings its tests.
 
-Re-authentication is exempt (the local API needs no credentials); `integration-owner` is `@cozify`.
+Re-authentication is exempt (the local API needs no credentials); `integration-owner` is `@Cozify` (the `cozify` org; the Marketplace shows `codeowners` without the `@` as the maker).
 
 **Then Gold** (the best experience): `diagnostics` (redacted), `reconfiguration-flow` (change the
 host), `entity-translations`, `exception-translations` and `icon-translations` (names, errors and icons
