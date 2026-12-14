@@ -140,6 +140,18 @@ class Meters:
         self._quiet: deque = deque(maxlen=BASE_MINUTES)   # the house without measured devices, per minute
         self.base_w: float | None = None                  # lowest ten-minute level today: what is always on
         self.price_at: Callable[[float], float | None] | None = None   # c/kWh at a time
+        self._claimed: set[tuple[str, float]] = set()     # (entity id, change ts) already used to name a step
+
+    def copy_known(self) -> Meters:
+        """The same devices with what has been learned of them (phases, twins, copies of the meter),
+        without their readings: for replaying recorded history."""
+        out = Meters()
+        for eid, m in self.meters.items():
+            c = out.add(eid, m.name, m.sxx, m.sxy, m.n, role=m.role)
+            c.mirror_hits, c.mirror_misses, c.short, c.twins = m.mirror_hits, m.mirror_misses, m.short, dict(m.twins)
+        out.known_twins = set(self.known_twins)
+        out._twin_miss = dict(self._twin_miss)
+        return out
 
     # --- inputs -------------------------------------------------------------
     def add(self, entity_id: str, name: str, sxx=0.0, sxy=None, n=0, role: str = "") -> Meter:
@@ -420,17 +432,103 @@ class Meters:
 
     def match(self, ts: float, total_w: float, window: float = MATCH_WINDOW_S) -> str | None:
         """Name of a device whose own power rose by about this much when the cycle started."""
-        best, best_err = None, None
-        for m in self.meters.values():
-            if m.mirror:
-                continue
-            for t, d in list(m.changes):
-                if abs(t - ts) > window or d <= 0:
+        parts = self.explain(ts, total_w, window=window, pairs=False)
+        return parts[0][0].name if parts else None
+
+    def explain(self, ts: float, step_w: float, dp: list[float] | None = None,
+                window: float = MATCH_WINDOW_S, pairs: bool = True) -> list[tuple[Meter, float, float]]:
+        """The measured devices whose own power changed by this step: [(meter, change ts, change W)].
+
+        A rise (step_w > 0) is matched with rises, a fall with falls. One device that changed by about
+        the step is the answer. Two devices switching together (two heaters on their thermostats) are
+        tried only when no single device fits, and only when exactly one pair fits: the step is left
+        unexplained ([]) rather than named after the wrong devices. A single device that fits only
+        loosely while a pair fits too is not trusted either. A change already used for another step
+        is not used again.
+        """
+        tol = max(MIN_CHANGE_W, 0.2 * abs(step_w))
+        cands = [(m, t, d) for m in self.meters.values() if not m.mirror
+                 for t, d in list(m.changes)
+                 if abs(t - ts) <= window and d * step_w > 0 and (m.entity_id, t) not in self._claimed]
+        singles = sorted(((abs(d - step_w), m, t, d) for m, t, d in cands if abs(d - step_w) <= tol),
+                         key=lambda s: s[0])
+        single = [singles[0][1:]] if singles else []
+        if not pairs or (singles and singles[0][0] <= tol / 2):
+            return single
+        found: dict[frozenset, tuple[float, list]] = {}
+        for i, (ma, ta, da) in enumerate(cands):
+            for mb, tb, db in cands[i + 1:]:
+                if ma is mb or ({ma.role, mb.role} & {"charger", "vehicle"}
+                                and self.group_of(ma.entity_id) == self.group_of(mb.entity_id)):
+                    # One device twice, or a car and its charger (one load). Two plugs that only look
+                    # alike (two equal heaters running in the same minutes) are still two loads: a step
+                    # of both their changes together says so.
                     continue
-                err = abs(d - total_w)
-                if err <= max(MIN_CHANGE_W, 0.2 * total_w) and (best_err is None or err < best_err):
-                    best, best_err = m.name, err
-        return best
+                err = abs(da + db - step_w)
+                if err > tol or (dp is not None and not self._phases_fit([(ma, da), (mb, db)], dp, tol)):
+                    continue
+                key = frozenset((ma.entity_id, mb.entity_id))
+                if key not in found or err < found[key][0]:
+                    found[key] = (err, [(ma, ta, da), (mb, tb, db)])
+        if single:
+            return [] if found else single      # a loose single and a pair both fit: cannot tell
+        if len(found) != 1:
+            return []                           # no pair, or two different pairs fit about as well
+        return next(iter(found.values()))[1]
+
+    @staticmethod
+    def _phases_fit(parts: list[tuple[Meter, float]], dp: list[float], tol: float) -> bool:
+        """Devices whose phases are known must have changed the phases the step is on."""
+        known = [(m.shares(), d * m.scale()) for m, d in parts if m.shares()]
+        if not known:
+            return True
+        expected = [sum(s[i] * d for s, d in known) for i in range(3)]
+        if len(known) == len(parts):
+            return all(abs(expected[i] - dp[i]) <= tol for i in range(3))
+        # only some are known: they cannot have moved a phase more than the step did
+        return all(abs(expected[i]) <= abs(dp[i]) + tol for i in range(3))
+
+    def claim(self, parts: list[tuple[Meter, float, float]]) -> None:
+        """These changes explained a step: they do not explain another one."""
+        self._claimed = {(eid, t) for eid, t in self._claimed
+                         if eid in self.meters and any(c == t for c, _ in self.meters[eid].changes)}
+        self._claimed.update((m.entity_id, t) for m, t, _ in parts)
+
+    @staticmethod
+    def split(parts: list[tuple[Meter, float, float]], dp: list[float]) -> list[list[float]]:
+        """The step's power per phase divided between the devices that made it.
+
+        By the devices' known phases; else, when each phase the step is on fits one device's change
+        (two one-phase heaters on different phases), phase by phase; else in proportion to their changes.
+        """
+        if len(parts) == 1:
+            return [list(dp)]
+        changes = [abs(d) for _, _, d in parts]
+        total = sum(changes)
+        shares = [m.shares() for m, _, _ in parts]
+        if all(shares):
+            expect = [[d * s[i] for i in range(3)] for d, s in zip(changes, shares)]
+            out = [[0.0] * 3 for _ in parts]
+            for i in range(3):
+                tot = sum(e[i] for e in expect)
+                for k, e in enumerate(expect):
+                    out[k][i] = dp[i] * (e[i] / tot if tot else changes[k] / total)
+            return out
+        top = max(abs(x) for x in dp)
+        active = [i for i in range(3) if top and abs(dp[i]) >= 0.25 * top]
+        best = None
+        if len(parts) == 2:
+            for mask in range(1, 2 ** len(active) - 1):     # every way to give each active phase to one of the two
+                groups = [[i for k, i in enumerate(active) if mask >> k & 1],
+                          [i for k, i in enumerate(active) if not mask >> k & 1]]
+                errs = [abs(abs(sum(dp[i] for i in g)) - d) for g, d in zip(groups, changes)]
+                if all(e <= max(MIN_CHANGE_W, 0.2 * d) for e, d in zip(errs, changes)) \
+                        and (best is None or sum(errs) < best[0]):
+                    best = (sum(errs), groups)
+        if best is not None:
+            return [[dp[i] if i in g else 0.0 if i in active else dp[i] * d / total for i in range(3)]
+                    for g, d in zip(best[1], changes)]
+        return [[x * d / total for x in dp] for d in changes]
 
 
 class TrendTracker:
