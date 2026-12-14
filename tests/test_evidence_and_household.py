@@ -348,6 +348,96 @@ async def test_the_flow_chart_can_show_today_a_week_or_the_month(hass, mock_han,
     assert rt.period_kwh("month", "Nothing") == 0.0
 
 
+async def test_make_model_and_type_are_edited_in_one_card_without_reloading(hass, mock_han, tmp_path):
+    from custom_components.cozify_han import describe
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    rt = entry.runtime_data.nilm
+    rt.engine.label(rt.store.add_cycle(Cycle(1000.0, 1050.0, [0.0, 1490.0, 0.0], [0.0, 0.0, 0.0], 0.0)),
+                    "Washer", "other")
+    await rt.async_appliances_changed()
+    rt.async_pick_edit("Washer")                      # the fields come filled in
+    assert rt.editing["new"] == "Washer" and rt.editing["make"] == "" and rt.editing["type"] == "washing_machine"
+    rt.async_edit(make="Miele", model="WMH 121 WPS", type="washing_machine", new="Washing machine")
+    reloaded = []
+    hass.config_entries.async_reload = lambda *_a, **_k: reloaded.append(1)
+    await rt.async_edit_apply("rename")
+    await hass.async_block_till_done()
+    item = next(d for d in entry.options[describe.DESCRIBED] if d["name"] == "Washing machine")
+    assert item["brand"] == "Miele" and item["model"] == "Miele WMH 121 WPS"
+    assert rt.appliances()["Washing machine"] == "laundry"
+    assert not reloaded                               # saving never reloads the integration
+    rt.async_pick_edit("Washing machine")             # and what was typed comes back
+    assert (rt.editing["make"], rt.editing["model"], rt.editing["type"]) == ("Miele", "WMH 121 WPS", "washing_machine")
+
+
+async def test_make_and_model_given_earlier_in_words_fill_the_card_and_a_new_type_is_kept(hass, mock_han, tmp_path):
+    from custom_components.cozify_han import describe
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True, describe.DESCRIBED: [
+        {"name": "Ugn", "model": "", "text": "Siemens HM876GDS6S, ugn med mikrovagsfunktion."}]}, tmp_path)
+    rt = entry.runtime_data.nilm
+    got = rt.details_of("Ugn")                       # not typed in the fields, but known from the description
+    assert (got["make"], got["model"], got["type"]) == ("Siemens", "HM876GDS6S", "oven")
+    await rt.async_save_details("Ugn", "Siemens", "HM876GDS6S", kind="espresso bar")   # a type of its own
+    assert rt.details_of("Ugn")["type"] == "espresso bar"
+    from custom_components.cozify_han.shared import shared_appliances
+    assert {"brand": "Siemens", "model": "HM876GDS6S", "type": "espresso bar"} in shared_appliances(dict(entry.options))["appliances"]
+
+
+async def test_every_kind_of_appliance_gets_the_same_filled_in_card(hass, mock_han, tmp_path):
+    """Named, metered and fridge/freezer (derived): name, make, model and type are there and filled in."""
+    from custom_components.cozify_han import describe
+    mock_han()
+    described = [
+        {"name": "Ugn", "model": "", "text": "Siemens HM876GDS6S, ugn."},
+        {"name": "Kylskåp", "model": "Miele K 28202 D", "brand": "Miele", "type": "refrigerator", "text": ""},
+        {"name": "Frys", "model": "Miele FN 28262", "brand": "Miele", "type": "freezer", "text": ""},
+    ]
+    entry = await _setup(hass, {"appliance_learning": True, describe.DESCRIBED: described}, tmp_path)
+    rt = entry.runtime_data.nilm
+    rt.engine.label(rt.store.add_cycle(Cycle(1000.0, 1050.0, [0.0, 1490.0, 0.0], [0.0, 0.0, 0.0], 0.0)),
+                    "Ugn", "other")
+    await rt.async_appliances_changed()
+    rt.thermal = {"Kylskåpet": {"entity": "sensor.f", "power_w": 40, "kwh": 0.2, "cost": None, "pattern": None,
+                                "running": False, "runs_today": 3},
+                  "Frysen": {"entity": "sensor.z", "power_w": 40, "kwh": 0.2, "cost": None, "pattern": None,
+                             "running": False, "runs_today": 3}}
+    want = {"Ugn": ("Siemens", "HM876GDS6S", "oven"), "Kylskåpet": ("Miele", "K 28202 D", "refrigerator"),
+            "Frysen": ("Miele", "FN 28262", "freezer")}
+    for name, (make, model, kind) in want.items():
+        assert name in rt.appliances(), name
+        rt.async_pick_edit(name)
+        await hass.async_block_till_done()
+        assert hass.states.get("text.cozify_han_new_appliance_name").state == name
+        assert hass.states.get("text.cozify_han_appliance_make").state == make, name
+        assert hass.states.get("text.cozify_han_appliance_model").state == model, name
+        assert rt.editing["type"] == kind, name
+    rt.async_pick_edit("Kylskåpet")                  # a fridge can be renamed too
+    rt.async_edit(new="Koksskåp")
+    await rt.async_edit_apply("rename")
+    await hass.async_block_till_done()
+    assert "Koksskåp" in rt.appliances() and "Kylskåpet" not in rt.appliances()
+    rt.async_pick_edit("Koksskåp")
+    assert (rt.editing["make"], rt.editing["model"], rt.editing["type"]) == ("Miele", "K 28202 D", "refrigerator")
+
+
+async def test_two_fridges_do_not_borrow_each_others_details_and_names_cannot_clash(hass, mock_han, tmp_path):
+    from custom_components.cozify_han import describe
+    import pytest
+    from homeassistant.exceptions import HomeAssistantError
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True, describe.DESCRIBED: [
+        {"name": "Kylskåp kök", "model": "Miele K 28202 D", "brand": "Miele", "type": "refrigerator", "text": ""}]}, tmp_path)
+    rt = entry.runtime_data.nilm
+    base = {"power_w": 40, "kwh": 0.2, "cost": None, "pattern": None, "running": False, "runs_today": 3}
+    rt.thermal = {"Kylskåp kök": {"entity": "sensor.a", **base}, "Kylskåp garage": {"entity": "sensor.b", **base}}
+    assert rt.details_of("Kylskåp kök")["make"] == "Miele"
+    assert rt.details_of("Kylskåp garage")["make"] == ""          # not guessed from the other fridge
+    with pytest.raises(HomeAssistantError):
+        await rt.async_rename("Kylskåp garage", "Kylskåp kök")
+
+
 async def test_household_without_big_appliances_skips_the_models(hass, mock_han, tmp_path):
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)

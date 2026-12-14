@@ -1,6 +1,7 @@
 """Unloading an entry stops what it started; a reload brings everything back."""
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST
 
@@ -58,7 +59,9 @@ async def test_unload_stops_learning_and_the_stream_and_reload_restores_them(has
     assert hass.states.get(POWER_L1).state not in ("unavailable", "unknown")
 
 
-async def test_learning_keeps_running_when_the_platforms_refuse_to_unload(hass, mock_han, tmp_path):
+# the platforms stay loaded in this test, so the Settings tab's switch keeps its own refresh timer
+@pytest.mark.parametrize("expected_lingering_timers", [True])
+async def test_learning_keeps_running_when_the_platforms_refuse_to_unload(hass, mock_han, tmp_path, expected_lingering_timers):
     mock_han()
     entry = await _setup(hass, tmp_path)
     rt = entry.runtime_data.nilm

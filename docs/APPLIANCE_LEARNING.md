@@ -151,3 +151,10 @@ model under *Configure → Household → Brand and model*, the model gets its ow
    describes one home.
 4. Add the row to `models.json` and a test line in `tests/test_evidence_and_household.py`. No other
    code changes.
+
+## What can be shared between users
+
+Only the brand, the model and the type of an appliance, for example *Harvia, Kivi PI70, electric sauna heater*. Never the user's own name for an appliance, the free text, rooms, times or readings. The action `cozify_han.export_shared` returns exactly that list for a Cozify HAN. Only brands and models that the shipped catalogue (`nilm/library/models.json`) knows are listed, in the catalogue's own spelling, so typed text can not carry anything private along; typed models the catalogue does not know are only counted (`not_in_catalogue`). A model that is missing from the catalogue is added to the catalogue from the manufacturer's documentation, not from a user's text.
+
+
+The full design for the shared library (pull, contribute, aggregation, legal point, build steps) is in [LIBRARY_SHARING.md](LIBRARY_SHARING.md).

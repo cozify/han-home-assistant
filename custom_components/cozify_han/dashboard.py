@@ -94,6 +94,7 @@ def meters(hass: HomeAssistant) -> list[dict]:
             "learning": nilm_for(entry) is not None,
             "learning_elsewhere": bool(options.get("appliance_learning"))
             and hass.data.get(DOMAIN, {}).get("learning_owner") not in (None, entry.entry_id),
+            "advanced": bool(options.get("dashboard_advanced")),
             "test": bool(options.get("test_device")),
             "report": PROBLEM_REPORT,
             "setup": bool(options.get("setup_done") or options.get("test_device") or household_answered(options)),     # a device on the bench: not shown as a house

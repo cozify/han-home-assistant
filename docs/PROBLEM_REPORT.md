@@ -20,9 +20,13 @@ The feature is in every build, the production one too. A constant (`PROBLEM_REPO
 - The integration's own warnings and errors since Home Assistant started.
 - With appliance learning on: your appliances and how each is known, today's split, the events in the period you chose (time, power per phase, length, the name given and why), measured devices, the household answers, and what you have told about your appliances.
 
+## What it contains besides the data
+
+The serial number of the meter, so that support can find the device.
+
 ## What it never contains
 
-Serial number, MAC and IP addresses, Wi-Fi name, passwords or keys, mail addresses, entity ids, and the names of rooms and other devices.
+MAC and IP addresses, Wi-Fi name, passwords or keys, mail addresses, entity ids, and the names of rooms and other devices.
 
 The names of your appliances are included, because a fault such as "the dishwasher is called a washing machine" cannot be found without them. Turn off *Include the names of my appliances* to send them as "appliance 1", "appliance 2".
 

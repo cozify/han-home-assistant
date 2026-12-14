@@ -88,6 +88,15 @@ def load_models() -> list[dict]:
         return []
 
 
+_COMMUNITY: list[dict] = []
+
+
+def set_community(models: list[dict]) -> None:
+    """The pulled shared library (checked entries only); the shipped catalogue still comes first."""
+    global _COMMUNITY
+    _COMMUNITY = list(models)
+
+
 def find_model(kind: str, text: str) -> dict | None:
     """The catalogue entry a typed brand and model means ("harvia kivi pi70", "PI70E"), if any."""
     typed = _norm(text)
@@ -98,6 +107,9 @@ def find_model(kind: str, text: str) -> dict | None:
             continue
         names = [f"{entry['brand']} {entry['model']}", entry["model"], *entry.get("aliases", [])]
         if any(_norm(n) and (_norm(n) == typed or _norm(n) in typed) for n in names if len(_norm(n)) >= 4):
+            return entry
+    for entry in _COMMUNITY:              # the shared library: exact matches only, after the catalogue
+        if entry.get("kind") == kind and typed in (_norm(f"{entry['brand']} {entry['model']}"), _norm(entry["model"])):
             return entry
     return None
 

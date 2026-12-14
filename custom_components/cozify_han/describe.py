@@ -36,9 +36,10 @@ def _all(item: dict) -> str:
     return " ".join(x for x in ((item.get("model") or "").strip(), (item.get("text") or "").strip()) if x)
 
 
-def understand(name: str, text: str) -> dict:
+def understand(name: str, text: str, ai: dict | None = None) -> dict:
     """What a description says: {"base": starter id or None, "hours": {...}, "seconds": (lo, hi) or None,
-    "model": catalogue entry or None}. Never raises; an empty answer means nothing was understood."""
+    "model": catalogue entry or None}. Never raises; an empty answer means nothing was understood.
+    `ai` is what the user's own AI Task made of the text (ai.py); it only fills what the words did not give."""
     data = _words()
     both = f"{name or ''}. {text or ''}".lower()
     base = None
@@ -69,6 +70,15 @@ def understand(name: str, text: str) -> dict:
                          for n in (f"{m['brand']} {m['model']}", m["model"], *m.get("aliases", [])))), None)
     if model is not None and base is None:
         base = model.get("base")
+    ai = ai or {}
+    if base is None and ai.get("kind"):
+        base = ai["kind"]
+    if not hours and ai.get("when") == "night":
+        hours = {"night": NIGHT_BONUS, "day": -NIGHT_BONUS / 2}
+    elif not hours and ai.get("when") == "day":
+        hours = {"night": -NIGHT_BONUS}
+    if seconds is None and ai.get("minutes"):
+        seconds = (ai["minutes"][0] * 60.0, ai["minutes"][1] * 60.0)
     return {"base": base, "hours": hours, "seconds": seconds, "model": model}
 
 
@@ -78,7 +88,7 @@ def signatures(library, described: list[dict] | None) -> list[Signature]:
     fields = set(Signature.__dataclass_fields__)
     for item in described or []:
         name = (item.get("name") or "").strip()
-        got = understand(name, _all(item))
+        got = understand(name, _all(item), item.get("ai"))
         base = next((s for s in library.sigs if s.id == got["base"]), None)
         if not name or base is None:
             continue
@@ -101,12 +111,12 @@ def signatures(library, described: list[dict] | None) -> list[Signature]:
 def apply(library, described: list[dict] | None) -> None:
     """Add them, and stop the generic guess of the same kind (the user's name replaces it)."""
     for item in described or []:
-        model = understand(item.get("name") or "", _all(item))["model"]
+        model = understand(item.get("name") or "", _all(item), item.get("ai"))["model"]
         if model and model.get("skip_base") and model.get("base"):
             library.skip = set(library.skip) | {model["base"]}
     for sig in signatures(library, described):
-        base = understand(sig.name, next((_all(d) for d in described or []
-                                          if (d.get("name") or "").strip() == sig.name), ""))["base"]
+        mine = next((d for d in described or [] if (d.get("name") or "").strip() == sig.name), {})
+        base = understand(sig.name, _all(mine) if mine else "", mine.get("ai"))["base"]
         library.add(sig)
         if base:
             library.skip = set(library.skip) | {base}
@@ -116,9 +126,9 @@ def summary(described: list[dict] | None) -> list[dict]:
     """For the export: what was written and what was made of it."""
     out = []
     for item in described or []:
-        got = understand(item.get("name") or "", _all(item))
+        got = understand(item.get("name") or "", _all(item), item.get("ai"))
         out.append({"name": item.get("name"), "brand_model": item.get("model") or None, "text": item.get("text"),
-                    "understood_as": got["base"],
+                    "understood_as": got["base"], "by_ai": bool(item.get("ai")),
                     "model": f"{got['model']['brand']} {got['model']['model']}" if got["model"] else None,
                     "hours": sorted(k for k, v in got["hours"].items() if v > 0), "seconds": got["seconds"]})
     return out

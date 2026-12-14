@@ -108,3 +108,13 @@ export_cycles:
           min: 1
           max: 2000
           mode: box
+export_shared:
+  name: Export what can be shared
+  description: The brand, model and type of the appliances that the catalogue knows, and nothing else (no names, texts, rooms or readings). Changes nothing.
+  fields:
+    entry_id:
+      name: Cozify HAN
+      description: Only needed with several Cozify HANs; the first one is used otherwise.
+      required: false
+      selector:
+        text:

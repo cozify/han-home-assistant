@@ -372,10 +372,9 @@ async def test_what_you_measure_or_watch_cannot_be_renamed_or_removed_here(hass,
     entry = await _setup(hass, tmp_path)
     rt = entry.runtime_data.nilm
     rt.thermal = {"Fridge": {"power_w": 90, "running": False, "kwh": 0.5, "day": 0}}
-    for action in (rt.async_rename("Fridge", "Cold box"), rt.async_forget("Fridge")):
-        with pytest.raises(ServiceValidationError) as err:
-            await action
-        assert err.value.translation_key == "measured_name"
+    with pytest.raises(ServiceValidationError) as err:        # what you watch can be renamed, not removed
+        await rt.async_forget("Fridge")
+    assert err.value.translation_key == "measured_name"
     with pytest.raises(ServiceValidationError) as err:
         await rt.async_forget("Nothing like this")
     assert err.value.translation_key == "pick_appliance"
@@ -583,7 +582,7 @@ async def test_an_appliance_picked_for_a_change_closes_by_itself(hass, mock_han,
     guess = await _recognised(rt, hass)
     rt.async_edit(name=guess)
     rt.async_edit(new="Shed")                                   # a second change restarts the timer
-    assert rt.editing == {"name": guess, "new": "Shed"}
+    assert rt.editing["name"] == guess and rt.editing["new"] == "Shed"
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=nilm_runtime.EDIT_OPEN_S + 1))
     await hass.async_block_till_done()
-    assert rt.editing == {"name": None, "new": ""}
+    assert rt.editing["name"] is None and rt.editing["new"] == ""

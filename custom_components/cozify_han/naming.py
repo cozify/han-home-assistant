@@ -16,6 +16,41 @@ from .entity import CozifyBaseEntity
 NONE = "–"   # nothing picked; shown instead of "unknown"
 CATEGORIES = ["other", "heating", "sauna", "kitchen", "laundry", "cooling", "water", "ev"]
 
+# What kind of appliance it is: the most common household appliances (type -> the group that decides
+# the icon). A type that is not in the list is typed in, and is kept as written.
+from .appliance_types import KIND_TYPE, TYPE_KEYS, TYPE_KIND, TYPES  # noqa: F401
+_TYPE_WORDS = {
+    "washing_machine": ("tvättmaskin", "pesukone", "washing machine", "washer"),
+    "tumble_dryer": ("torktumlare", "kuivausrumpu", "tumble", "dryer"),
+    "dishwasher": ("diskmaskin", "astianpesu", "dishwasher"), "oven": ("ugn", "uuni", "oven"),
+    "hob": ("spis", "häll", "liesi", "keittotaso", "hob", "cooktop"), "microwave_oven": ("mikro", "microwave"),
+    "refrigerator": ("kylskåp", "jääkaappi", "fridge", "refrigerator"), "freezer": ("frys", "pakastin", "freezer"),
+    "coffee_machine": ("kaffe", "kahvi", "coffee"), "kettle": ("vattenkokare", "vedenkeitin", "kettle"),
+    "toaster": ("brödrost", "leivänpaahdin", "toaster"), "sauna_heater": ("bastu", "kiuas", "sauna"),
+    "ev_charger": ("laddbox", "wallbox", "elbil", "latausasema", "charger"),
+    "air_heat_pump": ("luftvärmepump", "ilmalämpöpumppu", "heat pump", "värmepump"),
+    "water_heater": ("varmvatten", "lämminvesi", "water heater", "boiler"),
+    "floor_heating": ("golvvärme", "lattialämmitys", "floor heating"),
+    "electric_heater": ("element", "patteri", "radiator", "heater"), "tv": ("tv", "televis"),
+    "computer": ("dator", "tietokone", "computer", "pc"), "vacuum_cleaner": ("dammsug", "imuri", "vacuum"),
+}
+
+
+def guess_type(name: str) -> str:
+    """A likely type from the name the user gave ("Torktumlaren" -> tumble_dryer), or "other"."""
+    text = (name or "").lower()
+    return next((t for t, words in _TYPE_WORDS.items() if any(w in text for w in words)), "other")
+
+
+def category_of_type(kind: str | None, name: str = "") -> str:
+    """The icon group of a type; a typed type is read like a name."""
+    if kind in TYPES and kind != "other":
+        return TYPES[kind]
+    if kind and kind != "other":
+        from .nilm.categories import guess_category
+        return guess_category(kind)
+    return "other"
+
 
 def event_option(ev: dict) -> str:
     """One unknown event as a short, language-neutral line: '#42 5.12. 08:12, 2.1 kW'."""
