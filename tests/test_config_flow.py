@@ -37,7 +37,7 @@ async def test_user_step_validates_and_sets_unique_id(hass, mock_han):
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})    # all of them can be skipped
     assert result["type"] is FlowResultType.FORM and result["step_id"] == "more"      # what else there is
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
-    assert result["type"] is FlowResultType.CREATE_ENTRY and result["options"] == {"setup_done": True}
+    assert result["type"] is FlowResultType.CREATE_ENTRY and result["options"] == {"entity_names": "language", "setup_done": True}
     assert result["data"] == {CONF_HOST: HOST}
     assert result["result"].unique_id == HAN_INFO["uuid"]
 
@@ -67,7 +67,7 @@ async def test_zeroconf_discovery_asks_then_adds(hass, mock_han):
     assert result["step_id"] == "more"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["options"] == {"appliance_learning": True, "household_heating": "district",
+    assert result["options"] == {"entity_names": "language", "appliance_learning": True, "household_heating": "district",
                                  "household_appliances": ["sauna", "ev"],
                                  "household_models": {"sauna": "Harvia Kivi PI70"}, "setup_done": True}
     assert result["data"] == {CONF_HOST: HOST}

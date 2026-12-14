@@ -205,10 +205,11 @@ async def test_the_mail_is_plain_text_from_top_to_bottom(hass, mock_han, tmp_pat
 
 
 @on
-async def test_the_serial_number_is_sent_on_purpose(hass, mock_han, tmp_path):
-    """Support needs the serial number to find the device; it is the one identifier that is included."""
+async def test_the_serial_number_is_never_sent(hass, mock_han, tmp_path):
+    """As 1.1.0 promised: no serial number in the mail or in the file (nor the MAC)."""
     entry, rt = await _learning_home(hass, mock_han, tmp_path)
     made = await report.async_build(hass, entry, "connection", "day", "x", True)
-    assert made["report"]["data"]["meter"]["serial"] == HAN_INFO["serial"]
-    assert f"serial {HAN_INFO['serial']}" in made["body"]
-    assert HAN_INFO["mac"] not in made["body"] and HAN_INFO["mac"] not in json.dumps(made["report"])
+    assert "serial" not in made["report"]["data"]["meter"]
+    file_text = hass.data[DOMAIN]["reports"][list(hass.data[DOMAIN]["reports"])[-1]][1]
+    for text in (made["body"], json.dumps(made["report"]), file_text):
+        assert HAN_INFO["serial"] not in text and HAN_INFO["mac"] not in text
