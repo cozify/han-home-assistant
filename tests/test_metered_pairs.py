@@ -133,11 +133,15 @@ def test_a_heat_pump_is_matched_by_its_corrected_power():
 
 
 def test_a_twins_duplicate_change_is_used_up_with_it():
-    m = _meters(("charger", 3700.0, 0), ("car", 3700.0, 5), ("heater", 2000.0, 3))
-    m.meters["charger"].role, m.meters["car"].role = "charger", "vehicle"
+    m = _meters(("charger", 3700.0, -30), ("heater", 2000.0, 3))
+    m.add("car", "Car", role="vehicle")
+    m.meters["charger"].role = "charger"
     m.known_twins.add(frozenset(("charger", "car")))
     m.claim(m.explain(T, 5700.0, [1900.0, 1900.0, 1900.0]))
-    assert m.match(T + 10, 3700.0) is None                     # the car's copy of the charging is spent too
+    m.set_value("car", T + 30, 3700.0)                        # the car reports the same charging later
+    assert m.match(T + 40, 3700.0) is None
+    m.set_value("car", T + 50, 4700.0)                        # a change of another size is its own
+    assert m.match(T + 50, 1000.0) == "Car"
 
 
 def test_indoor_units_of_one_heat_pump_are_one_load_in_a_pair():

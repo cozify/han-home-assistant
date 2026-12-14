@@ -142,6 +142,7 @@ class Meters:
         self.base_w: float | None = None                  # lowest ten-minute level today: what is always on
         self.price_at: Callable[[float], float | None] | None = None   # c/kWh at a time
         self._claimed: set[tuple[str, float]] = set()     # (entity id, change ts) already used to name a step
+        self._load_claims: deque = deque(maxlen=20)       # (group, entity id, ts, W) of a car's, charger's or heat pump's
 
     def copy_known(self) -> Meters:
         """The same devices with what has been learned of them (phases, twins, copies of the meter),
@@ -451,7 +452,8 @@ class Meters:
         tol = max(MIN_CHANGE_W, 0.2 * abs(step_w))
         cands = [(m, t, d) for m in self.meters.values() if not m.mirror
                  for t, d in list(m.changes)
-                 if abs(t - ts) <= window and d * step_w > 0 and (m.entity_id, t) not in self._claimed]
+                 if abs(t - ts) <= window and d * step_w > 0 and (m.entity_id, t) not in self._claimed
+                 and not self._copy_used(m, t, d)]
         seen = {(m.entity_id, t): d * m.scale() for m, t, d in cands}      # as the meter sees it (a heat pump)
         singles = sorted(((abs(seen[m.entity_id, t] - step_w), m, t, d) for m, t, d in cands
                           if abs(seen[m.entity_id, t] - step_w) <= tol
@@ -506,14 +508,18 @@ class Meters:
         self._claimed = {(eid, t) for eid, t in self._claimed
                          if eid in self.meters and any(c == t for c, _ in list(self.meters[eid].changes))}
         self._claimed.update((m.entity_id, t) for m, t, _ in parts)
-        # the same load reported by its twin (a car and its charger) is used up too
-        for m, t, d in parts:
-            if m.role not in ONE_LOAD_ROLES:
-                continue
-            for o in self.meters.values():
-                if o is not m and o.role in ONE_LOAD_ROLES and self.group_of(o.entity_id) == self.group_of(m.entity_id):
-                    self._claimed.update((o.entity_id, c) for c, x in list(o.changes)
-                                         if abs(c - t) <= MATCH_WINDOW_S and x * d > 0)
+        # A car and its charger report one load: the twin's copy of this change (now or when it arrives)
+        # is used up too, but not a change of its own of another size.
+        self._load_claims.extend((self.group_of(m.entity_id), m.entity_id, t, d) for m, t, d in parts
+                                 if m.role in ONE_LOAD_ROLES)
+
+    def _copy_used(self, m: Meter, t: float, d: float) -> bool:
+        """This change is a twin's copy of a change that already named a step."""
+        if m.role not in ONE_LOAD_ROLES or not self._load_claims:
+            return False
+        group = self.group_of(m.entity_id)
+        return any(g == group and eid != m.entity_id and abs(c - t) <= 2 * MATCH_WINDOW_S and x * d > 0
+                   and abs(x - d) <= max(MIN_CHANGE_W, 0.2 * abs(x)) for g, eid, c, x in self._load_claims)
 
     @staticmethod
     def split(parts: list[tuple[Meter, float, float]], dp: list[float]) -> list[list[float]]:
