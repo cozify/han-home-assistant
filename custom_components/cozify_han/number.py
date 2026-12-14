@@ -21,6 +21,9 @@ SETTINGS = [
 ]
 
 
+PARALLEL_UPDATES = 1
+
+
 async def async_setup_entry(hass, entry, async_add_entities):
     coordinator, info = entry.runtime_data.coordinator, entry.runtime_data.device_info
     async_add_entities([OptionNumber(coordinator, entry, info, hass.config.currency, *row) for row in SETTINGS])

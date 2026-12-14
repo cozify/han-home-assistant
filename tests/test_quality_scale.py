@@ -62,7 +62,7 @@ def test_every_platform_sets_parallel_updates():
     """parallel-updates: 0 where entities only read the coordinator, 1 where they act."""
     from custom_components.cozify_han import LATER_PLATFORMS
 
-    expected = {"sensor": 0, "binary_sensor": 0, "select": 1, "button": 1, "text": 1}
+    expected = {"sensor": 0, "binary_sensor": 0, "select": 1, "button": 1, "text": 1, "number": 1, "switch": 1}
     assert set(expected) == {"sensor", *LATER_PLATFORMS}
     for platform, value in expected.items():
         module = importlib.import_module(f"custom_components.{DOMAIN}.{platform}")

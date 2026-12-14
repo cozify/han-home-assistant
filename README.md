@@ -103,12 +103,21 @@ the device. Appliance learning keeps its database in Home Assistant's configurat
 |---|---|---|
 | **Update interval (s)** | 5 | How often the meter is read when there is no live stream, 5 to 60 seconds. |
 | **Live stream (SSE) when the HAN supports it, polling as fallback (experimental)** | on | Readings pushed by the HAN over `GET /sse`. Without `/sse`, or when the stream stops, the integration polls. |
-| **Entity names** | Home Assistant's language | *English* or *Home Assistant's language* for the names of the sensors and other entities. Entity ids stay the same. A HAN set up before this option existed keeps English until it is changed here. |
+| **Entity names** | English | *English* or *Home Assistant's language* for the names of the sensors and other entities. Entity ids stay the same. Changing Home Assistant's language never changes a name unless this is switched. |
 | **Appliance learning (experimental)** | off | Recognises appliances from the meter readings, locally. |
 | **Known loads to mask (e.g. EV charger status)** | none | Entities that tell when a known load, such as an EV charger, is running (a charging state); power steps while it runs are left out of the learning. |
 | **Devices that give hints (switches, plugs, sensors)** | none | Entities whose changes help to name the events that happen at the same time. |
 | **Use devices around the house automatically (switches, plugs, chargers, heat pumps, temperatures)** | on | Power sensors are subtracted from the readings and name events directly; switches, heat pumps and temperatures become hints. |
 | **Devices to leave out** | none | Entities the automatic hints must not use, for example a second whole-house meter. |
+| **Your own AI service (optional)** | none | An AI Task entity that helps to understand the appliances you describe. Only the words you write about an appliance are sent to it. Empty: everything stays local. |
+
+**Alarms** (also on the dashboard's Settings tab)
+
+| Option | Default | What it does |
+|---|---|---|
+| **Warn at this share of the main fuse (%)** | 90 | Both alarms warn from this share of their limit (a phase current against the main fuse, the average power against the effect tariff limit) and alarm at the limit. |
+| **Effect tariff alarm limit (kW, 0 = the highest value this month)** | 8 | The effect tariff alarm is on when the average power of the periods below, projected to the end of the running quarter hour, reaches this. |
+| **Number of 15-minute periods in a row (4 = 60 minutes)** | 4 | How many adjacent 15-minute periods are averaged, 1 to 8. |
 
 **Price and tariffs** (four short pages). Amounts include VAT; decimals can be written with a comma or a point; leave 0 for what does not apply.
 
