@@ -38,7 +38,7 @@ def test_only_acceptable_files_are_used():
 
 
 @pytest.mark.parametrize("bad", [
-    {**ENTRY, "brand": "Anna@home.fi"}, {**ENTRY, "model": "http://x.y"}, {**ENTRY, "model": "12345"},
+    {**ENTRY, "brand": "someone@example.com"}, {**ENTRY, "model": "http://x.y"}, {**ENTRY, "model": "12345"},
     {**ENTRY, "brand": "x" * 41}, {**ENTRY, "kind": "spaceship"}, {**ENTRY, "type": ""},
     {**ENTRY, "profile": {"power_w": 90000}}, "text"])
 def test_entries_that_look_like_names_links_or_nonsense_reject_the_file(bad):
@@ -168,9 +168,13 @@ async def test_first_run_notice_is_said_once_and_the_switches_exist(hass, mock_h
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
     lib = hass.data[DOMAIN]["library"]
-    assert lib.data["notice_ts"] and not lib.share and not lib.use_library      # off until the user joins: one switch
-    notes = [s for s in hass.states.async_all("persistent_notification")] or []
-    assert len(notes) <= 1
+    assert not lib.data.get("notice_ts")              # no signing key yet: no library to invite to
+    assert not lib.share and not lib.use_library      # off until the user joins: one switch
+    from custom_components.cozify_han.library_sync import first_run_notice
+    lib.public_key = "00" * 32
+    first_run_notice(hass, lib)
+    first_run_notice(hass, lib)
+    assert lib.data["notice_ts"]                      # said once
     ids = [s.entity_id for s in hass.states.async_all("switch") if "shared_library" in s.entity_id]
     assert len(ids) == 1
     share = ids[0]

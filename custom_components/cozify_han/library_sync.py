@@ -184,8 +184,11 @@ NOTICE = {
 
 
 def first_run_notice(hass: HomeAssistant, lib: Library) -> None:
-    """Said once, in the user's language. Nothing is sent before a day has passed (see contribute.GRACE_S)."""
-    if lib.data.get("notice_ts"):
+    """Said once, in the user's language. Nothing is sent before a day has passed (see contribute.GRACE_S).
+
+    Not before a library can exist: without the signing key nothing can be pulled, and the invitation would
+    promise a library that is not there."""
+    if lib.data.get("notice_ts") or not lib.public_key:
         return
     import time
 
