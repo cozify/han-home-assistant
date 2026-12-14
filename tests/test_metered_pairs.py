@@ -125,6 +125,13 @@ def test_a_heat_pumps_corrected_power_is_its_part_of_the_split():
     assert split == {"heat_pump": [1040.0, 0.0, 0.0], "heater": [400.0, 0.0, 400.0]}
 
 
+def test_a_heat_pump_is_matched_by_its_corrected_power():
+    m = _meters(("heat_pump", 1000.0, 0))
+    m.add("heat_pump", "heat_pump", sxx=1.0, sxy=[1.5, 0.0, 0.0], n=20, role="climate")  # the meter sees 1.5 x
+    assert m.match(T, 1500.0) == "heat_pump"
+    assert m.match(T, 1000.0) is None
+
+
 def test_two_equal_heaters_taken_for_one_load_still_make_a_pair():
     m = _meters(("heater_a", 834.0, -3), ("heater_b", 841.0, 2))
     m.known_twins.add(frozenset(("heater_a", "heater_b")))     # alike enough for the twin rule

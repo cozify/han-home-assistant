@@ -451,7 +451,9 @@ class Meters:
         cands = [(m, t, d) for m in self.meters.values() if not m.mirror
                  for t, d in list(m.changes)
                  if abs(t - ts) <= window and d * step_w > 0 and (m.entity_id, t) not in self._claimed]
-        singles = sorted(((abs(d - step_w), m, t, d) for m, t, d in cands if abs(d - step_w) <= tol
+        seen = {(m.entity_id, t): d * m.scale() for m, t, d in cands}      # as the meter sees it (a heat pump)
+        singles = sorted(((abs(seen[m.entity_id, t] - step_w), m, t, d) for m, t, d in cands
+                          if abs(seen[m.entity_id, t] - step_w) <= tol
                           and (dp is None or self._phases_fit([(m, d)], dp, tol))), key=lambda s: s[0])
         single = [singles[0][1:]] if singles else []
         if not pairs or (singles and singles[0][0] <= tol / 2):
@@ -465,7 +467,7 @@ class Meters:
                     # alike (two equal heaters running in the same minutes) are still two loads: a step
                     # of both their changes together says so.
                     continue
-                err = abs(da + db - step_w)
+                err = abs(seen[ma.entity_id, ta] + seen[mb.entity_id, tb] - step_w)
                 if err > tol or (dp is not None and not self._phases_fit([(ma, da), (mb, db)], dp, tol)):
                     continue
                 # a car and its charger are one load: with a third device they are one explanation,
