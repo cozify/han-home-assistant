@@ -52,6 +52,7 @@ PULSE_S = 60.0              # a rise and a fall this close together is a pulse
 PULSED_N = 2                # this many pulses: the device is a pulsing load
 PULSE_HOLD_S = 180.0        # a pulsing device stays "running" this long after its last pulse
 MAX_GAP_S = 120.0           # longer gaps between readings are not counted as energy
+ONE_LOAD_ROLES = {"charger", "vehicle", "climate"}   # twins of these roles measure one load, not two
 
 
 @dataclass
@@ -141,6 +142,7 @@ class Meters:
         self.base_w: float | None = None                  # lowest ten-minute level today: what is always on
         self.price_at: Callable[[float], float | None] | None = None   # c/kWh at a time
         self._claimed: set[tuple[str, float]] = set()     # (entity id, change ts) already used to name a step
+        self._load_claims: deque = deque(maxlen=20)       # (group, entity id, ts, W) of a car's, charger's or heat pump's
 
     def copy_known(self) -> Meters:
         """The same devices with what has been learned of them (phases, twins, copies of the meter),
@@ -450,7 +452,8 @@ class Meters:
         tol = max(MIN_CHANGE_W, 0.2 * abs(step_w))
         cands = [(m, t, d) for m in self.meters.values() if not m.mirror
                  for t, d in list(m.changes)
-                 if abs(t - ts) <= window and d * step_w > 0 and (m.entity_id, t) not in self._claimed]
+                 if abs(t - ts) <= window and d * step_w > 0 and (m.entity_id, t) not in self._claimed
+                 and not self._copy_used(m, t, d)]
         seen = {(m.entity_id, t): d * m.scale() for m, t, d in cands}      # as the meter sees it (a heat pump)
         singles = sorted(((abs(seen[m.entity_id, t] - step_w), m, t, d) for m, t, d in cands
                           if abs(seen[m.entity_id, t] - step_w) <= tol
@@ -461,17 +464,17 @@ class Meters:
         found: dict[frozenset, tuple[tuple, list]] = {}
         for i, (ma, ta, da) in enumerate(cands):
             for mb, tb, db in cands[i + 1:]:
-                if ma is mb or ({ma.role, mb.role} & {"charger", "vehicle"}
-                                and self.group_of(ma.entity_id) == self.group_of(mb.entity_id)):
-                    # One device twice, or a car and its charger (one load). Two plugs that only look
+                if ma is mb or (self._one_load(ma) and self.group_of(ma.entity_id) == self.group_of(mb.entity_id)):
+                    # One device twice, a car and its charger, or indoor units of one heat pump (one load).
+                    # Two plugs that only look
                     # alike (two equal heaters running in the same minutes) are still two loads: a step
                     # of both their changes together says so.
                     continue
                 err = abs(seen[ma.entity_id, ta] + seen[mb.entity_id, tb] - step_w)
                 if err > tol or (dp is not None and not self._phases_fit([(ma, da), (mb, db)], dp, tol)):
                     continue
-                # a car and its charger are one load: with a third device they are one explanation,
-                # named after the charger
+                # a car and its charger (or indoor units of one heat pump) are one load: with a third
+                # device they are one explanation, named after the one that stands for the load
                 key = frozenset(self._load_of(x) for x in (ma, mb))
                 own = all(self._load_of(x) == x.entity_id for x in (ma, mb))
                 rank = (not own, err)
@@ -483,9 +486,15 @@ class Meters:
             return []                           # no pair, or two different pairs fit about as well
         return next(iter(found.values()))[1]
 
+    def _one_load(self, m: Meter) -> bool:
+        """This device and its twins measure one load: a car and its charger, or a heat pump's units and
+        the plug that feeds them. Twins that are only plugs are separate loads that look alike."""
+        group = [m, *(o for o in self.meters.values() if o is not m and self.is_twin(m.entity_id, o.entity_id))]
+        return len(group) > 1 and any(x.role in ONE_LOAD_ROLES for x in group)
+
     def _load_of(self, m: Meter) -> str:
-        """The device that stands for this one's load when it is a car or its charger, else itself."""
-        return self.group_of(m.entity_id) if m.role in ("charger", "vehicle") else m.entity_id
+        """The device that stands for this one's load when it is one load with its twins."""
+        return self.group_of(m.entity_id) if self._one_load(m) else m.entity_id
 
     @staticmethod
     def _phases_fit(parts: list[tuple[Meter, float]], dp: list[float], tol: float) -> bool:
@@ -504,6 +513,18 @@ class Meters:
         self._claimed = {(eid, t) for eid, t in self._claimed
                          if eid in self.meters and any(c == t for c, _ in list(self.meters[eid].changes))}
         self._claimed.update((m.entity_id, t) for m, t, _ in parts)
+        # A car and its charger report one load: the twin's copy of this change (now or when it arrives)
+        # is used up too, but not a change of its own of another size. Sizes are compared as corrected.
+        self._load_claims.extend((self.group_of(m.entity_id), m.entity_id, t, d * m.scale()) for m, t, d in parts
+                                 if self._one_load(m))
+
+    def _copy_used(self, m: Meter, t: float, d: float) -> bool:
+        """This change is a twin's copy of a change that already named a step."""
+        if not self._load_claims or not self._one_load(m):
+            return False
+        group, seen = self.group_of(m.entity_id), d * m.scale()
+        return any(g == group and eid != m.entity_id and abs(c - t) <= 2 * MATCH_WINDOW_S and x * seen > 0
+                   and abs(x - seen) <= max(MIN_CHANGE_W, 0.2 * abs(x)) for g, eid, c, x in self._load_claims)
 
     @staticmethod
     def split(parts: list[tuple[Meter, float, float]], dp: list[float]) -> list[list[float]]:

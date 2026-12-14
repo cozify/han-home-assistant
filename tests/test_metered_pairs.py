@@ -132,6 +132,50 @@ def test_a_heat_pump_is_matched_by_its_corrected_power():
     assert m.match(T, 1000.0) is None
 
 
+def test_a_twins_duplicate_change_is_used_up_with_it():
+    m = _meters(("charger", 3700.0, -30), ("heater", 2000.0, 3))
+    m.add("car", "Car", role="vehicle")
+    m.meters["charger"].role = "charger"
+    m.known_twins.add(frozenset(("charger", "car")))
+    m.claim(m.explain(T, 5700.0, [1900.0, 1900.0, 1900.0]))
+    m.set_value("car", T + 30, 3700.0)                        # the car reports the same charging later
+    assert m.match(T + 40, 3700.0) is None
+    m.set_value("car", T + 50, 4700.0)                        # a change of another size is its own
+    assert m.match(T + 50, 1000.0) == "Car"
+
+
+def test_indoor_units_of_one_heat_pump_are_one_load_in_a_pair():
+    m = _meters(("unit_a", 800.0, 0), ("unit_b", 800.0, 1), ("plug", 2000.0, 3))
+    for e in ("unit_a", "unit_b"):
+        m.meters[e].role = "climate"
+    m.known_twins.add(frozenset(("unit_a", "unit_b")))
+    assert len(m.explain(T, 2800.0, [2800.0, 0.0, 0.0])) == 2   # one heat pump and the plug
+    assert m.explain(T, 1600.0, [1600.0, 0.0, 0.0]) == []      # never the compressor counted twice
+
+
+def test_a_heat_pump_and_the_plug_that_feeds_it_use_up_each_others_copy():
+    for first, copy in (("pump", "plug"), ("plug", "pump")):
+        m = _meters((first, 1200.0, 0), ("heater", 900.0, 2))
+        m.add(copy, copy, role="")
+        m.meters["pump"].role = "climate"
+        m.known_twins.add(frozenset(("pump", "plug")))
+        m.claim(m.explain(T, 2100.0, [2100.0, 0.0, 0.0]))
+        m.set_value(copy, T + 20, 1200.0)                     # the twin reports the same change later
+        assert m.match(T + 30, 1200.0) is None
+
+
+def test_twins_calibrated_differently_are_compared_as_corrected():
+    m = _meters(("unit_a", 800.0, 0), ("heater", 900.0, 2))
+    m.add("unit_b", "Unit_B", role="climate")
+    m.meters["unit_a"].role = "climate"
+    m.meters["unit_a"].scale = lambda: 1.5                    # 800 W reported, 1200 W on the meter
+    m.meters["unit_b"].scale = lambda: 1.2                    # 1000 W reported, 1200 W on the meter
+    m.known_twins.add(frozenset(("unit_a", "unit_b")))
+    m.claim(m.explain(T, 2100.0, [2100.0, 0.0, 0.0]))
+    m.set_value("unit_b", T + 20, 1000.0)
+    assert m.match(T + 30, 1200.0) is None
+
+
 def test_two_equal_heaters_taken_for_one_load_still_make_a_pair():
     m = _meters(("heater_a", 834.0, -3), ("heater_b", 841.0, 2))
     m.known_twins.add(frozenset(("heater_a", "heater_b")))     # alike enough for the twin rule
