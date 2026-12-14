@@ -52,6 +52,7 @@ PULSE_S = 60.0              # a rise and a fall this close together is a pulse
 PULSED_N = 2                # this many pulses: the device is a pulsing load
 PULSE_HOLD_S = 180.0        # a pulsing device stays "running" this long after its last pulse
 MAX_GAP_S = 120.0           # longer gaps between readings are not counted as energy
+ONE_LOAD_ROLES = {"charger", "vehicle", "climate"}   # twins of these roles measure one load, not two
 
 
 @dataclass
@@ -461,17 +462,18 @@ class Meters:
         found: dict[frozenset, tuple[tuple, list]] = {}
         for i, (ma, ta, da) in enumerate(cands):
             for mb, tb, db in cands[i + 1:]:
-                if ma is mb or ({ma.role, mb.role} & {"charger", "vehicle"}
+                if ma is mb or ({ma.role, mb.role} & ONE_LOAD_ROLES
                                 and self.group_of(ma.entity_id) == self.group_of(mb.entity_id)):
-                    # One device twice, or a car and its charger (one load). Two plugs that only look
+                    # One device twice, a car and its charger, or indoor units of one heat pump (one load).
+                    # Two plugs that only look
                     # alike (two equal heaters running in the same minutes) are still two loads: a step
                     # of both their changes together says so.
                     continue
                 err = abs(seen[ma.entity_id, ta] + seen[mb.entity_id, tb] - step_w)
                 if err > tol or (dp is not None and not self._phases_fit([(ma, da), (mb, db)], dp, tol)):
                     continue
-                # a car and its charger are one load: with a third device they are one explanation,
-                # named after the charger
+                # a car and its charger (or indoor units of one heat pump) are one load: with a third
+                # device they are one explanation, named after the one that stands for the load
                 key = frozenset(self._load_of(x) for x in (ma, mb))
                 own = all(self._load_of(x) == x.entity_id for x in (ma, mb))
                 rank = (not own, err)
@@ -484,8 +486,8 @@ class Meters:
         return next(iter(found.values()))[1]
 
     def _load_of(self, m: Meter) -> str:
-        """The device that stands for this one's load when it is a car or its charger, else itself."""
-        return self.group_of(m.entity_id) if m.role in ("charger", "vehicle") else m.entity_id
+        """The device that stands for this one's load when it is a car, a charger or a heat pump's unit."""
+        return self.group_of(m.entity_id) if m.role in ONE_LOAD_ROLES else m.entity_id
 
     @staticmethod
     def _phases_fit(parts: list[tuple[Meter, float]], dp: list[float], tol: float) -> bool:
@@ -504,6 +506,14 @@ class Meters:
         self._claimed = {(eid, t) for eid, t in self._claimed
                          if eid in self.meters and any(c == t for c, _ in list(self.meters[eid].changes))}
         self._claimed.update((m.entity_id, t) for m, t, _ in parts)
+        # the same load reported by its twin (a car and its charger) is used up too
+        for m, t, d in parts:
+            if m.role not in ONE_LOAD_ROLES:
+                continue
+            for o in self.meters.values():
+                if o is not m and o.role in ONE_LOAD_ROLES and self.group_of(o.entity_id) == self.group_of(m.entity_id):
+                    self._claimed.update((o.entity_id, c) for c, x in list(o.changes)
+                                         if abs(c - t) <= MATCH_WINDOW_S and x * d > 0)
 
     @staticmethod
     def split(parts: list[tuple[Meter, float, float]], dp: list[float]) -> list[list[float]]:
