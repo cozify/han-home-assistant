@@ -8,6 +8,9 @@ from .const import DOMAIN
 from .naming import NONE, TYPE_KEYS, NamingEntity, event_option, shared
 from .entity import CozifyBaseEntity
 
+# Actions change the shared appliance learning state: one at a time (nothing is sent to the HAN)
+PARALLEL_UPDATES = 1
+
 # The options, the same in every language (shown translated): the dashboard compares against them,
 # and they are the keys the period sensors end with (cost_today, kwh_24h, ...).
 COST_PERIODS = ["today", "24h", "7d", "month", "year"]

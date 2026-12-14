@@ -57,7 +57,7 @@ class NilmEngine:
         self.local_hour = None              # callable(timestamp) -> hour of the day where the home is
         self.last_end: dict[str, float] = {}    # when each named appliance last ended a cycle
         self.judge = None                   # callable(signature, cycle) -> None (fine), "new" or "masked"
-        self.namer = None                   # callable(cycle) -> name of a metered device, or None
+        self.namer = None                   # callable(cycle) -> name of a metered device, [(name, dp)] for several, or None
         self.hint_name = lambda e: e        # entity id -> name to show for a hint
         self.trusted_hints: set[str] = set()  # hint devices the user listed in the options
         self.unreliable: set[str] = set()     # devices whose changes the meter never answers
@@ -74,7 +74,9 @@ class NilmEngine:
         results: list[Result] = []
         for ev in self.detector.feed(ts, p, q):
             r = self._handle(ev)
-            if r:
+            if isinstance(r, list):
+                results.extend(r)
+            elif r:
                 results.append(r)
         self.open = [e for e in self.open if ts - e.ts < MAX_OPEN_S]
         return results
@@ -87,7 +89,7 @@ class NilmEngine:
                 return False
         return True
 
-    def _handle(self, ev: Event) -> Result | None:
+    def _handle(self, ev: Event) -> Result | list[Result] | None:
         if ev.is_on:
             self.open.append(ev)
             return None
@@ -128,7 +130,7 @@ class NilmEngine:
                         return self._close(Cycle(on.ts, merged.ts, on.dp, on.dq, on.rise_s))
         return None   # off-step without a known start (e.g. before start-up)
 
-    def _close(self, cyc: Cycle) -> Result | None:
+    def _close(self, cyc: Cycle) -> Result | list[Result] | None:
         if self.skip_existing and self.store.has_cycle_near(cyc.start):
             self.skipped += 1
             return None
@@ -140,10 +142,20 @@ class NilmEngine:
             return Result(cid, cyc, None, 0.0, name, [], "masked", "mask")
         if self.namer is not None:
             # a device that measures its own power rose by the same amount: exact
-            name = self.namer(cyc)
-            if name:
-                cid = self.store.add_cycle(cyc, None, 1.0, name, "metered", "auto")
-                return Result(cid, cyc, None, 1.0, name, [], "auto", "metered")
+            named = self.namer(cyc)
+            if isinstance(named, str):
+                cid = self.store.add_cycle(cyc, None, 1.0, named, "metered", "auto")
+                return Result(cid, cyc, None, 1.0, named, [], "auto", "metered")
+            if named:
+                # Two measured devices switched together: an event for each, with its own share of the step.
+                out = []
+                total = cyc.total_w
+                for name, dp in named:
+                    share = sum(abs(x) for x in dp) / total if total else 0.0
+                    part = Cycle(cyc.start, cyc.end, list(dp), [x * share for x in cyc.dq], cyc.rise_s)
+                    cid = self.store.add_cycle(part, None, 1.0, name, "metered", "auto")
+                    out.append(Result(cid, part, None, 1.0, name, [], "auto", "metered"))
+                return out
         ctx = self.store.context_near(cyc.start)
         top = self.library.match(cyc, hour=self.local_hour(cyc.start) if self.local_hour else None)
         sig, sc = (top[0] if top else (None, 0.0))

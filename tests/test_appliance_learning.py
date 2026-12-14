@@ -111,10 +111,17 @@ async def test_services_still_work_after_reload(hass, mock_han, tmp_path):
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
-    # would raise "Cannot operate on a closed database" with the old runtime
-    await hass.services.async_call(DOMAIN, "ignore_cycle", {"cycle_id": 1}, blocking=True)
-    await hass.services.async_call(
-        DOMAIN, "label_cycle", {"cycle_id": 1, "name": "Kettle", "category": "kitchen"}, blocking=True)
+    # would raise "Cannot operate on a closed database" with the old runtime; with the new one the
+    # database is read, and an event that does not exist is refused instead of ignored silently
+    import pytest
+    from homeassistant.exceptions import ServiceValidationError
+
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(DOMAIN, "ignore_cycle", {"cycle_id": 1}, blocking=True)
+    assert err.value.translation_key == "unknown_cycle"
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN, "label_cycle", {"cycle_id": 1, "name": "Kettle", "category": "kitchen"}, blocking=True)
 
 
 async def test_named_appliance_gets_its_own_entity(hass, mock_han, tmp_path):

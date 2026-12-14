@@ -16,8 +16,17 @@ from .conftest import HAN_INFO, HOST
 def _zeroconf(host=HOST, name="Cozify-HAN-A01-0000"):
     return ZeroconfServiceInfo(
         ip_address=ip_address(host), ip_addresses=[ip_address(host)], port=80,
-        hostname=f"{name}.local.", type="_http._tcp.local.",
-        name=f"{name}._http._tcp.local.", properties={})
+        hostname=f"{name}.local.", type="_cozify._tcp.local.",
+        name=f"{name}._cozify._tcp.local.", properties={"vendor": "Cozify", "model": "HAN"})
+
+
+def test_mdns_is_matched_by_vendor_and_model_only():
+    """The announcement only says what kind of device answers; who it is comes from its /han."""
+    import json
+    from pathlib import Path
+    manifest = json.loads((Path(__file__).parents[1] / "custom_components/cozify_han/manifest.json").read_text())
+    assert manifest["zeroconf"] == [
+        {"type": "_cozify._tcp.local.", "properties": {"vendor": "cozify*", "model": "han*"}}]
 
 
 async def test_user_step_validates_and_sets_unique_id(hass, mock_han):
@@ -30,7 +39,7 @@ async def test_user_step_validates_and_sets_unique_id(hass, mock_han):
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY and result["options"] == {"setup_done": True}
     assert result["data"] == {CONF_HOST: HOST}
-    assert result["result"].unique_id == HAN_INFO["serial"]
+    assert result["result"].unique_id == HAN_INFO["uuid"]
 
 
 async def test_user_step_cannot_connect(hass, aioclient_mock):
@@ -81,6 +90,8 @@ async def test_dhcp_discovery(hass, mock_han):
         DOMAIN, context={"source": config_entries.SOURCE_DHCP},
         data=DhcpServiceInfo(ip=HOST, hostname="cozify-han-a01-0000", macaddress="aabbccddeeff"))
     assert result["step_id"] == "discovery_confirm"
+    flow = hass.config_entries.flow.async_get(result["flow_id"])
+    assert flow["context"]["unique_id"] == HAN_INFO["uuid"]       # from /han, not the DHCP name or MAC
 
 
 async def test_entry_from_before_discovery_is_recognised(hass, mock_han):
@@ -90,8 +101,7 @@ async def test_entry_from_before_discovery_is_recognised(hass, mock_han):
     entry.add_to_hass(hass)
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_ZEROCONF}, data=_zeroconf())
-    assert result["type"] is FlowResultType.ABORT
-    assert entry.unique_id == HAN_INFO["serial"]
+    assert result["type"] is FlowResultType.ABORT      # the uuid comes at the entry's setup, with its device
 
 
 async def test_setup_gives_old_entry_a_unique_id(hass, mock_han):
@@ -100,7 +110,7 @@ async def test_setup_gives_old_entry_a_unique_id(hass, mock_han):
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    assert entry.unique_id == HAN_INFO["serial"]
+    assert entry.unique_id == HAN_INFO["uuid"]
 
 
 async def test_only_option_changes_reload(hass, mock_han):
@@ -146,7 +156,7 @@ async def test_serial_comes_from_status_when_startup_read_fails(hass, aioclient_
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
     assert hass.states.get("sensor.cozify_han_serial_number").state == HAN_INFO["serial"]
-    assert entry.unique_id == HAN_INFO["serial"]
+    assert entry.unique_id == HAN_INFO["uuid"]
 
 
 async def test_discovered_device_that_does_not_answer_is_ignored(hass, aioclient_mock):

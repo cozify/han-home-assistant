@@ -51,11 +51,12 @@ EVENTS_MAIL = ((40, True), (25, True), (15, True), (8, True), (8, False), (0, Fa
 LOG_LINES = 40
 
 # Sensors and options that say who or where the user is are never read.
-_PRIVATE = ("mac", "serial", "ip_address", "ssid", "wifi", "host", "name", "token", "email", "area", "entit")
+_PRIVATE = ("mac", "serial", "uuid", "ip_address", "ssid", "wifi", "host", "name", "token", "email", "area", "entit")
 _SCRUB_TEXT = (                           # in free text only: a firmware version looks like an address
     (re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"), "<ip>"),
 )
 _SCRUB = (
+    (re.compile(r"\b[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}\b"), "<uuid>"),
     (re.compile(r"\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b"), "<mac>"),
     (re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"), "<mail>"),
     (re.compile(r"\b(?:SN-)?[A-Z]\d{2}-\d{4}\b"), "<serial>"),

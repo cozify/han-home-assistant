@@ -21,7 +21,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """1.1 -> 1.2: an entry made before 1.1.1 keeps English entity names, as it had in 1.0.14."""
+    """1.1 -> 1.2: an entry made before 1.1.1 keeps English entity names, as it had in 1.0.14.
+
+    1.2 -> 1.3 (the unique id and the device become the HAN's uuid) needs the HAN's answer, so it is done
+    at setup (identity.async_reconcile), which sets minor version 3 once the HAN has told its uuid.
+    """
     if entry.version > 1:
         return False
     if entry.minor_version < 2:
@@ -81,6 +85,8 @@ async def update_listener(hass: HomeAssistant, entry: ConfigEntry):
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload the integration."""
+    if not await hass.config_entries.async_unload_platforms(entry, ["sensor", *LATER_PLATFORMS]):
+        return False
     han = entry.runtime_data
     if han.nilm is not None:
         await han.nilm.async_stop()
@@ -91,7 +97,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if lib is not None:
             lib.stop()
     hass.data.get(DOMAIN, {}).pop(f"alarms_{entry.entry_id}", None)
-    return await hass.config_entries.async_unload_platforms(entry, ["sensor", *LATER_PLATFORMS])
+    return True
 
 
 def _hide_settings_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:

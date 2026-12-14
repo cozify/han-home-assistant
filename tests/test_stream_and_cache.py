@@ -156,6 +156,7 @@ async def test_stream_is_retried_after_it_drops(hass, mock_han):
             return FakeResp([line + b"\n" for line in body.split(b"\n")])
 
     class Coord:
+        last_update_success = True
         data = {}
 
         def async_set_updated_data(self, d):
@@ -205,6 +206,7 @@ def _flapping_stream(stream_mod, sleeps, stop_after):
             return FakeResp([line + b"\n" for line in body.split(b"\n")])
 
     class Coord:
+        last_update_success = True
         data = {}
 
         def async_set_updated_data(self, d):
@@ -239,6 +241,7 @@ async def test_pushed_state_wins_and_a_stalled_refresh_does_not_hold_the_stream(
     from custom_components.cozify_han import stream as stream_mod
 
     class Coord:
+        last_update_success = True
         data = {"status": {"online": True, "fw": "1"}, "config": {"tariff": "fixed"}}
 
         def async_set_updated_data(self, d):
