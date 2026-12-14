@@ -162,8 +162,9 @@ class CozifyHanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_more(self, user_input=None):
         """The last page of the guide: what else there is, and where."""
         if user_input is not None:
+            # the choice is stored, so that a later default can never rename anyone's entities
             return self.async_create_entry(title=self._title, data=self._data,
-                                           options={**self._options, "setup_done": True})
+                                           options={ENTITY_NAMES: NAMES_LANGUAGE, **self._options, "setup_done": True})
         return self.async_show_form(step_id="more", data_schema=vol.Schema({}))
 
     async def async_step_zeroconf(self, discovery_info):
@@ -522,7 +523,7 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
                 ): bool,
                 vol.Optional(
                     ENTITY_NAMES,
-                    default=opts.get(ENTITY_NAMES, NAMES_ENGLISH)
+                    default=opts.get(ENTITY_NAMES, NAMES_LANGUAGE)
                 ): selector.SelectSelector(selector.SelectSelectorConfig(
                     options=[NAMES_ENGLISH, NAMES_LANGUAGE], translation_key=ENTITY_NAMES,
                     mode=selector.SelectSelectorMode.LIST)),

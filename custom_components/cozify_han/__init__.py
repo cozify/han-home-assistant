@@ -2,7 +2,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
-from .const import DOMAIN, ENTITY_NAMES, NAMES_ENGLISH
+from .const import DOMAIN, ENTITY_NAMES, NAMES_ENGLISH, NAMES_LANGUAGE
 from .coordinator import HanConfigEntry, async_setup_han
 from .dashboard import async_setup_dashboard
 from .nilm_runtime import async_register_services, async_setup_nilm, release_nilm
@@ -37,6 +37,10 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: HanConfigEntry) -> bool:
     """Set up the integration."""
+    if ENTITY_NAMES not in entry.options:
+        # an entry made from 1.1.1 on before the choice was stored follows Home Assistant's language, as it did
+        # in 1.1.1; stored now, so that a later default can never rename its entities
+        hass.config_entries.async_update_entry(entry, options={**entry.options, ENTITY_NAMES: NAMES_LANGUAGE})
     # Read the HAN first: if it does not answer, Home Assistant retries the setup later
     entry.runtime_data = await async_setup_han(hass, entry)
     # Reloads only when the options change (compared with the options the entry was loaded with)

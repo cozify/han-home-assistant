@@ -103,7 +103,7 @@ the device. Appliance learning keeps its database in Home Assistant's configurat
 |---|---|---|
 | **Update interval (s)** | 5 | How often the meter is read when there is no live stream, 5 to 60 seconds. |
 | **Live stream (SSE) when the HAN supports it, polling as fallback (experimental)** | on | Readings pushed by the HAN over `GET /sse`. Without `/sse`, or when the stream stops, the integration polls. |
-| **Entity names** | English | *English* or *Home Assistant's language* for the names of the sensors and other entities. Entity ids stay the same. Changing Home Assistant's language never changes a name unless this is switched. |
+| **Entity names** | Home Assistant's language | *English* or *Home Assistant's language* for the names of the sensors and other entities. Entity ids stay the same. A HAN set up before this option existed keeps English until it is changed here. |
 | **Appliance learning (experimental)** | off | Recognises appliances from the meter readings, locally. |
 | **Known loads to mask (e.g. EV charger status)** | none | Entities that tell when a known load, such as an EV charger, is running (a charging state); power steps while it runs are left out of the learning. |
 | **Devices that give hints (switches, plugs, sensors)** | none | Entities whose changes help to name the events that happen at the same time. |
